@@ -510,8 +510,8 @@ impl ComboSource<'_> {
             {
                 carve += 1.0;
 
-                let armor_values = RiotFormulas::real_resist(
-                    RiotFormulas::combine_percentage(
+                let armor_values = ResistValue::new(
+                    formulas::compose_percentage(
                         shred.armor_penetration_percent,
                         items::black_cleaver::CARVE_ARMOR_REDUCTION_PER_STACK * carve,
                     ),

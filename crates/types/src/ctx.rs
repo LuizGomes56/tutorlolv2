@@ -441,6 +441,12 @@ pub struct ResistValue {
 }
 
 impl ResistValue {
+    /// Returns the real resistence value in a struct [`ResistValue`], taking into account
+    /// if it can go below zero or not. If `accept_negatives` is set to `false`, then the
+    /// `real` field will be clamped to `0.0`, and the modifier will be set to `1.0`, meaning
+    /// that the enemy would have zero resistences after applying the percentage and flat
+    /// penetration values
+    ///
     /// `percent_pen` is in the range `[0.0, 100.0]`. Without
     /// `accept_negatives`, the resist left is at least zero
     pub const fn new(percent_pen: f32, flat_pen: f32, resist: f32, accept_negatives: bool) -> Self {

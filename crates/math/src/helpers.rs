@@ -45,12 +45,12 @@ pub const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId; N]) -
 impl Modifiers {
     pub const fn apply_item(&mut self, item: ItemId) {
         match item {
-            ItemId::Riftmaker => self.damages.global_mod *= RiotFormulas::RIFTMAKER_BONUS_DAMAGE,
+            ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
             ItemId::SpearOfShojin => {
-                self.abilities.q *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.w *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.e *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.r *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.q *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.w *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.e *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.r *= formulas::SHOJIN_BONUS_DAMAGE;
             }
             _ => {}
         }
@@ -58,10 +58,9 @@ impl Modifiers {
 
     pub const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
         match rune {
-            RuneId::AxiomArcanist => self.abilities.r *= RiotFormulas::AXIOM_ARCANIST_BONUS_DAMAGE,
+            RuneId::AxiomArcanist => self.abilities.r *= formulas::AXIOM_ARCANIST_BONUS_DAMAGE,
             RuneId::LastStand => {
-                self.damages.global_mod *=
-                    RiotFormulas::get_last_stand(stats.missing_health_ratio())
+                self.damages.global_mod *= formulas::get_last_stand(stats.missing_health_ratio())
             }
             _ => {}
         }
@@ -205,7 +204,7 @@ impl SimpleStats {
             i += 1;
         }
 
-        let dragon_mod = RiotFormulas::get_earth_multiplier(earth_dragons);
+        let dragon_mod = formulas::earth_dragon_mult(earth_dragons);
 
         self.magic_resist *= dragon_mod;
         self.armor *= dragon_mod;
@@ -222,7 +221,7 @@ impl WikiStats {
             return 0.0;
         }
 
-        (RiotFormulas::raw_move_speed(move_speed) - self.move_speed).max(0.0)
+        (formulas::raw_move_speed(move_speed) - self.move_speed).max(0.0)
     }
 
     /// Movement speed the game would show with `items` and `runes`: flat bonuses
@@ -265,7 +264,7 @@ impl WikiStats {
             i += 1;
         }
 
-        RiotFormulas::capped_move_speed((self.move_speed + flat) * (1.0 + percent / 100.0))
+        formulas::capped_move_speed((self.move_speed + flat) * (1.0 + percent / 100.0))
     }
 
     /// Recover total bonus attack speed from attacks per second and the champion ratio.
@@ -365,7 +364,7 @@ impl ChampionId {
     }
 
     pub const fn base_stats(&self, level: NonZeroU8, is_mega_gnar: bool) -> BasicStats {
-        Self::base_stats_of(self.stats(), *self, level, is_mega_gnar)
+        self.base_stats_of(self.stats(), level, is_mega_gnar)
     }
 
     /// Base stats of the level on `game_map`, whose mode may change them
@@ -400,7 +399,7 @@ impl ChampionId {
             None => self.stats(),
         };
 
-        let mut stats = Self::base_stats_of(source, *self, level, is_mega_gnar);
+        let mut stats = self.base_stats_of(source, level, is_mega_gnar);
 
         if let Some(map_stats) = map_stats {
             let mut index = 0;
@@ -425,12 +424,12 @@ impl ChampionId {
     }
 
     const fn base_stats_of(
+        &self,
         stats: &WikiStats,
-        champion_id: ChampionId,
         level: NonZeroU8,
         is_mega_gnar: bool,
     ) -> BasicStats {
-        match champion_id {
+        match self {
             ChampionId::Gnar if is_mega_gnar => {
                 core::hint::cold_path();
                 stats.mega_gnar_base_stats(level)
@@ -527,9 +526,9 @@ impl BasicStats {
 }
 
 impl EnemyStats {
-    /// Ratio of the maximum health that is missing, see [`RiotFormulas::missing_health_ratio`]
+    /// Ratio of the maximum health that is missing, see [`formulas::missing_health_ratio`]
     pub const fn missing_health_ratio(&self) -> f32 {
-        RiotFormulas::missing_health_ratio(self.current_health, self.max_health)
+        formulas::missing_health_ratio(self.current_health, self.max_health)
     }
 
     pub const fn bonus_stats(&self, base_stats: SimpleStats) -> SimpleStats {
@@ -542,9 +541,9 @@ impl EnemyStats {
 }
 
 impl PlayerStats {
-    /// Ratio of the maximum health that is missing, see [`RiotFormulas::missing_health_ratio`]
+    /// Ratio of the maximum health that is missing, see [`formulas::missing_health_ratio`]
     pub const fn missing_health_ratio(&self) -> f32 {
-        RiotFormulas::missing_health_ratio(self.current_health, self.max_health)
+        formulas::missing_health_ratio(self.current_health, self.max_health)
     }
 
     /// Returns a new struct [`Stats`] with the same original values except the ones
@@ -569,8 +568,8 @@ impl PlayerStats {
         dragons: Dragons,
         game_map: GameMap,
     ) -> [Self; ItemId::L_SIML] {
-        let fire = RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons);
-        let earth = RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons);
+        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
+        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
 
         let mut result = [*self; ItemId::L_SIML];
         let mut i = 0;
@@ -588,8 +587,8 @@ impl PlayerStats {
     pub const fn with_item_stats(&self, item: ItemId, dragons: Dragons, game_map: GameMap) -> Self {
         self.with_item_stats_with_multipliers(
             item,
-            RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons),
-            RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
+            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
             game_map,
         )
     }
@@ -658,11 +657,11 @@ impl PlayerStats {
             crit_damage: self.crit_damage - removed.crit_damage,
             armor_penetration_flat: self.armor_penetration_flat - removed.armor_penetration_flat,
             magic_penetration_flat: self.magic_penetration_flat - removed.magic_penetration_flat,
-            armor_penetration_percent: RiotFormulas::uncombine_percentage(
+            armor_penetration_percent: formulas::decompose_percentage(
                 self.armor_penetration_percent,
                 removed.armor_penetration_percent,
             ),
-            magic_penetration_percent: RiotFormulas::uncombine_percentage(
+            magic_penetration_percent: formulas::decompose_percentage(
                 self.magic_penetration_percent,
                 removed.magic_penetration_percent,
             ),
@@ -683,11 +682,11 @@ impl PlayerStats {
             crit_damage: self.crit_damage + added.crit_damage,
             armor_penetration_flat: self.armor_penetration_flat + added.armor_penetration_flat,
             magic_penetration_flat: self.magic_penetration_flat + added.magic_penetration_flat,
-            armor_penetration_percent: RiotFormulas::combine_percentage(
+            armor_penetration_percent: formulas::compose_percentage(
                 self.armor_penetration_percent,
                 added.armor_penetration_percent,
             ),
-            magic_penetration_percent: RiotFormulas::combine_percentage(
+            magic_penetration_percent: formulas::compose_percentage(
                 self.magic_penetration_percent,
                 added.magic_penetration_percent,
             ),
@@ -995,14 +994,14 @@ impl EnemyState<'_> {
             }
         };
 
-        let armor_values = RiotFormulas::real_resist(
+        let armor_values = ResistValue::new(
             armor_penetration_percent,
             armor_penetration_flat,
             e_current_stats.armor,
             accept_negatives,
         );
 
-        let magic_values = RiotFormulas::real_resist(
+        let magic_values = ResistValue::new(
             magic_penetration_percent,
             magic_penetration_flat,
             e_current_stats.magic_resist,
@@ -1129,8 +1128,8 @@ impl SelfState {
             owned,
             &[],
             champion,
-            RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons),
-            RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
+            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
             game_map,
         )
     }
@@ -1301,7 +1300,7 @@ impl SelfState {
                     core::hint::cold_path();
 
                     added_ap +=
-                        RiotFormulas::get_sinister_pact(current.max_health - current.current_health)
+                        formulas::get_sinister_pact(current.max_health - current.current_health)
                 }
                 ItemId::ArchangelsStaff => {
                     added_ap +=
@@ -1337,8 +1336,8 @@ impl SelfState {
         if owns_bloodmail || matches!(item, ItemId::OverlordsBloodmail) {
             core::hint::cold_path();
 
-            let retribution = 1.0
-                + RiotFormulas::get_bloodmail_retribution(current.missing_health_ratio(), game_map);
+            let retribution =
+                1.0 + formulas::get_bloodmail_retribution(current.missing_health_ratio(), game_map);
 
             stats.attack_damage = match owns_bloodmail {
                 true => {
@@ -1409,14 +1408,14 @@ impl SelfState {
 
 impl EnemyFullState {
     pub const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
-        self.armor_values = RiotFormulas::real_resist(
+        self.armor_values = ResistValue::new(
             shred.armor_penetration_percent,
             shred.armor_penetration_flat,
             self.current_stats.armor,
             accept_negatives,
         );
 
-        self.magic_values = RiotFormulas::real_resist(
+        self.magic_values = ResistValue::new(
             shred.magic_penetration_percent,
             shred.magic_penetration_flat,
             self.current_stats.magic_resist,
@@ -1444,10 +1443,10 @@ impl EnemyFullState {
         while i < owned_runes.len() {
             match owned_runes[i] {
                 RuneId::CoupDeGrace if health_ratio < coup_de_grace::HEALTH_THRESHOLD => {
-                    modifier *= RiotFormulas::COUP_DE_GRACE_BONUS_DAMAGE
+                    modifier *= formulas::COUP_DE_GRACE_BONUS_DAMAGE
                 }
                 RuneId::CutDown if health_ratio > cut_down::HEALTH_THRESHOLD => {
-                    modifier *= RiotFormulas::CUT_DOWN_BONUS_DAMAGE
+                    modifier *= formulas::CUT_DOWN_BONUS_DAMAGE
                 }
                 _ => {}
             }
@@ -1485,7 +1484,7 @@ impl EnemyFullState {
 
         while i < owned_items.len() {
             if matches!(owned_items[i], ItemId::Shadowflame) {
-                return RiotFormulas::SHADOWFLAME_BONUS_DAMAGE;
+                return formulas::SHADOWFLAME_BONUS_DAMAGE;
             }
 
             i += 1;
@@ -1807,7 +1806,7 @@ pub const fn get_tower_damages(
     };
 
     while i < L_TWRD {
-        let damage = RiotFormulas::tower_damage(
+        let damage = formulas::tower_damage(
             i as _,
             base_attack_damage,
             bonus_attack_damage,

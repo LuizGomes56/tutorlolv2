@@ -20,7 +20,7 @@ fn retribution_grows_one_percent_every_seven_percent_missing_health() {
         (1.0, 0.1),
     ] {
         close(
-            RiotFormulas::get_bloodmail_retribution(missing, GameMap::SummonersRift),
+            formulas::get_bloodmail_retribution(missing, GameMap::SummonersRift),
             expected,
         );
     }

@@ -144,7 +144,7 @@ fn last_stand_only_applies_below_60_percent_health() {
         (0.7, 1.11),
         (1.0, 1.11),
     ] {
-        close(RiotFormulas::get_last_stand(missing), expected);
+        close(formulas::get_last_stand(missing), expected);
     }
 }
 
@@ -1213,7 +1213,7 @@ fn aram_changes_hubris_eminence_through_its_constants() {
 
 #[test]
 fn arena_changes_retribution_and_plating() {
-    let retribution = |missing, map| RiotFormulas::get_bloodmail_retribution(missing, map);
+    let retribution = |missing, map| formulas::get_bloodmail_retribution(missing, map);
 
     // 1% per 7% missing health up to 10%, and 1.25% per 5% up to 17.5% in Arena
     close(retribution(0.35, GameMap::SummonersRift), 0.05);
@@ -1400,12 +1400,12 @@ fn move_speed_soft_caps_round_trip() {
         (380.0, 380.0),
         (180.0, 200.0),
     ] {
-        close(RiotFormulas::capped_move_speed(raw), capped);
-        close(RiotFormulas::raw_move_speed(capped), raw);
+        close(formulas::capped_move_speed(raw), capped);
+        close(formulas::raw_move_speed(capped), raw);
     }
 
-    close(RiotFormulas::capped_move_speed(0.0), 110.0);
-    close(RiotFormulas::raw_move_speed(100.0), 0.0);
+    close(formulas::capped_move_speed(0.0), 110.0);
+    close(formulas::raw_move_speed(100.0), 0.0);
 }
 
 #[test]
@@ -1446,7 +1446,7 @@ fn inferred_move_speed_adds_the_shard_percent() {
             &[RuneId::MoveSpeed],
             GameMap::SummonersRift,
         ),
-        RiotFormulas::capped_move_speed((base + 55.0) * 1.025),
+        formulas::capped_move_speed((base + 55.0) * 1.025),
     );
 }
 

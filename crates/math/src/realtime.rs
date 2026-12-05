@@ -230,8 +230,8 @@ pub fn realtime_with_combo<'a>(
 
     base_modifiers.apply_loadout(&owned_items, &owned_runes, &current_player_stats);
 
-    let fire = RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons);
-    let earth = RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons);
+    let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
+    let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
 
     // Prepare attacker-side inputs once; target defenses and contexts remain per enemy.
     let simulated_candidates: [_; ItemId::L_SIML] = core::array::from_fn(|i| {

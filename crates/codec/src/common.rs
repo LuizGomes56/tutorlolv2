@@ -181,7 +181,7 @@ impl DamageSlot {
         }
     }
 
-    pub(crate) fn validate_mask(mask: u8) -> Result<(), Error> {
+    pub(crate) const fn validate_mask(mask: u8) -> Result<(), Error> {
         let melee_min = mask & Self::MeleeMin.bit() != 0;
         let melee_max = mask & Self::MeleeMax.bit() != 0;
         let ranged_min = mask & Self::RangedMin.bit() != 0;
