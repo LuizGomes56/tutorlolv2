@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand, ValueEnum};
+use std::process::Command;
 use wiki::{
     HTTP_CLIENT, MayFail, champions, items, lock, lol_version, map_changes, monsters, rules, runes,
     scraper, spells, stats, version, wikitext,
@@ -167,6 +168,21 @@ async fn main() -> MayFail {
             version::check().await?;
             wiki::run().await?;
 
+            HTTP_CLIENT.update_riot_cache().await?;
+            HTTP_CLIENT.download_arts_img().await?;
+            HTTP_CLIENT.download_items_img().await?;
+            HTTP_CLIENT.download_runes_img().await?;
+            HTTP_CLIENT.download_monsters_img().await?;
+            HTTP_CLIENT.download_general_img().await?;
+
+            // The build crate depends on this one, so it runs as its own process
+            let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+            let status = Command::new(&cargo).args(["run", "-p", "build"]).status()?;
+
+            if !status.success() {
+                return Err(format!("[build] Failed with {status}").into());
+            }
+
             // Recommendations need a Riot API key. Without one, the ones of the last
             // run are kept
             match wiki::env_var("RIOT_API_KEY") {
@@ -177,25 +193,14 @@ async fn main() -> MayFail {
                 Err(e) => println!("[stats] Skipped, keeping the last recommendations: {e}"),
             }
 
-            HTTP_CLIENT.update_riot_cache().await?;
-            HTTP_CLIENT.download_arts_img().await?;
-            HTTP_CLIENT.download_items_img().await?;
-            HTTP_CLIENT.download_runes_img().await?;
-            HTTP_CLIENT.download_monsters_img().await?;
-            HTTP_CLIENT.download_general_img().await?;
-
-            #[cfg(feature = "avif")]
-            wiki::avif::img_convert_avif();
-
-            // The build crate depends on this one, so it runs as its own process
-            let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-            let status = std::process::Command::new(cargo)
-                .args(["run", "-p", "build"])
-                .status()?;
+            let status = Command::new(cargo).args(["run", "-p", "build"]).status()?;
 
             if !status.success() {
                 return Err(format!("[build] Failed with {status}").into());
             }
+
+            #[cfg(feature = "avif")]
+            wiki::avif::img_convert_avif();
         }
         AppArgs::Avif => {
             #[cfg(feature = "avif")]

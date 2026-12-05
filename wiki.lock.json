@@ -1,5 +1,5 @@
 {
-  "version": "16.22.1",
+  "version": "16.23.1",
   "champions": {
     "Aatrox": {
       "P": [
@@ -785,7 +785,7 @@
         {
           "name": "Cosmic Binding",
           "effects": [
-            "0: Magic Damage (c64c1488)",
+            "0: Magic Damage (6e15dd6a)",
             "1: Disable Duration (bdac9b79)"
           ]
         }
@@ -1743,7 +1743,7 @@
         {
           "name": "Essence Flux",
           "effects": [
-            "0: Bonus Magic Damage (631ea38c)"
+            "0: Bonus Magic Damage (145af5f4)"
           ]
         }
       ],
@@ -1759,7 +1759,7 @@
         {
           "name": "Trueshot Barrage",
           "effects": [
-            "0: Magic Damage (8728b58a)",
+            "0: Magic Damage (5b8f1d8e)",
             "1: Modified Damage (31346828)"
           ]
         }
@@ -1950,7 +1950,7 @@
         {
           "name": "Shield of Durand",
           "effects": [
-            "0: Magic Shield Strength (34b02543)",
+            "0: Magic Shield Strength (16c9a6be)",
             "1: Physical Damage Reduction (78080744)",
             "2: Magic Damage Reduction (2e0cfecb)",
             "3: Minimum Magic Damage (6c7e07ea)",
@@ -2102,15 +2102,15 @@
         {
           "name": "Boomerang Throw",
           "effects": [
-            "0: Physical Damage (3f65a50e)",
-            "1: Reduced Damage (e8c4435c)",
+            "0: Physical Damage (e82cf7c1)",
+            "1: Reduced Damage (0e076763)",
             "2: Slow (22e6bc5b)"
           ]
         },
         {
           "name": "Boulder Toss",
           "effects": [
-            "0: Physical Damage (2d1225e3)",
+            "0: Physical Damage (d537aef2)",
             "1: Slow (ba03ee8c)"
           ]
         }
@@ -3035,11 +3035,11 @@
         {
           "name": "Path Maker",
           "effects": [
-            "0: Physical Damage (cc45d10a)",
+            "0: Physical Damage (7db6974b)",
             "1: Monster Damage Cap (b27bd24d)",
-            "2: Minimum Bonus True Damage (2906490a)",
-            "3: Maximum Bonus True Damage (325d0393)",
-            "4: Total Maximum Mixed Damage (58017453)",
+            "2: Minimum Bonus True Damage (2dd1d29b)",
+            "3: Maximum Bonus True Damage (85217887)",
+            "4: Total Maximum Mixed Damage (8e0aa96b)",
             "5: Recast (1d0a2219)",
             "6: All Out Bonus (1d0a2219)"
           ]
@@ -3762,8 +3762,8 @@
         {
           "name": "Sigil of Malice",
           "effects": [
-            "0: Magic Damage (b9f7005a)",
-            "1: Total Magic Damage (03bbbb0b)",
+            "0: Magic Damage (f0e1f072)",
+            "1: Total Magic Damage (ef37ba84)",
             "2: Active (a07725f7)"
           ]
         }
@@ -4372,16 +4372,16 @@
         {
           "name": "Alpha Strike",
           "effects": [
-            "0: Primary Physical Damage (d5e8b07c)",
-            "1: Reduced Damage per hit (4ad36005)",
-            "2: Maximum Single-Target Damage (64a5a970)",
+            "0: Primary Physical Damage (7638348f)",
+            "1: Reduced Damage per hit (056f3210)",
+            "2: Maximum Single-Target Damage (d358c2be)",
             "3: Primary Bonus Monster Damage (d3ace667)",
-            "4: Combined Primary Monster Damage (5b12709c)",
-            "5: Reduced Monster Damage per hit (196dc4c4)",
-            "6: Max Single-Target Monster Damage (4cb07691)",
-            "7: Critical Primary Physical Damage (121a1d9d)",
-            "8: Critical Reduced Damage per hit (42549409)",
-            "9: Maximum Critical Single-Target Damage (be4c26c6)",
+            "4: Combined Primary Monster Damage (d9edcbaf)",
+            "5: Reduced Monster Damage per hit (d436040b)",
+            "6: Max Single-Target Monster Damage (7cb8e1b5)",
+            "7: Critical Primary Physical Damage (f4ef074b)",
+            "8: Critical Reduced Damage per hit (46f225c2)",
+            "9: Maximum Critical Single-Target Damage (f45c0ca8)",
             "10: Active (6390fa42)",
             "11: Active (59d96952)"
           ]
@@ -4436,9 +4436,9 @@
         {
           "name": "Radiant Barrage",
           "effects": [
-            "0: Magic Damage per Subsequent Explosion (9a879c24)",
+            "0: Magic Damage per Subsequent Explosion (de346102)",
             "1: Number of Bolts (3ca2ffdd)",
-            "2: Maximum Magic Damage (7503886a)",
+            "2: Maximum Magic Damage (ea45e27b)",
             "3: Active (6ae49e09)",
             "4: Active (fc59abe1)"
           ]
@@ -4448,10 +4448,10 @@
         {
           "name": "Rebuttal",
           "effects": [
-            "0: Shield (7c45a5e3)",
-            "1: Initial Bolt Magic Damage (0bc4ed1a)",
+            "0: Shield (8ec83d2c)",
+            "1: Initial Bolt Magic Damage (eb2f68da)",
             "2: Subsequent Bolt Reduced Damage (e4532263)",
-            "3: Maximum Total Magic Damage (372259f1)"
+            "3: Maximum Total Magic Damage (d6e084a1)"
           ]
         }
       ],
@@ -6413,7 +6413,7 @@
         {
           "name": "Backstab",
           "effects": [
-            "0: Innate (9b14ba51)"
+            "0: Innate (24deefd1)"
           ]
         }
       ],
@@ -7949,8 +7949,8 @@
         {
           "name": "Life Form Disintegration Ray",
           "effects": [
-            "0: Damage Per Tick (cee84828)",
-            "1: Maximum Damage (b1373842)"
+            "0: Damage Per Tick (962e96b9)",
+            "1: Maximum Damage (60e9bf53)"
           ]
         }
       ]
@@ -8036,7 +8036,7 @@
         {
           "name": "Relentless Force",
           "effects": [
-            "0: Physical Damage (4c28a122)",
+            "0: Physical Damage (47aa3f27)",
             "1: Active (fcef35fb)"
           ]
         }
@@ -10133,7 +10133,7 @@
     "VoidStaff": {},
     "VoltaicCyclosword": {
       "Energized": "ddf5a877",
-      "Firmament": "013fa44c",
+      "Firmament": "5d4f3412",
       "Galvanize": "7e720934"
     },
     "WardensEye": {
