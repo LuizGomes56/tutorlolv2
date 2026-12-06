@@ -21,6 +21,7 @@ build_output
 /crates/perf/__pycache__/
 /captures/
 docs/
+wcargo
 
 # Source files in applications must not inherit generated-file exclusions.
 !/apps/**/*.html
