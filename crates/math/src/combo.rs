@@ -119,7 +119,66 @@ pub struct FightState {
     pub counter: u8,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+struct HitCounters {
+    attacks: u32,
+    onhits: u32,
+    hits: u32,
+}
+
+impl HitCounters {
+    fn advance(
+        &mut self,
+        is_attack: bool,
+        onhit: bool,
+        ability_hit: bool,
+    ) {
+        self.attacks += is_attack as u32;
+        self.onhits += onhit as u32;
+        self.hits += (onhit || ability_hit) as u32;
+    }
+
+    fn should_proc(
+            &self,
+            attributes: Attrs,
+            is_attack: bool,
+            onhit: bool,
+            ability_hit: bool,
+        ) -> bool {
+            let Trigger::NthHit(n) = attributes.trigger() else {
+                return false;
+            };
+    
+            let n = n as u32;
+    
+            if attributes.counts_ability_hits() {
+                (onhit || ability_hit)
+                    && self.hits.is_multiple_of(n)
+            } else {
+                is_attack && self.attacks.is_multiple_of(n)
+            }
+        }
+}
+
+pub const fn proc_count(
+    before: u32,
+    after: u32,
+    interval: u32,
+) -> u32 {
+    after / interval - before / interval
+}
+
 impl ChampionId {
+    /// Akshan's Q(Max) implies that both inbound and outbound damages were inflicted,
+    /// so it accumulates two stacks twards his passive, not just one. Other
+    /// champions might work the same way, exceptions will be added in this function
+    pub const fn ability_hits(self, id: AbilityId) -> u8 {
+            match (self, id) {
+                (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
+                _ => 1,
+            }
+        }
+        
     /// Changes the fight after `step` dealt its damage. Hand-written for the
     /// champions whose `ctx.stacks` count something in the current fight, see
     /// D17 of the combo spec. `damage` is what the step dealt, and `onhit` is
@@ -347,6 +406,9 @@ impl ComboSource<'_> {
         let attack = || (self.data.basic_attack)(ctx);
 
         match step {
+            // When crit chance is near 100%, it is sound to consider that this arm
+            // should be replaced with [`ComboStep::Crit`], but I'll leave it for the
+            // UI to hide the Basic Attack selector instead
             ComboStep::Attack => (attack(), true, true, true),
             ComboStep::Crit => (attack() * ctx.crit_damage() / 100.0, true, true, true),
             // The implied attack deals the every-hit part
@@ -479,6 +541,12 @@ impl ComboSource<'_> {
                 _ => self.step_damage(step, &ctx, &modifiers, (extra_item, consumed)),
             };
 
+            let ability_hit =
+                matches!(step, ComboStep::Ability(_))
+                    && damage > 0.0;
+
+            counters.advance(is_attack, onhit, ability_hit);
+
             if onhit {
                 let every_hit =
                     self.sum_entries(&ctx, &modifiers, (extra_item, consumed), Attrs::onhit_min);
@@ -493,10 +561,15 @@ impl ComboSource<'_> {
                     };
             }
 
-            if is_attack {
-                attacks += 1;
-            }
-
+            damage += self.periodic_damage(
+                &ctx,
+                &modifiers,
+                &counters,
+                is_attack,
+                onhit,
+                ability_hit,
+            );
+            
             health -= damage;
             total += damage;
             out[i] = damage as i32;

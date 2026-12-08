@@ -324,7 +324,7 @@ impl WikiStats {
 }
 
 impl ChampionId {
-    pub const fn avg_stacks(&self, game_time: f32) -> f32 {
+    pub fn avg_stacks(&self, game_time: f32) -> f32 {
         // 30 minutes per game is the average
         const AVERAGE_GAME_TIME: u32 = 60 * 30;
 
@@ -342,7 +342,24 @@ impl ChampionId {
         // experience playing the game, not a concrete set of data
         match self {
             ChampionId::Chogath => time(game_time, 12),
-            ChampionId::Nasus => time(game_time, 600),
+            ChampionId::Nasus => {
+                const MAGNITUDE: f32 = 467.0;
+                const GROWTH_RATE: f32 = 0.85;
+                const MIDPOINT: f32 = 20.0;
+                const START_TIME: f32 = 1.15;
+
+                let t = game_time / 60.0;
+
+                if t <= START_TIME {
+                    // For a short period of time this arm will be hot
+                    // while for the rest of the match this path is impossible
+                    core::hint::cold_path();
+                    return 0.0;
+                }
+
+                MAGNITUDE * (GROWTH_RATE * (t - MIDPOINT)).atan()
+                    - GROWTH_RATE * (START_TIME - MIDPOINT).atan()
+            }
             ChampionId::Smolder => time(game_time, 120),
             ChampionId::AurelionSol => time(game_time, 190),
             ChampionId::Thresh => time(game_time, 150),

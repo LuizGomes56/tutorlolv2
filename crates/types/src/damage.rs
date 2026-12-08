@@ -97,7 +97,6 @@ impl Display for DamageType {
     PartialOrd,
     strum::EnumIter,
     strum::VariantNames,
-    strum::FromRepr,
     serde::Serialize,
     serde::Deserialize,
 )]
@@ -113,9 +112,36 @@ pub enum Trigger {
     /// A basic attack once enough energized stacks are built, as Statikk Shiv
     Energized,
     /// Every few basic attacks, as Kraken Slayer's third attack
-    NthHit,
+    NthHit(u8),
     /// A basic attack once a charge or condition is met, as Heartsteel
     Charged,
+}
+
+impl Trigger {
+    pub const fn bits(self) -> u8 {
+        match self {
+            Self::Direct => 0,
+            Self::EveryHit => 1,
+            Self::Spellblade => 2,
+            Self::Energized => 3,
+            Self::Charged => 4,
+
+            Self::NthHit(n @ 2..=12) => n + 3,
+            Self::NthHit(_) => panic!("Invalid attack interval"),
+        }
+    }
+
+    pub const fn from_bits(bits: u8) -> Self {
+        match bits {
+            0 => Self::Direct,
+            1 => Self::EveryHit,
+            2 => Self::Spellblade,
+            3 => Self::Energized,
+            4 => Self::Charged,
+            n @ 5..=15 => Self::NthHit(n - 3),
+            _ => Self::Direct,
+        }
+    }
 }
 
 /// How an ability relates to basic attacks. See [`Attrs`]
@@ -149,10 +175,10 @@ pub enum AttackRole {
 /// Attributes of an ability, item or rune, packed in one byte so that
 /// [`crate::TypeMetadata`] fits in 4 bytes:
 ///
-/// - bits 0 to 2: the [`Trigger`]
-/// - bit 3: whether it deals area damage
-/// - bits 4 and 5: the [`AttackRole`]
-/// - bits 6 and 7: unused
+/// - bits 0 to 3: the [`Trigger`]
+/// - bit 4: whether it deals area damage
+/// - bits 5 and 6: the [`AttackRole`]
+/// - bit 7: count ability hits
 ///
 /// What the old `Onhit`, `OnhitMin` and `OnhitMax` meant is derived from them, see
 /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
@@ -212,14 +238,26 @@ impl Attrs {
     /// No attribute: a direct, single target damage
     pub const NONE: Self = Self(0);
 
-    const TRIGGER_MASK: u8 = 0b0000_0111;
-    const AREA_BIT: u8 = 0b0000_1000;
-    const ROLE_SHIFT: u8 = 4;
-    const ROLE_MASK: u8 = 0b0011_0000;
+    const TRIGGER_MASK: u8 = 0b0000_1111;
+    const AREA_BIT: u8 = 0b0001_0000;
+    const ROLE_SHIFT: u8 = 5;
+    const ROLE_MASK: u8 = 0b0110_0000;
+    const ABILITY_HIT_BIT: u8 = 0b1000_0000;
+
+    pub const fn counts_ability_hits(self) -> bool {
+        self.0 & Self::ABILITY_HIT_BIT != 0
+    }
+
+    pub const fn with_ability_hits(self, enabled: bool) -> Self {
+        Self(match enabled {
+            true => self.0 | Self::ABILITY_HIT_BIT,
+            false => self.0 & !Self::ABILITY_HIT_BIT,
+        })
+    }
 
     pub const fn new(trigger: Trigger, area: bool, role: AttackRole) -> Self {
         Self(
-            trigger as u8
+            trigger.bits()
                 | if area { Self::AREA_BIT } else { 0 }
                 | (role as u8) << Self::ROLE_SHIFT,
         )
@@ -233,10 +271,7 @@ impl Attrs {
     /// Reads a byte written by [`Self::bits`]. Unknown triggers and roles read
     /// as their defaults
     pub const fn from_bits(bits: u8) -> Self {
-        let trigger = match Trigger::from_repr(bits & Self::TRIGGER_MASK) {
-            Some(trigger) => trigger,
-            None => Trigger::Direct,
-        };
+        let trigger = Trigger::from_bits(bits & Self::TRIGGER_MASK);
 
         let role = match AttackRole::from_repr((bits & Self::ROLE_MASK) >> Self::ROLE_SHIFT) {
             Some(role) => role,
@@ -247,10 +282,7 @@ impl Attrs {
     }
 
     pub const fn trigger(self) -> Trigger {
-        match Trigger::from_repr(self.0 & Self::TRIGGER_MASK) {
-            Some(trigger) => trigger,
-            None => Trigger::Direct,
-        }
+        Trigger::from_bits(self.0 & Self::TRIGGER_MASK)
     }
 
     pub const fn is_area(self) -> bool {

@@ -81,6 +81,34 @@ fn combo_of<'a>(out: &'a Realtime) -> ComboRow<'a> {
 }
 
 #[test]
+fn test_bork_damage() {
+    let bork = ItemId::BladeOfTheRuinedKing;
+    let input = game("Lux", &[bork]);
+
+    for i in 1..10 {
+        let result = with_combo(&input, &vec![ComboStep::Attack; i]).unwrap();
+
+        let row = result.damages.combo(0).unwrap();
+        let ctx = result.enemy_damages(0).ctx;
+
+        let m = ctx.physical_multiplier();
+        let h = ctx.enemy_max_health;
+        let ad = ctx.attack_damage;
+        let s = 0.06;
+
+        let modifier = (1.0 - s * m).powi(i as i32);
+        let expected = (h + ad / s) * (1.0 - modifier);
+
+        assert_eq!(
+            row.total, expected as i32,
+            "Total doesn't match formula at i = {i}"
+        );
+
+        println!("total: {}", row.total);
+    }
+}
+
+#[test]
 fn no_combo_adds_no_columns() {
     let input = game("Gnar", &[]);
     let out = realtime(&input).unwrap();
