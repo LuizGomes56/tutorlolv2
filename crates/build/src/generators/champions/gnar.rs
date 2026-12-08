@@ -40,7 +40,6 @@ impl Generator for Gnar {
             .take_in("Boulder Toss", "Physical Damage", Q(Mega))?
             .take_in("Hyper", "Bonus Magic Damage", W(Void))?
             .trigger(W(Void), Trigger::NthHit(3))
-            .counts_ability_hits(W(Void))
             .take_in("Wallop", "Physical Damage", W(Mega))?
             .take_in("Hop", "Physical Damage", E(Void))?
             .take_in("Crunch", "Physical Damage", E(Mega))?

@@ -3,15 +3,16 @@ use super::*;
 impl Generator for Vayne {
     fn generate(&mut self) -> MayFail {
         self.take("Bonus Physical Damage", Q(Void))?
-            .take("Minimum Bonus Damage", W(Min))?
-            .take("Bonus True Damage", W(Max))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
+            // The minimum value is almost never used as 4% (minimum) of a target's
+            // maximum health is almost always greater than the minimum, at least in
+            // the first 5 minutes of game.
+            // .take("Minimum Bonus Damage", W(Min))?
+            .take("Bonus True Damage", W(Void))?
+            .trigger(W(Void), Trigger::NthHit(3))
             .take("Bonus Physical Damage", E(Void))?
             .take("Physical Damage", E(Min))?
             .take("Total Physical Damage", E(Max))?
-            .damage_type(Q(Void), Physical)
-            .damage_type(E(Void), Physical)
-            .damage_type(E(Min), Physical)
-            .damage_type(E(Max), Physical)
             .combos([
                 &[
                     Ability(E(Void)),

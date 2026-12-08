@@ -673,17 +673,6 @@ impl ChampionGenerator {
         self
     }
 
-    /// Gnar and Akshan for example have abilities that also count towards
-    /// stacking their third-hit passives, so a combo for Gnar which involves:
-    /// Q + Attack + E should proc its W bonus damage automatically
-    /// while for other champions like Neeko, the same combination wouldn't
-    /// proc her W because this function wasn't called in her generator
-    pub fn counts_ability_hits(&mut self, id: AbilityId) -> &mut Self {
-        let damage = self.damage_mut(id);
-        damage.attributes = damage.attributes.with_ability_hits(true);
-        self
-    }
-
     /// How `id` relates to basic attacks, for the abilities the wiki does not mark,
     /// as Zeri's Q, which is a basic attack
     pub fn role(&mut self, id: AbilityId, role: AttackRole) -> &mut Self {

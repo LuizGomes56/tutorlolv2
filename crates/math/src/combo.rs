@@ -13,10 +13,7 @@ use {
         model::*,
     },
     alloc::{boxed::Box, vec::Vec},
-    types::{
-        AbilityId, AbilityName, AttackRole, AttackType, Attrs, Ctx, DamageType, Trigger,
-        TypeMetadata,
-    },
+    types::{AbilityId, AbilityName, AttackType, Attrs, Ctx, DamageType, Trigger, TypeMetadata},
 };
 
 /// Longest combo a request may send, before expansion
@@ -123,49 +120,35 @@ pub struct FightState {
 struct HitCounters {
     attacks: u32,
     onhits: u32,
-    hits: u32,
+    passive_hits: u32,
 }
 
 impl HitCounters {
-    fn advance(
-        &mut self,
-        is_attack: bool,
-        onhit: bool,
-        ability_hit: bool,
-    ) {
+    fn advance(&mut self, is_attack: bool, onhit: bool, ability_hit: bool) {
         self.attacks += is_attack as u32;
         self.onhits += onhit as u32;
-        self.hits += (onhit || ability_hit) as u32;
+        self.passive_hits += (onhit || ability_hit) as u32;
     }
 
     fn should_proc(
-            &self,
-            attributes: Attrs,
-            is_attack: bool,
-            onhit: bool,
-            ability_hit: bool,
-        ) -> bool {
-            let Trigger::NthHit(n) = attributes.trigger() else {
-                return false;
-            };
-    
-            let n = n as u32;
-    
-            if attributes.counts_ability_hits() {
-                (onhit || ability_hit)
-                    && self.hits.is_multiple_of(n)
-            } else {
-                is_attack && self.attacks.is_multiple_of(n)
-            }
-        }
-}
+        &self,
+        attributes: Attrs,
+        is_attack: bool,
+        onhit: bool,
+        ability_hit: bool,
+    ) -> bool {
+        let Trigger::NthHit(n) = attributes.trigger() else {
+            return false;
+        };
 
-pub const fn proc_count(
-    before: u32,
-    after: u32,
-    interval: u32,
-) -> u32 {
-    after / interval - before / interval
+        let n = n as u32;
+
+        is_attack && self.attacks.is_multiple_of(n)
+    }
+
+    pub const fn proc_count(before: u32, after: u32, interval: u32) -> u32 {
+        after / interval - before / interval
+    }
 }
 
 impl ChampionId {
@@ -173,12 +156,13 @@ impl ChampionId {
     /// so it accumulates two stacks twards his passive, not just one. Other
     /// champions might work the same way, exceptions will be added in this function
     pub const fn ability_hits(self, id: AbilityId) -> u8 {
-            match (self, id) {
-                (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
-                _ => 1,
-            }
+        match (self, id) {
+            (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
+            (Self::Akshan, _) | (Self::Gnar, _) | (Self::Vayne, AbilityId::E(_)) => 1,
+            _ => 0,
         }
-        
+    }
+
     /// Changes the fight after `step` dealt its damage. Hand-written for the
     /// champions whose `ctx.stacks` count something in the current fight, see
     /// D17 of the combo spec. `damage` is what the step dealt, and `onhit` is
@@ -245,13 +229,12 @@ impl ComboSource<'_> {
             ComboStep::Ignite => Ok(StepKind::Standalone),
             ComboStep::Ability(ability_id) => {
                 let index = self.ability_index(ability_id)?;
+                let role = self.data.abilities.metadata[index].attributes.role();
 
-                Ok(
-                    match self.data.abilities.metadata[index].attributes.role() {
-                        AttackRole::IsAttack => StepKind::Attack,
-                        _ => StepKind::Standalone,
-                    },
-                )
+                Ok(match role.is_attack() {
+                    true => StepKind::Attack,
+                    false => StepKind::Standalone,
+                })
             }
             ComboStep::Item(item_id) => {
                 // A candidate deals its damage on its own row only, see `ComboTarget`
@@ -430,22 +413,27 @@ impl ComboSource<'_> {
             ),
             ComboStep::Ability(ability_id) => {
                 let index = self.ability_index(ability_id).unwrap_or_default();
+
                 let TypeMetadata {
                     kind,
                     damage_type,
                     attributes,
                 } = self.data.abilities.metadata[index];
 
-                let damage = modifiers.ability_id_mod(kind, damage_type)
+                let role = attributes.role();
+
+                let mut damage = modifiers.ability_id_mod(kind, damage_type)
                     * self.data.abilities.closures[index](ctx);
 
-                let role = attributes.role();
+                if role.adds_basic_attack() {
+                    damage += attack();
+                }
 
                 (
                     damage,
-                    damage_type == DamageType::Physical,
-                    role != AttackRole::Standalone,
-                    role == AttackRole::IsAttack,
+                    damage_type == DamageType::Physical || role.adds_basic_attack(),
+                    role.applies_onhit(),
+                    role.is_attack(),
                 )
             }
             ComboStep::Item(item_id) => {
@@ -541,11 +529,9 @@ impl ComboSource<'_> {
                 _ => self.step_damage(step, &ctx, &modifiers, (extra_item, consumed)),
             };
 
-            let ability_hit =
-                matches!(step, ComboStep::Ability(_))
-                    && damage > 0.0;
+            let ability_hit = matches!(step, ComboStep::Ability(_)) && damage > 0.0;
 
-            counters.advance(is_attack, onhit, ability_hit);
+            // counters.advance(is_attack, onhit, ability_hit);
 
             if onhit {
                 let every_hit =
@@ -561,15 +547,9 @@ impl ComboSource<'_> {
                     };
             }
 
-            damage += self.periodic_damage(
-                &ctx,
-                &modifiers,
-                &counters,
-                is_attack,
-                onhit,
-                ability_hit,
-            );
-            
+            // damage +=
+            //     self.periodic_damage(&ctx, &modifiers, &counters, is_attack, onhit, ability_hit);
+
             health -= damage;
             total += damage;
             out[i] = damage as i32;

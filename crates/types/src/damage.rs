@@ -95,7 +95,6 @@ impl Display for DamageType {
     Ord,
     PartialEq,
     PartialOrd,
-    strum::EnumIter,
     strum::VariantNames,
     serde::Serialize,
     serde::Deserialize,
@@ -111,10 +110,17 @@ pub enum Trigger {
     Spellblade,
     /// A basic attack once enough energized stacks are built, as Statikk Shiv
     Energized,
-    /// Every few basic attacks, as Kraken Slayer's third attack
-    NthHit(u8),
     /// A basic attack once a charge or condition is met, as Heartsteel
     Charged,
+    /// Every few basic attacks, as Kraken Slayer's third attack. Does not
+    /// apply onhit effects by itself. It is applied after N times regardless
+    /// if it was from an onhit source or a regular attack
+    NthHit(u8),
+    /// Same as [`Self::NthOnhit`] but exclusively incremented when an onhit
+    /// effect takes place
+    NthOnhit(u8),
+    /// Same as [`Self::NthOnhit`], but exclusively to basic attacks
+    NthAttack(u8),
 }
 
 impl Trigger {
@@ -126,8 +132,11 @@ impl Trigger {
             Self::Energized => 3,
             Self::Charged => 4,
 
-            Self::NthHit(n @ 2..=12) => n + 3,
-            Self::NthHit(_) => panic!("Invalid attack interval"),
+            Self::NthHit(n @ 2..=10) => n + 3,
+            Self::NthOnhit(n @ 2..=10) => n + 12,
+            Self::NthAttack(n @ 2..=10) => n + 21,
+
+            _ => panic!("Invalid attack interval"),
         }
     }
 
@@ -138,9 +147,20 @@ impl Trigger {
             2 => Self::Spellblade,
             3 => Self::Energized,
             4 => Self::Charged,
-            n @ 5..=15 => Self::NthHit(n - 3),
+
+            n @ 5..=13 => Self::NthHit(n - 3),
+            n @ 14..=22 => Self::NthOnhit(n - 12),
+            n @ 23..=31 => Self::NthAttack(n - 21),
+
             _ => Self::Direct,
         }
+    }
+
+    pub const fn is_periodic(self) -> bool {
+        matches!(
+            self,
+            Self::NthHit(_) | Self::NthOnhit(_) | Self::NthAttack(_)
+        )
     }
 }
 
@@ -170,15 +190,36 @@ pub enum AttackRole {
     AppliesOnhit,
     /// Counts as a basic attack, as Zeri's Q
     IsAttack,
+    /// Abilities like Vayne's Q, Yorick's Q and many others are just
+    /// a basic attack with extra damage, that may have a special effect
+    /// in some cases. This variant is used to cound the basic attack damage
+    /// hit as well, not just the bonus damage. In this case, a combo having
+    /// only Vayne(Q(Void)) in reality makes Q(Void) be just the bonus damage,
+    /// and the Basic Attack is also counted. We can't make a distinction on if
+    /// the
+    EmpowersAttack,
+}
+
+impl AttackRole {
+    pub const fn is_attack(self) -> bool {
+        matches!(self, Self::IsAttack | Self::EmpowersAttack)
+    }
+
+    pub const fn applies_onhit(self) -> bool {
+        !matches!(self, Self::Standalone)
+    }
+
+    pub const fn adds_basic_attack(self) -> bool {
+        matches!(self, Self::EmpowersAttack)
+    }
 }
 
 /// Attributes of an ability, item or rune, packed in one byte so that
 /// [`crate::TypeMetadata`] fits in 4 bytes:
 ///
-/// - bits 0 to 3: the [`Trigger`]
-/// - bit 4: whether it deals area damage
-/// - bits 5 and 6: the [`AttackRole`]
-/// - bit 7: count ability hits
+/// - bits 0 to 4: the [`Trigger`]
+/// - bit 5: whether it deals area damage
+/// - bits 6 and 7: the [`AttackRole`]
 ///
 /// What the old `Onhit`, `OnhitMin` and `OnhitMax` meant is derived from them, see
 /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
@@ -238,22 +279,10 @@ impl Attrs {
     /// No attribute: a direct, single target damage
     pub const NONE: Self = Self(0);
 
-    const TRIGGER_MASK: u8 = 0b0000_1111;
-    const AREA_BIT: u8 = 0b0001_0000;
-    const ROLE_SHIFT: u8 = 5;
-    const ROLE_MASK: u8 = 0b0110_0000;
-    const ABILITY_HIT_BIT: u8 = 0b1000_0000;
-
-    pub const fn counts_ability_hits(self) -> bool {
-        self.0 & Self::ABILITY_HIT_BIT != 0
-    }
-
-    pub const fn with_ability_hits(self, enabled: bool) -> Self {
-        Self(match enabled {
-            true => self.0 | Self::ABILITY_HIT_BIT,
-            false => self.0 & !Self::ABILITY_HIT_BIT,
-        })
-    }
+    const TRIGGER_MASK: u8 = 0b0001_1111;
+    const AREA_BIT: u8 = 0b0010_0000;
+    const ROLE_SHIFT: u8 = 6;
+    const ROLE_MASK: u8 = 0b1100_0000;
 
     pub const fn new(trigger: Trigger, area: bool, role: AttackRole) -> Self {
         Self(
