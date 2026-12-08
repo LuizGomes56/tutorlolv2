@@ -67,7 +67,6 @@ impl Generator for Gnar {
                     Ability(Q(Max)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(W(Void)),
                     Attack,
                 ],
                 &[Attack, Ability(E(Void)), Ability(Q(Max)), Attack],

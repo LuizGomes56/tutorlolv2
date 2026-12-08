@@ -8,7 +8,7 @@ impl Generator for Kennen {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage Per Bolt", R(Min))?
             .take("Total Single-Target Damage", R(Max))?
-            .trigger(W(_1), Trigger::NthHit(5))
+            .trigger(W(_1), Trigger::NthAttack(5))
             .combos([
                 &[
                     Ability(E(Void)),

@@ -104,7 +104,8 @@ pub enum Trigger {
     /// Not tied to a basic attack: abilities, actives, procs of their own
     #[default]
     Direct,
-    /// Every basic attack, as Nashor's Tooth or Blade of the Ruined King
+    /// Every eligible on-hit application, as Nashor's Tooth or Blade of the
+    /// Ruined King. Includes abilities that apply on-hit effects.
     EveryHit,
     /// The next basic attack after casting an ability, as Sheen
     Spellblade,
@@ -112,18 +113,24 @@ pub enum Trigger {
     Energized,
     /// A basic attack once a charge or condition is met, as Heartsteel
     Charged,
-    /// Every few basic attacks, as Kraken Slayer's third attack. Does not
-    /// apply onhit effects by itself. It is applied after N times regardless
-    /// if it was from an onhit source or a regular attack
+    /// Every N eligible hits against the target, including on-hit applications
+    /// and champion-specific damaging ability hits. For example, Gnar's Q
+    /// advances Hyper without applying ordinary on-hit effects.
+    /// An empowered attack counts once, not once per damage component.
     NthHit(u8),
-    /// Same as [`Self::NthOnhit`] but exclusively incremented when an onhit
-    /// effect takes place
+    /// Every N on-hit applications, including attacks, abilities that apply
+    /// on-hit effects, and eligible additional applications from Guinsoo.
+    /// Does not advance from ordinary damaging spells.
     NthOnhit(u8),
-    /// Same as [`Self::NthOnhit`], but exclusively to basic attacks
+    /// Every N basic attack events, including critical strikes and abilities
+    /// that count as attacks. An additional on-hit application is not a new
+    /// attack. For example, Kennen's W passive.
     NthAttack(u8),
 }
 
 impl Trigger {
+    /// Packs a trigger into five bits. Periodic intervals must be in 2..=10;
+    /// one-hit effects use `EveryHit` instead.
     pub const fn bits(self) -> u8 {
         match self {
             Self::Direct => 0,
@@ -140,6 +147,7 @@ impl Trigger {
         }
     }
 
+    /// Decodes the five-bit trigger representation used by `Attrs`.
     pub const fn from_bits(bits: u8) -> Self {
         match bits {
             0 => Self::Direct,
@@ -156,6 +164,8 @@ impl Trigger {
         }
     }
 
+    /// Whether the combo evaluator resolves the effect automatically from its
+    /// hit counters. Listing it manually does not create another hit.
     pub const fn is_periodic(self) -> bool {
         matches!(
             self,
@@ -183,33 +193,38 @@ impl Trigger {
 )]
 #[repr(u8)]
 pub enum AttackRole {
-    /// Neither an attack nor applying on-hit effects
+    /// An independent ability, neither an attack nor applying ordinary on-hit
+    /// effects. It may still advance a champion-specific passive (Gnar's Q).
     #[default]
     Standalone,
-    /// Applies on-hit effects without being an attack, as Ezreal's Q
+    /// Applies on-hit effects without being an attack, as Ezreal's Q. The
+    /// formula already contains the ability's full intrinsic damage.
     AppliesOnhit,
-    /// Counts as a basic attack, as Zeri's Q
+    /// Counts as a basic attack and applies on-hit effects, as Zeri's Q or
+    /// Fiora's second E strike. Its formula includes the full attack damage;
+    /// no additional basic attack is inserted.
     IsAttack,
-    /// Abilities like Vayne's Q, Yorick's Q and many others are just
-    /// a basic attack with extra damage, that may have a special effect
-    /// in some cases. This variant is used to cound the basic attack damage
-    /// hit as well, not just the bonus damage. In this case, a combo having
-    /// only Vayne(Q(Void)) in reality makes Q(Void) be just the bonus damage,
-    /// and the Basic Attack is also counted. We can't make a distinction on if
-    /// the
+    /// Bonus damage attached to the immediately following Attack or Crit,
+    /// as Vayne's Q or Nasus's Q. The formula excludes basic attack damage.
+    /// If neither follows, combo expansion inserts an ordinary Attack.
+    /// The pair is evaluated as one combat event; only the attack advances
+    /// attack/on-hit counters and determines whether it critically strikes.
     EmpowersAttack,
 }
 
 impl AttackRole {
+    /// Whether this ability is itself a complete basic attack.
     pub const fn is_attack(self) -> bool {
-        matches!(self, Self::IsAttack | Self::EmpowersAttack)
+        matches!(self, Self::IsAttack)
     }
 
+    /// Whether this ability itself applies on-hit effects.
     pub const fn applies_onhit(self) -> bool {
-        !matches!(self, Self::Standalone)
+        matches!(self, Self::AppliesOnhit | Self::IsAttack)
     }
 
-    pub const fn adds_basic_attack(self) -> bool {
+    /// Whether the ability is only the bonus part of a following attack.
+    pub const fn requires_attack(self) -> bool {
         matches!(self, Self::EmpowersAttack)
     }
 }
@@ -347,9 +362,10 @@ impl Attrs {
         !matches!(self.trigger(), Trigger::Direct)
     }
 
-    /// A combo that lists it without a basic attack next to it implies one
+    /// A manually listed proc implies an attack. Automatically evaluated
+    /// periodic effects never insert an attack by themselves.
     pub const fn implies_attack(self) -> bool {
-        !matches!(self.trigger(), Trigger::Direct)
+        !matches!(self.trigger(), Trigger::Direct) && !self.trigger().is_periodic()
     }
 
     /// Guinsoo's Rageblade's Seething Strike applies it twice on every third

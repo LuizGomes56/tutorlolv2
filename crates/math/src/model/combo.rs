@@ -1,12 +1,14 @@
 //! Steps of a combo and the columns its evaluation writes, see [`crate::combo`]
 use super::*;
 
-/// One step of a combo, as the client sends it. Steps are evaluated in order
-/// against the target's health of that moment, see [`crate::combo`]
+/// One step of a combo, as the client sends it. Steps are evaluated in order.
+/// An empowered ability and its following attack share one combat event;
+/// their damage still occupies separate columns. See [`crate::combo`]
 #[derive(
     Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
 )]
 pub enum ComboStep {
+    /// An ability's intrinsic damage, or the bonus part of an empowered attack.
     Ability(AbilityId),
     /// Basic attack. Owned every-hit items apply on it automatically
     Attack,
@@ -18,8 +20,10 @@ pub enum ComboStep {
     Rune(RuneId),
     /// A basic attack with the owned every-hit effects
     OnhitMin,
-    /// A basic attack with every owned on-hit effect, procs included
+    /// A basic attack with manually selected conditional on-hit effects.
+    /// Every-hit and periodic effects are resolved automatically.
     OnhitMax,
+    /// Ignite's damage, independent of attack and on-hit counters.
     Ignite,
 }
 
@@ -42,7 +46,8 @@ pub struct ComboRow<'a> {
     pub total: i32,
     /// Health after the last step, negative after an overkill
     pub final_health: i32,
-    /// Index of the step that brings the health to `0`, if any
+    /// Index of the step that brings health to `0`, if any. For an empowered
+    /// attack, this is the associated Attack or Crit column.
     pub kill_step: Option<usize>,
 }
 

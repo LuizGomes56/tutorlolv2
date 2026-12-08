@@ -5,13 +5,12 @@ impl Generator for TwistedFate {
         self.take("Magic Damage", Q(Void))?
             .take_nth("Magic Damage", 2, W(Void))?
             .take("Bonus Magic Damage", E(Void))?
-            .trigger(E(Void), Trigger::NthHit(4))
+            .trigger(E(Void), Trigger::NthOnhit(4))
             .combos([
-                &[Ability(W(Void)), Ability(W(Void)), Ability(E(Void)), Attack],
+                &[Ability(W(Void)), Ability(W(Void)), Attack],
                 &[
                     Ability(W(Void)),
                     Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(Q(Void)),
                     Attack,
@@ -21,14 +20,12 @@ impl Generator for TwistedFate {
                     Attack,
                     Ability(W(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
                     Ability(W(Void)),
                     Ability(W(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
@@ -36,7 +33,6 @@ impl Generator for TwistedFate {
                     Ability(W(Void)),
                     Attack,
                     Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(Q(Void)),
                     Attack,
@@ -46,13 +42,11 @@ impl Generator for TwistedFate {
                     Ability(W(Void)),
                     Attack,
                     Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
                     Ability(W(Void)),
                     Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(Q(Void)),
                 ],
