@@ -126,7 +126,7 @@ pub struct FightState {
 
 /// Cumulative event counts for periodic effects, starting at zero for each row.
 /// The counters need not reset: crossing a multiple determines proc count.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct HitCounters {
     /// Complete basic attack events, including critical and replacement attacks.
     attacks: u32,
@@ -458,10 +458,20 @@ impl ComboSource<'_> {
         before: HitCounters,
         after: HitCounters,
     ) -> (f32, bool) {
+        if before == after {
+            return (0.0, false);
+        }
+
         let count = |attributes: Attrs| before.procs(after, attributes.trigger());
         let (mut sum, mut physical) = self.sum_entries(ctx, modifiers, extras, count);
 
-        for (metadata, closure) in self.data.abilities.metadata.iter().zip(self.data.abilities.closures) {
+        for (metadata, closure) in self
+            .data
+            .abilities
+            .metadata
+            .iter()
+            .zip(self.data.abilities.closures)
+        {
             let n = count(metadata.attributes);
             if n == 0 || !self.ability_available(metadata.kind, ctx) {
                 continue;
@@ -649,7 +659,7 @@ impl ComboSource<'_> {
             let mut attack_step = step;
 
             if attributes.is_some_and(|attrs| attrs.role().requires_attack())
-                && let Some(&next @ (ComboStep::Attack | ComboStep::Crit)) = steps.get(i + 1)
+                && let Some(next @ (ComboStep::Attack | ComboStep::Crit)) = steps.get(i + 1).copied()
             {
                 let (damage, physical, _, _) =
                     self.step_damage(step, &ctx, &modifiers, (extra_item, consumed));

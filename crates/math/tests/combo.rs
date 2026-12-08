@@ -150,7 +150,7 @@ fn listed_procs_imply_one_attack_per_group() {
 
 #[test]
 fn attacks_subtract_health_and_report_the_kill() {
-    let input = game("Gnar", &[]);
+    let input = game("Lux", &[]);
     let combo = [ComboStep::Attack; 40];
     let out = with_combo(&input, &combo).unwrap();
     let row = combo_of(&out);
@@ -185,7 +185,7 @@ fn every_hit_items_apply_on_each_attack() {
 
 #[test]
 fn ruined_king_deals_less_as_the_target_loses_health() {
-    let input = game("Gnar", &[ItemId::BladeOfTheRuinedKing]);
+    let input = game("Lux", &[ItemId::BladeOfTheRuinedKing]);
     let out = with_combo(&input, &[ComboStep::Attack; 10]).unwrap();
     let row = combo_of(&out);
 
@@ -209,7 +209,7 @@ fn hecarim_rampage_stacks_grow_per_cast() {
 
 #[test]
 fn black_cleaver_raises_later_physical_damage() {
-    let input = game("Gnar", &[ItemId::BlackCleaver]);
+    let input = game("Lux", &[ItemId::BlackCleaver]);
     let out = with_combo(&input, &[ComboStep::Crit; 7]).unwrap();
     let steps = combo_of(&out).steps;
 
@@ -347,7 +347,7 @@ fn a_listed_candidate_deals_damage_on_its_own_row_only() {
 
 #[test]
 fn a_black_cleaver_candidate_carves_on_its_row() {
-    let input = game("Gnar", &[]);
+    let input = game("Lux", &[]);
     let out = with_combo(&input, &[ComboStep::Crit; 7]).unwrap();
     let steps = out.siml_combo(0, siml(ItemId::BlackCleaver)).unwrap().steps;
     let plain = combo_of(&out).steps;
