@@ -176,8 +176,13 @@ impl ChampionId {
         match (self, id) {
             (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
             (Self::Akshan, AbilityId::Q(_) | AbilityId::E(_) | AbilityId::R(_))
-            | (Self::Gnar, AbilityId::Q(_) | AbilityId::W(_) | AbilityId::E(_) | AbilityId::R(_))
             | (Self::Vayne, AbilityId::E(_)) => 1,
+            (Self::Gnar, _)
+                if !matches!(id.ability_name(), AbilityName::Mega)
+                    && !matches!(id, AbilityId::R(_)) =>
+            {
+                1
+            }
             _ => 0,
         }
     }
@@ -242,8 +247,8 @@ impl ComboSource<'_> {
                 .ability_index(id)
                 .ok()
                 .map(|index| self.data.abilities.metadata[index].attributes),
-            ComboStep::Item(id) => Some(id.data().metadata.attributes),
-            ComboStep::Rune(id) => Some(id.data().metadata.attributes),
+            ComboStep::Item(id) => Some(id.metadata().attributes),
+            ComboStep::Rune(id) => Some(id.metadata().attributes),
             _ => None,
         }
     }
@@ -319,6 +324,7 @@ impl ComboSource<'_> {
 
         for (i, &step) in combo.iter().enumerate() {
             let kind = self.kind(step)?;
+
             normalized.push(step);
             kinds.push(kind);
 
@@ -398,10 +404,12 @@ impl ComboSource<'_> {
 
         let mut sum = 0.0;
         let mut physical = false;
-        let mut add = |ctx: &Ctx, attributes: Attrs, damage_type: DamageType, closures: &[Closure]| {
+        let mut add = |ctx: &_, attributes, damage_type, closures: &[Closure]| {
             let n = count(attributes);
+
             if n != 0 {
                 let damage = Self::entry_damage(ctx, modifiers, damage_type, closures) * n as f32;
+
                 sum += damage;
                 physical |= damage_type == DamageType::Physical && damage > 0.0;
             }
@@ -422,6 +430,7 @@ impl ComboSource<'_> {
                 Some(stacks) => &Ctx { stacks, ..*ctx },
                 None => ctx,
             };
+
             add(ctx, metadata.attributes, metadata.damage_type, closures);
         }
 
@@ -435,15 +444,22 @@ impl ComboSource<'_> {
             && self.attack_type == AttackType::Melee
             && id == AbilityId::W(AbilityName::Void)
         {
+            core::hint::cold_path();
+
+            // If Gnar is in its Mega form, we don't count the passive of
+            // Mini Gnar W (Hyper). Cold branch because most of the time
+            // Gnar is Mini, and the its pick frequency is low
+
             return false;
         }
 
         match id {
+            // Passives are always available
             AbilityId::P(_) => true,
-            AbilityId::Q(_) => ctx.q_level() > 0.0,
-            AbilityId::W(_) => ctx.w_level() > 0.0,
-            AbilityId::E(_) => ctx.e_level() > 0.0,
-            AbilityId::R(_) => ctx.r_level() > 0.0,
+            AbilityId::Q(_) => ctx.ability_levels.q > 0,
+            AbilityId::W(_) => ctx.ability_levels.w > 0,
+            AbilityId::E(_) => ctx.ability_levels.e > 0,
+            AbilityId::R(_) => ctx.ability_levels.r > 0,
         }
     }
 
@@ -473,6 +489,7 @@ impl ComboSource<'_> {
             .zip(self.data.abilities.closures)
         {
             let n = count(metadata.attributes);
+
             if n == 0 || !self.ability_available(metadata.kind, ctx) {
                 continue;
             }
@@ -480,6 +497,7 @@ impl ComboSource<'_> {
             let damage = modifiers.ability_id_mod(metadata.kind, metadata.damage_type)
                 * closure(ctx)
                 * n as f32;
+
             sum += damage;
             physical |= metadata.damage_type == DamageType::Physical && damage > 0.0;
         }
@@ -659,10 +677,12 @@ impl ComboSource<'_> {
             let mut attack_step = step;
 
             if attributes.is_some_and(|attrs| attrs.role().requires_attack())
-                && let Some(next @ (ComboStep::Attack | ComboStep::Crit)) = steps.get(i + 1).copied()
+                && let Some(next @ (ComboStep::Attack | ComboStep::Crit)) =
+                    steps.get(i + 1).copied()
             {
                 let (damage, physical, _, _) =
                     self.step_damage(step, &ctx, &modifiers, (extra_item, consumed));
+
                 bonus = damage;
                 bonus_physical = physical && damage > 0.0;
                 out[i] = bonus as i32;
@@ -675,6 +695,7 @@ impl ComboSource<'_> {
                 ComboStep::Item(item_id) if !owns(item_id) => (0.0, false, false, false),
                 _ => self.step_damage(attack_step, &ctx, &modifiers, (extra_item, consumed)),
             };
+
             let mut physical = (physical && damage > 0.0) || bonus_physical;
 
             let ability_hits = match attack_step {
@@ -690,38 +711,37 @@ impl ComboSource<'_> {
 
             // Preserve the existing fully-stacked Guinsoo approximation:
             // every third attack applies on-hits twice, but is only one attack.
-            let seething_strike =
-                guinsoo && is_attack && (counters.attacks + 1).is_multiple_of(SEETHING_STRIKE_ATTACKS);
-            let onhits = if onhit { 1 + seething_strike as u32 } else { 0 };
+            let seething_strike = guinsoo
+                && is_attack
+                && (counters.attacks + 1).is_multiple_of(SEETHING_STRIKE_ATTACKS);
 
+            let onhits = if onhit { 1 + seething_strike as u32 } else { 0 };
             let before = counters;
+
             counters.advance(is_attack, onhits, ability_hits);
 
             if onhits != 0 {
-                let (every_hit, every_hit_physical) = self.sum_entries(
-                    &ctx,
-                    &modifiers,
-                    (extra_item, consumed),
-                    |attributes| (attributes.onhit_min() as u32) * onhits,
-                );
+                let (every_hit, every_hit_physical) =
+                    self.sum_entries(&ctx, &modifiers, (extra_item, consumed), |attributes| {
+                        (attributes.onhit_min() as u32) * onhits
+                    });
+
                 damage += every_hit;
                 physical |= every_hit_physical;
             }
 
-            let (periodic, periodic_physical) = self.periodic_damage(
-                &ctx,
-                &modifiers,
-                (extra_item, consumed),
-                before,
-                counters,
-            );
+            let (periodic, periodic_physical) =
+                self.periodic_damage(&ctx, &modifiers, (extra_item, consumed), before, counters);
+
             damage += periodic;
             physical |= periodic_physical;
 
             // The bonus column and attack column are separate for display,
             // but the state, total, kill step and Carve see a single event.
             out[i] = damage as i32;
+
             let damage = bonus + damage;
+
             health -= damage;
             total += damage;
 
@@ -747,7 +767,9 @@ impl ComboSource<'_> {
                 armor_ratio = armor_values.modifier / base_armor;
             }
 
-            self.champion_id.after_step(attack_step, damage, onhit, &mut fight);
+            self.champion_id
+                .after_step(attack_step, damage, onhit, &mut fight);
+
             i += 1;
         }
 
