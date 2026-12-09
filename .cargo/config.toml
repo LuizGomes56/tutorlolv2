@@ -1,5 +1,6 @@
 [alias]
 perf = "run --quiet -p perf_runner --"
+wiki = "run -r -p wiki -F avif --"
 
 core-check = "check --workspace --exclude web --exclude desktop --exclude native"
 core-test = "test --workspace --exclude web --exclude desktop --exclude native"

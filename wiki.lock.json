@@ -1,5 +1,5 @@
 {
-  "version": "16.23.1",
+  "version": "16.24.1",
   "champions": {
     "Aatrox": {
       "P": [
@@ -192,7 +192,7 @@
         {
           "name": "Heroic Swing",
           "effects": [
-            "0: Physical Damage per Shot (fbb7294a)",
+            "0: Physical Damage per Shot (314ba29c)",
             "1: Third Cast (9235f477)"
           ]
         }
@@ -1045,7 +1045,7 @@
         {
           "name": "Head Rush",
           "effects": [
-            "0: Physical Damage (7285ddc8)",
+            "0: Physical Damage (512a4126)",
             "1: Resistances Reduction (d1127c4c)"
           ]
         }
@@ -1077,8 +1077,8 @@
             "1: Maximum Heal (71495708)",
             "2: Maximum Magic Damage (32193c24)",
             "3: Minimum Magic Damage (19797a0e)",
-            "4: Bonus Magic Damage (94048c27)",
-            "5: Total Magic Damage (853e94ca)"
+            "4: Bonus Magic Damage (680e3526)",
+            "5: Total Magic Damage (e1510cae)"
           ]
         }
       ],
@@ -1350,10 +1350,10 @@
         {
           "name": "Hemorrhage",
           "effects": [
-            "0: Hemorrhage (c7bce97f)",
-            "1: Hemorrhage (922762f0)",
-            "2: Hemorrhage (6093cec7)",
-            "3: Hemorrhage (50d53988)",
+            "0: Hemorrhage (a5731c05)",
+            "1: Hemorrhage (335dc819)",
+            "2: Hemorrhage (ca0a0177)",
+            "3: Hemorrhage (e6e026e4)",
             "4: Noxian Might (35dc4fdc)"
           ]
         }
@@ -2662,7 +2662,7 @@
         {
           "name": "Rootcaller",
           "effects": [
-            "0: Magic Damage (0561b8f0)",
+            "0: Magic Damage (6535175f)",
             "1: Root Duration (5e96bb40)"
           ]
         }
@@ -2671,7 +2671,7 @@
         {
           "name": "Brushmaker",
           "effects": [
-            "0: Additional Magic Damage (94765ad6)",
+            "0: Additional Magic Damage (6c7e07ea)",
             "1: Ally Additional Magic Damage (54fbb2bf)"
           ]
         }
@@ -2680,7 +2680,7 @@
         {
           "name": "Triggerseed",
           "effects": [
-            "0: Shield Strength (d010ada8)",
+            "0: Shield Strength (77632ba8)",
             "1: Magic Damage (0658a9f4)",
             "2: Slow (da872f55)"
           ]
@@ -3081,10 +3081,10 @@
         {
           "name": "Icathian Rain",
           "effects": [
-            "0: Physical Damage Per Missile (bb91b6ef)",
-            "1: Reduced Damage Per Missile (8100596f)",
-            "2: Total Single-Target Damage (d87067cc)",
-            "3: Total Evolved Single-Target Damage (5b92f182)",
+            "0: Physical Damage Per Missile (c2d5bd89)",
+            "1: Reduced Damage Per Missile (bd2819da)",
+            "2: Total Single-Target Damage (b93f4e65)",
+            "3: Total Evolved Single-Target Damage (8f767d90)",
             "4: Active (1ca20e0e)",
             "5: Evolution (164c5fbc)"
           ]
@@ -3500,7 +3500,7 @@
           "effects": [
             "0: Magic Damage (96531a6c)",
             "1: Non-Champion Damage (37c5975a)",
-            "2: Bonus Attack Speed (a681b584)"
+            "2: Bonus Attack Speed (8b3e32a1)"
           ]
         }
       ],
@@ -3509,8 +3509,8 @@
           "name": "Slicing Maelstrom",
           "effects": [
             "0: Bonus Resistances (22335939)",
-            "1: Magic Damage Per Bolt (4484b89a)",
-            "2: Total Single-Target Damage (e009dc66)"
+            "1: Magic Damage Per Bolt (ba41eac7)",
+            "2: Total Single-Target Damage (db6f01fa)"
           ]
         }
       ]
@@ -4372,18 +4372,14 @@
         {
           "name": "Alpha Strike",
           "effects": [
-            "0: Primary Physical Damage (7638348f)",
-            "1: Reduced Damage per hit (056f3210)",
-            "2: Maximum Single-Target Damage (d358c2be)",
+            "0: Primary Physical Damage (c69ef63b)",
+            "1: Reduced Damage per hit (40657ac7)",
+            "2: Maximum Single-Target Damage (b9bc80dc)",
             "3: Primary Bonus Monster Damage (d3ace667)",
-            "4: Combined Primary Monster Damage (d9edcbaf)",
-            "5: Reduced Monster Damage per hit (d436040b)",
-            "6: Max Single-Target Monster Damage (7cb8e1b5)",
-            "7: Critical Primary Physical Damage (f4ef074b)",
-            "8: Critical Reduced Damage per hit (46f225c2)",
-            "9: Maximum Critical Single-Target Damage (f45c0ca8)",
-            "10: Active (6390fa42)",
-            "11: Active (59d96952)"
+            "4: Combined Primary Monster Damage (a1bfdadb)",
+            "5: Reduced Monster Damage per hit (66845f04)",
+            "6: Max Single-Target Monster Damage (efd951bf)",
+            "7: Active (6390fa42)"
           ]
         }
       ],
@@ -4607,7 +4603,7 @@
         {
           "name": "Warrior Trickster",
           "effects": [
-            "0: Clone Outgoing Damage (3e9c7a27)"
+            "0: Clone Outgoing Damage (cb571677)"
           ]
         }
       ],
@@ -4965,7 +4961,7 @@
         {
           "name": "Shapesplitter",
           "effects": [
-            "0: Bonus Magic Damage (8604c0f9)",
+            "0: Bonus Magic Damage (9950e5d4)",
             "1: Bonus Movement Speed (ba18637f)",
             "2: Bonus Movement Speed (e0683afd)"
           ]
@@ -4976,7 +4972,7 @@
           "name": "Tangle-Barbs",
           "effects": [
             "0: Magic Damage (de4c4b13)",
-            "1: Root Duration (260af5d3)",
+            "1: Root Duration (04c8a0a9)",
             "2: Empowered Root Duration (61b7841d)"
           ]
         }
@@ -6115,9 +6111,9 @@
         {
           "name": "The Equalizer",
           "effects": [
-            "0: Magic Damage per Tick (4a309a29)",
-            "1: Magic Damage per Second (53e39fbe)",
-            "2: Maximum Magic Damage (8547650f)"
+            "0: Magic Damage per Tick (e9205069)",
+            "1: Magic Damage per Second (c9d3c142)",
+            "2: Maximum Magic Damage (d1d3d65b)"
           ]
         }
       ]
@@ -6133,7 +6129,7 @@
         {
           "name": "Overload",
           "effects": [
-            "0: Magic Damage (2262580a)",
+            "0: Magic Damage (b11fa156)",
             "1: Bonus Movement Speed (ba03ee8c)",
             "2: Flux Bonus (b30bc3fa)"
           ]
@@ -6151,7 +6147,7 @@
         {
           "name": "Spell Flux",
           "effects": [
-            "0: Magic Damage (c4e395b2)"
+            "0: Magic Damage (32eb8dbd)"
           ]
         }
       ],
@@ -6435,11 +6431,11 @@
             "0: Fear Duration (ad89e126)",
             "1: Root Duration (23fe3aee)",
             "2: Slow Duration (a9d6c001)",
-            "3: Magic Damage (2f41fbff)",
-            "4: Increased Damage (07079d12)",
+            "3: Magic Damage (54fbb2bf)",
+            "4: Increased Damage (9a03a6af)",
             "5: Bonus Monster Damage (c4cbe99c)",
-            "6: Total Monster Damage (4bd13606)",
-            "7: Increased Monster Damage (b2d8d793)"
+            "6: Total Monster Damage (2a51af9c)",
+            "7: Increased Monster Damage (b6c2e71e)"
           ]
         }
       ],
@@ -6451,8 +6447,8 @@
             "1: Magic Damage (c694e247)",
             "2: Increased Damage (f9e1785b)",
             "3: Slow (3e1ce64d)",
-            "4: Backstab Bonus (962282b3)",
-            "5: Backstab Bonus (15cdf060)"
+            "4: Backstab Bonus (9635eba2)",
+            "5: Backstab Bonus (76654a2e)"
           ]
         }
       ],
@@ -7828,7 +7824,7 @@
         {
           "name": "Tumble",
           "effects": [
-            "0: Bonus Physical Damage (9a13bf04)"
+            "0: Bonus Physical Damage (26338cc1)"
           ]
         }
       ],
@@ -8950,7 +8946,7 @@
         {
           "name": "Satchel Charge",
           "effects": [
-            "0: Magic Damage (f6ab0c46)",
+            "0: Magic Damage (beb28f41)",
             "1: Demolition Threshold (38f75c1f)"
           ]
         }
@@ -13341,7 +13337,7 @@
     "Braum": "d85c36b7",
     "Briar": "6f6f5f08",
     "Cassiopeia": "91af3ff9",
-    "Ekko": "12628372",
+    "Ekko": "c758949f",
     "Fiora": "f9cbdd83",
     "Fizz": "55c466eb",
     "Galio": "f71ebaab",
@@ -13376,10 +13372,10 @@
     "Vayne": "d5b99ce5",
     "Vex": "55fe39f7",
     "Volibear": "f3d7eb45",
-    "Xayah": "6de11c88",
+    "Xayah": "3f398888",
     "Yasuo": "4f4c874e",
     "Yone": "caa79151",
-    "Ziggs": "f42e3e19",
+    "Ziggs": "8d13e987",
     "Zoe": "29d0ee3c"
   }
 }
