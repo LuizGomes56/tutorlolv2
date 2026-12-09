@@ -780,3 +780,58 @@ impl ComboSource<'_> {
         out[n + 2] = kill_step;
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hit_counters_keep_event_types_independent() {
+        let mut counters = HitCounters::default();
+
+        // Ordinary damaging spell: only champion-specific passive stacks.
+        let before = counters;
+        counters.advance(false, 0, 2);
+        assert_eq!(counters, HitCounters { attacks: 0, onhits: 0, passive_hits: 2 });
+        assert_eq!(before.procs(counters, Trigger::NthHit(2)), 1);
+        assert_eq!(before.procs(counters, Trigger::NthOnhit(2)), 0);
+        assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
+
+        // An on-hit spell is not an attack. Its ability hit overlaps its on-hit.
+        let before = counters;
+        counters.advance(false, 1, 1);
+        assert_eq!(counters, HitCounters { attacks: 0, onhits: 1, passive_hits: 3 });
+        assert_eq!(before.procs(counters, Trigger::NthHit(3)), 1);
+
+        // A basic attack plus Phantom Hit: one attack, two on-hit applications.
+        let before = counters;
+        counters.advance(true, 2, 0);
+        assert_eq!(counters, HitCounters { attacks: 1, onhits: 3, passive_hits: 5 });
+        assert_eq!(before.procs(counters, Trigger::NthOnhit(3)), 1);
+        assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
+
+        let before = counters;
+        counters.advance(true, 1, 0);
+        assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 1);
+        assert_eq!(before.procs(counters, Trigger::NthHit(3)), 1);
+        assert_eq!(before.procs(counters, Trigger::NthOnhit(2)), 1);
+        assert_eq!(counters.procs(counters, Trigger::NthHit(3)), 0);
+        assert_eq!(before.procs(counters, Trigger::EveryHit), 0);
+    }
+
+    #[test]
+    fn proc_count_handles_multiple_threshold_crossings() {
+        for interval in 2..=10 {
+            for before in 0..=30 {
+                for increment in 0..=20 {
+                    let after = before + increment;
+                    let expected = ((before + 1)..=after)
+                        .filter(|n| n % interval == 0)
+                        .count() as u32;
+                    assert_eq!(HitCounters::proc_count(before, after, interval), expected);
+                }
+            }
+        }
+    }
+}
