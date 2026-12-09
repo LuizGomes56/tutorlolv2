@@ -23,13 +23,13 @@ impl Generator for Fiora {
             // A critical strike of 160 / 170 / 180 / 190 / 200% of AD
             .edit(E(Void), |e| f![e / 100 * AttackDamage])
             .comment(E(Void), "Second basic attack critical strike")
+            .role(E(Void), AttackRole::IsAttack)
             .derive(R(Void), P(Void), |p| f![vitals * (p)])?
             .comment(R(Void), &format!("All {vitals} Vitals"))
             .combos([
                 &[
                     Ability(R(Void)),
                     Attack,
-                    Ability(E(Void)),
                     Ability(Q(Void)),
                     Ability(E(Void)),
                     Attack,
@@ -47,7 +47,6 @@ impl Generator for Fiora {
                     Ability(W(Void)),
                     Attack,
                     Ability(E(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Attack,
                     Ability(Q(Void)),
@@ -55,7 +54,6 @@ impl Generator for Fiora {
                 ],
                 &[
                     Attack,
-                    Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
                     Ability(R(Void)),
@@ -70,37 +68,30 @@ impl Generator for Fiora {
                     Attack,
                     Attack,
                     Ability(E(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
+                    Attack,
                     Attack,
                     Ability(E(Void)),
                     Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
-                &[
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
+                &[Attack, Attack, Ability(Q(Void)), Ability(E(Void)), Attack],
                 &[
                     Ability(Q(Void)),
                     Attack,
                     Ability(W(Void)),
                     Attack,
-                    Ability(E(Void)),
+                    Attack,
                     Ability(E(Void)),
                     Attack,
                 ],
                 &[
                     Ability(Q(Void)),
                     Attack,
-                    Ability(E(Void)),
+                    Attack,
                     Ability(W(Void)),
                     Ability(E(Void)),
                     Attack,

@@ -1,11 +1,11 @@
 [alias]
 perf = "run --quiet -p perf_runner --"
+wiki = "run -r -p wiki -F avif --"
 
-# Select applications explicitly; root builds still select math.
-web-check = "check -p web --target wasm32-unknown-unknown"
-desktop = "xwin build -p desktop --target x86_64-pc-windows-msvc"
-desktop-check = "xwin check -p desktop --target x86_64-pc-windows-msvc"
-native = "xwin build -p native --target x86_64-pc-windows-msvc"
-native-check = "xwin check -p native --target x86_64-pc-windows-msvc"
 core-check = "check --workspace --exclude web --exclude desktop --exclude native"
 core-test = "test --workspace --exclude web --exclude desktop --exclude native"
+desktop = "build -p desktop --target x86_64-pc-windows-msvc"
+desktop-check = "check -p desktop --target x86_64-pc-windows-msvc"
+native = "build -p native --target x86_64-pc-windows-msvc"
+native-check = "check -p native --target x86_64-pc-windows-msvc"
+web-check = "check -p web --target wasm32-unknown-unknown"

@@ -16,7 +16,7 @@ fn compiled_numeric_progression_interpolates_fractional_inputs_and_caps() {
         let ctx = Ctx {
             base_ad: 100.0,
             attack_damage: 100.0,
-            crit_chance,
+            crit_chance: math::Percent::new(crit_chance),
             ..Default::default()
         };
         close(

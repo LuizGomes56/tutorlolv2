@@ -1,10 +1,11 @@
-use math::{Ctx, CtxAttacker, CtxTarget, model::*};
+use math::{Ctx, CtxAttacker, CtxTarget, DamageMultipliers, model::*};
 
 const ROW_VALUES: [i32; 8] = {
     let layout = DamageLayout {
         abilities: 1,
         items: 2,
         runes: 1,
+        combo: 0,
     };
     let mut values = [0; 8];
     let mut attackers = [CtxAttacker {
@@ -15,7 +16,14 @@ const ROW_VALUES: [i32; 8] = {
         enemy_armor: 45.0,
         ..unsafe { core::mem::zeroed() }
     }];
-    let mut table = DamageTableMut::new(layout, &mut values, &mut attackers, &mut targets);
+    let mut multipliers = [DamageMultipliers::ONE];
+    let mut table = DamageTableMut::new(
+        layout,
+        &mut values,
+        &mut attackers,
+        &mut targets,
+        &mut multipliers,
+    );
     assert!(table.rows() == 1);
     assert!(table.layout().stride() == 8);
     assert!(table.ctx(0).attack_damage == 123.0);
@@ -42,6 +50,7 @@ fn owned_table_exposes_the_same_storage_through_its_view() {
             abilities: 1,
             items: 0,
             runes: 0,
+            combo: 0,
         },
         2,
         2,
@@ -68,9 +77,11 @@ fn borrowed_table_rejects_inconsistent_storage() {
             abilities: 0,
             items: 0,
             runes: 0,
+            combo: 0,
         },
         &mut [0; 3],
         &mut [CtxAttacker::default()],
         &mut [CtxTarget::default()],
+        &mut [DamageMultipliers::ONE],
     );
 }

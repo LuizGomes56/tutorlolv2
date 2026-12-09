@@ -22,7 +22,9 @@ use gpui::{
     Render, SharedString, Styled, StyledImage, Subscription, Window, div, prelude::*, px, rems,
     rgb,
 };
-use math::{Ctx, CtxVar, ItemId, Position, TypeMetadata, bitset::BitSet, model::AbilityLevels};
+use math::{
+    Ctx, CtxVar, Fixed, ItemId, Position, TypeMetadata, bitset::BitSet, model::AbilityLevels,
+};
 use std::rc::Rc;
 use strum::{IntoEnumIterator, VariantArray};
 
@@ -259,14 +261,14 @@ fn banner(game: &Game, wide: bool) -> AnyElement {
         ability_power: stats.ability_power,
         armor: stats.armor,
         armor_penetration_flat: stats.armor_penetration_flat,
-        armor_penetration_percent: stats.armor_penetration_percent,
+        armor_penetration_percent: Fixed::new(stats.armor_penetration_percent),
         attack_damage: stats.attack_damage,
         attack_speed: stats.attack_speed,
-        crit_chance: stats.crit_chance,
-        crit_damage: stats.crit_damage,
+        crit_chance: Fixed::new(stats.crit_chance),
+        crit_damage: Fixed::new(stats.crit_damage),
         current_health: stats.current_health,
         magic_penetration_flat: stats.magic_penetration_flat,
-        magic_penetration_percent: stats.magic_penetration_percent,
+        magic_penetration_percent: Fixed::new(stats.magic_penetration_percent),
         magic_resist: stats.magic_resist,
         max_health: stats.max_health,
         max_mana: stats.max_mana,

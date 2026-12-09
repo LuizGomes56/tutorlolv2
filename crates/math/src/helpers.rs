@@ -10,10 +10,6 @@
 //! Note that most functions have the `const` qualifier, which you
 //! should use to debug and check if the calculated values are correct
 //! without having to compile your project.
-//!
-//! Function pointers can't be called in const context, so if you still
-//! want to do it, you can use the [`crate::const_eval`] module to
-//! do it
 
 use {
     crate::{
@@ -49,12 +45,12 @@ pub const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId; N]) -
 impl Modifiers {
     pub const fn apply_item(&mut self, item: ItemId) {
         match item {
-            ItemId::Riftmaker => self.damages.global_mod *= RiotFormulas::RIFTMAKER_BONUS_DAMAGE,
+            ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
             ItemId::SpearOfShojin => {
-                self.abilities.q *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.w *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.e *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.r *= RiotFormulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.q *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.w *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.e *= formulas::SHOJIN_BONUS_DAMAGE;
+                self.abilities.r *= formulas::SHOJIN_BONUS_DAMAGE;
             }
             _ => {}
         }
@@ -62,10 +58,9 @@ impl Modifiers {
 
     pub const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
         match rune {
-            RuneId::AxiomArcanist => self.abilities.r *= RiotFormulas::AXIOM_ARCANIST_BONUS_DAMAGE,
+            RuneId::AxiomArcanist => self.abilities.r *= formulas::AXIOM_ARCANIST_BONUS_DAMAGE,
             RuneId::LastStand => {
-                self.damages.global_mod *=
-                    RiotFormulas::get_last_stand(stats.missing_health_ratio())
+                self.damages.global_mod *= formulas::get_last_stand(stats.missing_health_ratio())
             }
             _ => {}
         }
@@ -209,7 +204,7 @@ impl SimpleStats {
             i += 1;
         }
 
-        let dragon_mod = RiotFormulas::get_earth_multiplier(earth_dragons);
+        let dragon_mod = formulas::earth_dragon_mult(earth_dragons);
 
         self.magic_resist *= dragon_mod;
         self.armor *= dragon_mod;
@@ -219,6 +214,59 @@ impl SimpleStats {
 }
 
 impl WikiStats {
+    /// Movement speed above the base, from the total the game shows. The soft
+    /// caps are undone first, so a total of 450 means a raw 458.75, not 450
+    pub const fn bonus_move_speed(&self, move_speed: f32) -> f32 {
+        if !move_speed.is_finite() || move_speed <= 0.0 {
+            return 0.0;
+        }
+
+        (formulas::raw_move_speed(move_speed) - self.move_speed).max(0.0)
+    }
+
+    /// Movement speed the game would show with `items` and `runes`: flat bonuses
+    /// add to the base, additive percent bonuses scale that sum, then the soft caps
+    /// apply. Buffs, actives and conditional passives are not inferred
+    pub const fn inferred_move_speed(
+        &self,
+        items: &[ItemId],
+        runes: &[RuneId],
+        game_map: GameMap,
+    ) -> f32 {
+        let mut flat = 0.0;
+        let mut percent = 0.0;
+        let mut i = 0;
+
+        while i < items.len() {
+            let stats = items[i].stats_on(game_map);
+            let mut j = 0;
+
+            while j < stats.len() {
+                match stats[j] {
+                    (StatName::MoveSpeed, v) => flat += v as f32,
+                    (StatName::MoveSpeedPercent, v) => percent += v as f32,
+                    _ => {}
+                }
+
+                j += 1;
+            }
+
+            i += 1;
+        }
+
+        i = 0;
+
+        while i < runes.len() {
+            if matches!(runes[i], RuneId::MoveSpeed) {
+                percent += crate::libgen::rules::shards::MOVE_SPEED;
+            }
+
+            i += 1;
+        }
+
+        formulas::capped_move_speed((self.move_speed + flat) * (1.0 + percent / 100.0))
+    }
+
     /// Recover total bonus attack speed from attacks per second and the champion ratio.
     /// Observed attack speed cannot reveal bonuses hidden by the game's attack speed cap;
     /// callers with the true bonus can supply it directly through the context.
@@ -276,7 +324,7 @@ impl WikiStats {
 }
 
 impl ChampionId {
-    pub const fn avg_stacks(&self, game_time: f32) -> f32 {
+    pub fn avg_stacks(&self, game_time: f32) -> f32 {
         // 30 minutes per game is the average
         const AVERAGE_GAME_TIME: u32 = 60 * 30;
 
@@ -294,12 +342,31 @@ impl ChampionId {
         // experience playing the game, not a concrete set of data
         match self {
             ChampionId::Chogath => time(game_time, 12),
-            ChampionId::Nasus => time(game_time, 600),
+            ChampionId::Nasus => {
+                const MAGNITUDE: f32 = 467.0;
+                const GROWTH_RATE: f32 = 0.85;
+                const MIDPOINT: f32 = 20.0;
+                const START_TIME: f32 = 1.15;
+
+                let t = game_time / 60.0;
+
+                if t <= START_TIME {
+                    // For a short period of time this arm will be hot
+                    // while for the rest of the match this path is impossible
+                    core::hint::cold_path();
+                    return 0.0;
+                }
+
+                MAGNITUDE * (GROWTH_RATE * (t - MIDPOINT)).atan()
+                    - GROWTH_RATE * (START_TIME - MIDPOINT).atan()
+            }
             ChampionId::Smolder => time(game_time, 120),
             ChampionId::AurelionSol => time(game_time, 190),
             ChampionId::Thresh => time(game_time, 150),
             ChampionId::Kindred => time(game_time, 5),
-            _ => 1.0,
+            ChampionId::Bard => time(game_time, 50),
+            // Champions without permanent stacks start every fight with none
+            _ => 0.0,
         }
     }
 
@@ -314,7 +381,7 @@ impl ChampionId {
     }
 
     pub const fn base_stats(&self, level: NonZeroU8, is_mega_gnar: bool) -> BasicStats {
-        Self::base_stats_of(self.stats(), *self, level, is_mega_gnar)
+        self.base_stats_of(self.stats(), level, is_mega_gnar)
     }
 
     /// Base stats of the level on `game_map`, whose mode may change them
@@ -349,7 +416,7 @@ impl ChampionId {
             None => self.stats(),
         };
 
-        let mut stats = Self::base_stats_of(source, *self, level, is_mega_gnar);
+        let mut stats = self.base_stats_of(source, level, is_mega_gnar);
 
         if let Some(map_stats) = map_stats {
             let mut index = 0;
@@ -374,12 +441,12 @@ impl ChampionId {
     }
 
     const fn base_stats_of(
+        &self,
         stats: &WikiStats,
-        champion_id: ChampionId,
         level: NonZeroU8,
         is_mega_gnar: bool,
     ) -> BasicStats {
-        match champion_id {
+        match self {
             ChampionId::Gnar if is_mega_gnar => {
                 core::hint::cold_path();
                 stats.mega_gnar_base_stats(level)
@@ -476,9 +543,9 @@ impl BasicStats {
 }
 
 impl EnemyStats {
-    /// Ratio of the maximum health that is missing, see [`RiotFormulas::missing_health_ratio`]
+    /// Ratio of the maximum health that is missing, see [`formulas::missing_health_ratio`]
     pub const fn missing_health_ratio(&self) -> f32 {
-        RiotFormulas::missing_health_ratio(self.current_health, self.max_health)
+        formulas::missing_health_ratio(self.current_health, self.max_health)
     }
 
     pub const fn bonus_stats(&self, base_stats: SimpleStats) -> SimpleStats {
@@ -491,9 +558,9 @@ impl EnemyStats {
 }
 
 impl PlayerStats {
-    /// Ratio of the maximum health that is missing, see [`RiotFormulas::missing_health_ratio`]
+    /// Ratio of the maximum health that is missing, see [`formulas::missing_health_ratio`]
     pub const fn missing_health_ratio(&self) -> f32 {
-        RiotFormulas::missing_health_ratio(self.current_health, self.max_health)
+        formulas::missing_health_ratio(self.current_health, self.max_health)
     }
 
     /// Returns a new struct [`Stats`] with the same original values except the ones
@@ -518,8 +585,8 @@ impl PlayerStats {
         dragons: Dragons,
         game_map: GameMap,
     ) -> [Self; ItemId::L_SIML] {
-        let fire = RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons);
-        let earth = RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons);
+        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
+        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
 
         let mut result = [*self; ItemId::L_SIML];
         let mut i = 0;
@@ -537,8 +604,8 @@ impl PlayerStats {
     pub const fn with_item_stats(&self, item: ItemId, dragons: Dragons, game_map: GameMap) -> Self {
         self.with_item_stats_with_multipliers(
             item,
-            RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons),
-            RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
+            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
             game_map,
         )
     }
@@ -551,10 +618,75 @@ impl PlayerStats {
         earth: f32,
         game_map: GameMap,
     ) -> Self {
+        self.with_purchase_stats(item, &[], fire, earth, game_map)
+    }
+
+    /// Stats after buying `item`, without those of the owned items it `consumed`,
+    /// see [`ItemId::consume_components`]
+    pub(crate) const fn with_purchase_stats(
+        &self,
+        item: ItemId,
+        consumed: &[ItemId],
+        fire: f32,
+        earth: f32,
+        game_map: GameMap,
+    ) -> Self {
         let mut added = PlayerStats::default();
 
+        // A simulated purchase keeps the observed movement speed
         added.get_item_bonus_stats(&[item], &mut Modifiers::default(), &mut 0.0, game_map);
 
+        let this = match consumed.len() {
+            0 => *self,
+            _ => {
+                core::hint::cold_path();
+                self.without_items(consumed, fire, earth, game_map)
+            }
+        };
+
+        this.with_added(added, fire, earth)
+    }
+
+    /// Removes the stats of owned `items`. Percent penetration combines
+    /// multiplicatively, so it is undone with the inverse
+    const fn without_items(
+        &self,
+        items: &[ItemId],
+        fire: f32,
+        earth: f32,
+        game_map: GameMap,
+    ) -> Self {
+        let mut removed = PlayerStats::default();
+
+        removed.get_item_bonus_stats(items, &mut Modifiers::default(), &mut 0.0, game_map);
+
+        Self {
+            ability_power: self.ability_power - removed.ability_power * fire,
+            attack_damage: self.attack_damage - removed.attack_damage * fire,
+            armor: self.armor - removed.armor * earth,
+            magic_resist: self.magic_resist - removed.magic_resist * earth,
+            max_health: self.max_health - removed.max_health,
+            current_health: self.current_health - removed.max_health,
+            max_mana: self.max_mana - removed.max_mana,
+            current_mana: self.current_mana - removed.max_mana,
+            attack_speed: self.attack_speed - removed.attack_speed,
+            crit_chance: (self.crit_chance - removed.crit_chance).max(0.0),
+            crit_damage: self.crit_damage - removed.crit_damage,
+            armor_penetration_flat: self.armor_penetration_flat - removed.armor_penetration_flat,
+            magic_penetration_flat: self.magic_penetration_flat - removed.magic_penetration_flat,
+            armor_penetration_percent: formulas::decompose_percentage(
+                self.armor_penetration_percent,
+                removed.armor_penetration_percent,
+            ),
+            magic_penetration_percent: formulas::decompose_percentage(
+                self.magic_penetration_percent,
+                removed.magic_penetration_percent,
+            ),
+            ..*self
+        }
+    }
+
+    const fn with_added(&self, added: PlayerStats, fire: f32, earth: f32) -> Self {
         Self {
             ability_power: self.ability_power + added.ability_power * fire,
             attack_damage: self.attack_damage + added.attack_damage * fire,
@@ -567,11 +699,11 @@ impl PlayerStats {
             crit_damage: self.crit_damage + added.crit_damage,
             armor_penetration_flat: self.armor_penetration_flat + added.armor_penetration_flat,
             magic_penetration_flat: self.magic_penetration_flat + added.magic_penetration_flat,
-            armor_penetration_percent: RiotFormulas::combine_percentage(
+            armor_penetration_percent: formulas::compose_percentage(
                 self.armor_penetration_percent,
                 added.armor_penetration_percent,
             ),
-            magic_penetration_percent: RiotFormulas::combine_percentage(
+            magic_penetration_percent: formulas::compose_percentage(
                 self.magic_penetration_percent,
                 added.magic_penetration_percent,
             ),
@@ -879,14 +1011,14 @@ impl EnemyState<'_> {
             }
         };
 
-        let armor_values = RiotFormulas::real_resist(
+        let armor_values = ResistValue::new(
             armor_penetration_percent,
             armor_penetration_flat,
             e_current_stats.armor,
             accept_negatives,
         );
 
-        let magic_values = RiotFormulas::real_resist(
+        let magic_values = ResistValue::new(
             magic_penetration_percent,
             magic_penetration_flat,
             e_current_stats.magic_resist,
@@ -930,6 +1062,7 @@ impl SelfState {
     pub const fn ctx_attacker(&self, game_map: GameMap) -> CtxAttacker {
         let SelfState {
             stacks,
+            bonus_move_speed,
             bonus_attack_speed_ratio,
             ability_levels,
             current_stats:
@@ -949,6 +1082,7 @@ impl SelfState {
                     max_health,
                     max_mana,
                     current_mana,
+                    ..
                 },
             base_stats:
                 BasicStats {
@@ -975,21 +1109,22 @@ impl SelfState {
             base_magic_resist,
             base_mana,
             armor_penetration_flat,
-            armor_penetration_percent,
+            armor_penetration_percent: types::Percent::new(armor_penetration_percent),
             magic_penetration_flat,
-            magic_penetration_percent,
+            magic_penetration_percent: types::Percent::new(magic_penetration_percent),
             max_mana,
             current_mana,
             max_health,
             current_health,
             armor,
             magic_resist,
-            crit_chance,
-            crit_damage,
+            crit_chance: types::Percent::new(crit_chance),
+            crit_damage: types::CritDamage::new(crit_damage),
             attack_speed,
             ability_power,
             attack_damage,
             stacks,
+            bonus_move_speed,
             flags: CtxFlags::attacker(adaptive_type),
             map: game_map.mode(),
         }
@@ -1008,25 +1143,31 @@ impl SelfState {
         self.simulated_purchase_with_multipliers(
             item,
             owned,
+            &[],
             champion,
-            RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons),
-            RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
+            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
             game_map,
         )
     }
 
     /// Prepare a purchase using dragon multipliers shared by all candidates.
+    /// `owned` are the items kept after the purchase, and `consumed` the owned
+    /// components it used up, whose stats are removed, see
+    /// [`ItemId::consume_components`]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) const fn simulated_purchase_with_multipliers(
         &self,
         item: ItemId,
         owned: &[ItemId],
+        consumed: &[ItemId],
         champion: ChampionId,
         fire: f32,
         earth: f32,
         game_map: GameMap,
     ) -> Self {
         let current = self.current_stats;
-        let mut stats = current.with_item_stats_with_multipliers(item, fire, earth, game_map);
+        let mut stats = current.with_purchase_stats(item, consumed, fire, earth, game_map);
         let data = champion.data();
 
         // Item attack speed is a percent bonus, while live attack_speed is attacks/sec.
@@ -1176,7 +1317,7 @@ impl SelfState {
                     core::hint::cold_path();
 
                     added_ap +=
-                        RiotFormulas::get_sinister_pact(current.max_health - current.current_health)
+                        formulas::get_sinister_pact(current.max_health - current.current_health)
                 }
                 ItemId::ArchangelsStaff => {
                     added_ap +=
@@ -1212,8 +1353,8 @@ impl SelfState {
         if owns_bloodmail || matches!(item, ItemId::OverlordsBloodmail) {
             core::hint::cold_path();
 
-            let retribution = 1.0
-                + RiotFormulas::get_bloodmail_retribution(current.missing_health_ratio(), game_map);
+            let retribution =
+                1.0 + formulas::get_bloodmail_retribution(current.missing_health_ratio(), game_map);
 
             stats.attack_damage = match owns_bloodmail {
                 true => {
@@ -1284,14 +1425,14 @@ impl SelfState {
 
 impl EnemyFullState {
     pub const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
-        self.armor_values = RiotFormulas::real_resist(
+        self.armor_values = ResistValue::new(
             shred.armor_penetration_percent,
             shred.armor_penetration_flat,
             self.current_stats.armor,
             accept_negatives,
         );
 
-        self.magic_values = RiotFormulas::real_resist(
+        self.magic_values = ResistValue::new(
             shred.magic_penetration_percent,
             shred.magic_penetration_flat,
             self.current_stats.magic_resist,
@@ -1319,10 +1460,10 @@ impl EnemyFullState {
         while i < owned_runes.len() {
             match owned_runes[i] {
                 RuneId::CoupDeGrace if health_ratio < coup_de_grace::HEALTH_THRESHOLD => {
-                    modifier *= RiotFormulas::COUP_DE_GRACE_BONUS_DAMAGE
+                    modifier *= formulas::COUP_DE_GRACE_BONUS_DAMAGE
                 }
                 RuneId::CutDown if health_ratio > cut_down::HEALTH_THRESHOLD => {
-                    modifier *= RiotFormulas::CUT_DOWN_BONUS_DAMAGE
+                    modifier *= formulas::CUT_DOWN_BONUS_DAMAGE
                 }
                 _ => {}
             }
@@ -1360,7 +1501,7 @@ impl EnemyFullState {
 
         while i < owned_items.len() {
             if matches!(owned_items[i], ItemId::Shadowflame) {
-                return RiotFormulas::SHADOWFLAME_BONUS_DAMAGE;
+                return formulas::SHADOWFLAME_BONUS_DAMAGE;
             }
 
             i += 1;
@@ -1382,8 +1523,7 @@ impl EnemyFullState {
             bonus_stats:
                 SimpleStats {
                     max_health: enemy_bonus_health,
-                    armor: enemy_bonus_armor,
-                    magic_resist: enemy_bonus_magic_resist,
+                    ..
                 },
             steelcaps,
             rocksolid,
@@ -1394,8 +1534,6 @@ impl EnemyFullState {
 
         CtxTarget {
             enemy_bonus_health,
-            enemy_bonus_armor,
-            enemy_bonus_magic_resist,
             enemy_armor,
             enemy_current_health,
             enemy_max_health,
@@ -1416,10 +1554,12 @@ impl Modifiers {
 }
 
 impl Attacks {
-    /// Evaluates the damage of basic attacks, onhit damages and critical strikes
-    pub const fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, physical_mod: f32) -> Self {
-        let basic_attack = ctx.attack_damage * physical_mod;
-        let critical_strike = (basic_attack * ctx.crit_damage / 100.0) as i32;
+    /// Evaluates the damage of basic attacks, onhit damages and critical strikes.
+    /// `basic_attack` is the champion's, see [`Champion::basic_attack`], and reads
+    /// the multipliers of `ctx`. A critical strike multiplies the whole attack
+    pub fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, basic_attack: Closure) -> Self {
+        let basic_attack = basic_attack(ctx);
+        let critical_strike = (basic_attack * ctx.crit_damage() / 100.0) as i32;
         let basic_attack = basic_attack as i32;
 
         onhit_damage.minimum_damage += basic_attack;
@@ -1484,6 +1624,9 @@ impl DamageTable {
         modifiers: Modifiers,
         batch: Option<AbilityBatch>,
     ) -> DamagesMut<'_> {
+        // Parts of mixed values read the row's multipliers from the context
+        let ctx = ctx.with_multipliers(modifiers.damages.multipliers());
+
         self.set_ctx(r, &ctx);
 
         // excludes the reserved candidate pair
@@ -1511,6 +1654,8 @@ impl DamageTable {
             &data.items.metadata,
             &data.items.closures,
             &mut row.items[..n_items],
+            #[cold]
+            |_| None,
         );
 
         Self::eval(
@@ -1520,9 +1665,10 @@ impl DamageTable {
             &data.runes.metadata,
             &data.runes.closures,
             row.runes,
+            |rune_id| data.rune_stacks.get(rune_id),
         );
 
-        let a = Attacks::new(&ctx, onhit, modifiers.damages.physical_mod);
+        let a = Attacks::new(&ctx, onhit, data.basic_attack);
 
         *row.attacks = [
             a.basic_attack,
@@ -1561,14 +1707,17 @@ impl DamageTable {
 
     /// Evaluates the damages of all requested items or runes. This function causes
     /// `Undefined Behavior` if the length of `closures` is not twice as much as `metadata`
-    /// or panic in debug mode. See similar function [`ability_id_eval_damage`]
-    pub fn eval<T>(
+    /// or panic in debug mode. See similar function [`ability_id_eval_damage`].
+    /// `own_stacks` returns the stacks an entry reads instead of the champion's,
+    /// see [`RuneStacks`]
+    pub fn eval<T: Copy>(
         ctx: &Ctx,
         onhit: &mut RangeDamage,
         modifiers: Modifiers,
         metadata: &[TypeMetadata<T>],
         closures: &[Closure],
         result: &mut [i32],
+        own_stacks: impl Fn(T) -> Option<f32>,
     ) {
         let out_len = closures.len();
 
@@ -1579,12 +1728,20 @@ impl DamageTable {
 
         while meta_index < metadata.len() {
             let TypeMetadata {
+                kind,
                 damage_type,
                 attributes,
-                ..
             } = *unsafe { metadata.get_unchecked(meta_index) };
 
             let modifier = modifiers.damages.modifier(damage_type);
+            let ctx = match own_stacks(kind) {
+                Some(stacks) => {
+                    core::hint::cold_path();
+                    &Ctx { stacks, ..*ctx }
+                }
+                None => ctx,
+            };
+
             let mut j = 0;
 
             while j < 2 {
@@ -1666,7 +1823,7 @@ pub const fn get_tower_damages(
     };
 
     while i < L_TWRD {
-        let damage = RiotFormulas::tower_damage(
+        let damage = formulas::tower_damage(
             i as _,
             base_attack_damage,
             bonus_attack_damage,

@@ -5,6 +5,7 @@ impl Generator for Akshan {
         self.take_nth("Innate", 3, P(Void))?
             .damage_type(P(Void), Magic)
             .comment(P(Void), "Dirty Fighting third stack bonus magic damage")
+            .trigger(P(Void), Trigger::NthHit(3))
             .take("Physical Damage", Q(Min))?
             .take("Total Physical Damage", Q(Max))?
             .take("Physical Damage per Shot", E(Void))?

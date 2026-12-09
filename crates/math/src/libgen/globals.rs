@@ -70,6 +70,12 @@ pub struct Champion {
     #[cfg(feature = "engine")]
     pub closures: &'static [Closure],
 
+    /// Damage of a basic attack after the per-type multipliers of [`types::Ctx`],
+    /// but not the global one. [`crate::libgen::basic_attack`] unless the champion
+    /// declares its own, as Corki's bonus true damage
+    #[cfg(feature = "engine")]
+    pub basic_attack: Closure,
+
     #[cfg(feature = "engine")]
     pub ability_batch: AbilityBatch,
 }
@@ -171,8 +177,9 @@ pub struct Item {
     #[cfg(feature = "client-data")]
     pub identifiers: &'static [CtxVar],
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]
     /// Immediate recipe components, preserving quantities as repeated entries.
+    /// The engine reads it to consume components, see [`ItemId::consume_components`]
     pub builds_from: &'static [ItemId],
 
     #[cfg(any(feature = "yew", feature = "formula-docs"))]

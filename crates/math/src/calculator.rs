@@ -91,6 +91,7 @@ impl InferStats<'_> {
             magic_penetration_flat: 0.0,
             magic_penetration_percent: 0.0,
             crit_chance: 0.0,
+            move_speed: cached_stats.inferred_move_speed(items, runes, game_map),
         };
 
         stats.ability_power += bonus_stats.ability_power;
@@ -130,7 +131,7 @@ impl InferStats<'_> {
         match adaptive_type {
             AdaptiveType::Magic => stats.ability_power += adaptive_force,
             AdaptiveType::Physical => {
-                stats.attack_damage += RiotFormulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
+                stats.attack_damage += formulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
             }
         }
 
@@ -290,8 +291,8 @@ impl InferStats<'_> {
         if has_demonic_embrace {
             core::hint::cold_path();
 
-            stats.ability_power += ap_amplifier
-                * RiotFormulas::get_sinister_pact(stats.max_health - stats.current_health);
+            stats.ability_power +=
+                ap_amplifier * formulas::get_sinister_pact(stats.max_health - stats.current_health);
         }
 
         // Retribution scales with the attack damage from every other source, so
@@ -300,7 +301,7 @@ impl InferStats<'_> {
             core::hint::cold_path();
 
             stats.attack_damage *=
-                1.0 + RiotFormulas::get_bloodmail_retribution(missing_health, game_map);
+                1.0 + formulas::get_bloodmail_retribution(missing_health, game_map);
         }
 
         if let GameMap::AramMayhem = game_map {
@@ -314,16 +315,15 @@ impl InferStats<'_> {
 
                 match adaptive_type {
                     AdaptiveType::Physical => {
-                        stats.attack_damage +=
-                            RiotFormulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
+                        stats.attack_damage += formulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
                     }
                     AdaptiveType::Magic => stats.ability_power += adaptive_force,
                 }
             }
         }
 
-        let fire = RiotFormulas::get_fire_multiplier(dragons.ally_fire_dragons);
-        let earth = RiotFormulas::get_earth_multiplier(dragons.ally_earth_dragons);
+        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
+        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
 
         stats.ability_power *= fire;
         stats.attack_damage *= fire;
@@ -416,13 +416,13 @@ impl PlayerStats {
                     core::hint::cold_path();
 
                     *adaptive_force +=
-                        RiotFormulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level);
+                        formulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level);
                 }
                 RuneId::AbsoluteFocus => {
                     use runes::absolute_focus::{MAX_ADAPTIVE_FORCE, MIN_ADAPTIVE_FORCE};
 
                     *adaptive_force +=
-                        RiotFormulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level)
+                        formulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level)
                 }
                 RuneId::Health => self.max_health += rules::shards::HEALTH,
                 _ => {}
@@ -463,7 +463,7 @@ impl PlayerStats {
                         self.ability_power += items::mejais_soulstealer::GLORY_AP_PER_STACK * stacks
                     }
                     ItemId::BlackCleaver => {
-                        self.armor_penetration_percent = RiotFormulas::combine_percentage(
+                        self.armor_penetration_percent = formulas::compose_percentage(
                             self.armor_penetration_percent,
                             items::black_cleaver::CARVE_ARMOR_REDUCTION_PER_STACK * stacks,
                         )
@@ -471,7 +471,7 @@ impl PlayerStats {
                     ItemId::BloodlettersCurse => {
                         core::hint::cold_path();
 
-                        self.magic_penetration_percent = RiotFormulas::combine_percentage(
+                        self.magic_penetration_percent = formulas::compose_percentage(
                             self.magic_penetration_percent,
                             items::bloodletters_curse::VILE_DECAY_MAGIC_REDUCTION_PER_STACK
                                 * stacks,
@@ -556,7 +556,7 @@ impl PlayerStats {
                         };
 
                         *adaptive_force += stacks as f32
-                            * RiotFormulas::by_level(
+                            * formulas::by_level(
                                 MIN_ADAPTIVE_FORCE_PER_STACK,
                                 MAX_ADAPTIVE_FORCE_PER_STACK,
                                 level,
@@ -565,7 +565,7 @@ impl PlayerStats {
                     RuneId::EyeballCollection => {
                         use runes::eyeball_collection::*;
 
-                        *adaptive_force += RiotFormulas::stacking_adaptive_force(
+                        *adaptive_force += formulas::stacking_adaptive_force(
                             stacks,
                             ADAPTIVE_FORCE_PER_STACK,
                             MAX_STACKS,
@@ -575,7 +575,7 @@ impl PlayerStats {
                     RuneId::GhostPoro => {
                         use runes::ghost_poro::*;
 
-                        *adaptive_force += RiotFormulas::stacking_adaptive_force(
+                        *adaptive_force += formulas::stacking_adaptive_force(
                             stacks,
                             ADAPTIVE_FORCE_PER_STACK,
                             MAX_STACKS,
@@ -585,7 +585,7 @@ impl PlayerStats {
                     RuneId::ZombieWard => {
                         use runes::zombie_ward::*;
 
-                        *adaptive_force += RiotFormulas::stacking_adaptive_force(
+                        *adaptive_force += formulas::stacking_adaptive_force(
                             stacks,
                             ADAPTIVE_FORCE_PER_STACK,
                             MAX_STACKS,
@@ -639,40 +639,40 @@ impl PlayerStats {
             ChampionId::Chogath => {
                 // Feast grants bonus health per stack based on the current R rank
                 self.max_health += stacks as f32
-                    * RiotFormulas::by_rank(
+                    * formulas::by_rank(
                         &champions::chogath::FEAST_HEALTH_PER_STACK,
                         ability_levels.r,
                     )
             }
             ChampionId::Sion => self.max_health += stacks as f32,
             ChampionId::Darius => {
-                self.armor_penetration_percent = RiotFormulas::combine_percentage(
+                self.armor_penetration_percent = formulas::compose_percentage(
                     self.armor_penetration_percent,
-                    RiotFormulas::by_rank(
+                    formulas::by_rank(
                         &champions::darius::APPREHEND_ARMOR_PENETRATION,
                         ability_levels.e,
                     ),
                 )
             }
             ChampionId::Pantheon => {
-                self.armor_penetration_percent = RiotFormulas::combine_percentage(
+                self.armor_penetration_percent = formulas::compose_percentage(
                     self.armor_penetration_percent,
-                    RiotFormulas::by_rank(
+                    formulas::by_rank(
                         &champions::pantheon::GRAND_STARFALL_ARMOR_PENETRATION,
                         ability_levels.r,
                     ),
                 )
             }
             ChampionId::Nilah => {
-                self.armor_penetration_percent = RiotFormulas::combine_percentage(
+                self.armor_penetration_percent = formulas::compose_percentage(
                     self.armor_penetration_percent,
                     champions::nilah::FORMLESS_BLADE_ARMOR_PENETRATION_PER_CRIT * self.crit_chance,
                 )
             }
             ChampionId::Mordekaiser => {
-                self.magic_penetration_percent = RiotFormulas::combine_percentage(
+                self.magic_penetration_percent = formulas::compose_percentage(
                     self.magic_penetration_percent,
-                    RiotFormulas::by_rank(
+                    formulas::by_rank(
                         &champions::mordekaiser::DEATHS_GRASP_MAGIC_PENETRATION,
                         ability_levels.e,
                     ),
@@ -792,7 +792,7 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
 
     let shred = ResistShred::new(&champion_stats);
     let tower_damages = get_tower_damages(
-        RiotFormulas::tower_damage_type(
+        formulas::tower_damage_type(
             current_player_bonus_stats.attack_damage,
             champion_stats.ability_power,
             adaptive_type,
@@ -810,6 +810,9 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         bonus_attack_speed_ratio: current_player_champion_id
             .stats_on(game_map)
             .bonus_attack_speed_ratio(champion_stats.attack_speed),
+        bonus_move_speed: current_player_champion_id
+            .stats_on(game_map)
+            .bonus_move_speed(champion_stats.move_speed),
         stacks: stacks as _,
         current_stats: champion_stats,
         base_stats: current_player_base_stats,
@@ -830,6 +833,8 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         },
         items: DamageKind::items(&current_player_items, attack_type),
         runes: DamageKind::runes(&current_player_runes, attack_type),
+        rune_stacks: RuneStacks::from_exceptions(rune_exceptions),
+        basic_attack: current_player_cache.basic_attack,
     };
 
     let layout = DamageLayout::new(&eval_data, false);

@@ -1,7 +1,7 @@
 use {
     crate::{
         MayFail,
-        generators::{GeneratorExt, VERSION, utils::SaveTo},
+        generators::{GeneratorExt, utils::SaveTo},
     },
     heck::{
         ToKebabCase, ToLowerCamelCase, ToPascalCase, ToShoutyKebabCase, ToShoutySnakeCase,
@@ -30,6 +30,7 @@ use {
 pub mod champions;
 pub mod items;
 pub mod model;
+pub mod monster_caps;
 pub mod native_maps;
 pub mod runes;
 
@@ -484,10 +485,9 @@ where
 
     fn export(&self, id: &str, data: &U, root: &Path) -> MayFail<Value> {
         #[derive(Serialize)]
-        struct TaskResult<'a, D> {
+        struct TaskResult<D> {
             #[serde(flatten)]
             data: D,
-            version: &'a str,
             stable: bool,
         }
 
@@ -505,11 +505,7 @@ where
             }
         };
 
-        let value = serde_json::to_value(TaskResult {
-            data,
-            version: VERSION,
-            stable,
-        })?;
+        let value = serde_json::to_value(TaskResult { data, stable })?;
 
         value.write_file(
             root.join("cache/app")

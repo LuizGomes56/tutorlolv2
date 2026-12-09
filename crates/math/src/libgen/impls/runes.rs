@@ -46,6 +46,25 @@ impl RuneId {
 
     pub const DAMAGING: BitSet = bitset!(RuneId::DAMAGING_IDS);
 
+    /// Number of runes whose formula reads their own stacks, see [`Self::STACKED_IDS`]
+    pub const L_STACKED: usize = Self::STACKED_IDS.len();
+
+    /// Position of this rune in [`Self::STACKED_IDS`], `None` if its formula does
+    /// not read stacks
+    pub const fn stacked_index(&self) -> Option<usize> {
+        let mut i = 0;
+
+        while i < Self::L_STACKED {
+            if Self::STACKED_IDS[i] as u16 == *self as u16 {
+                return Some(i);
+            }
+
+            i += 1;
+        }
+
+        None
+    }
+
     pub const RIOT_IDS: [u32; Self::COUNT] = {
         let mut result = [0; _];
         let mut i = 0;

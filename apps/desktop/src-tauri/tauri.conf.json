@@ -14,7 +14,7 @@
             "script": "trunk build --locked --release --features tauri --minify false",
             "cwd": "../../web"
         },
-        "runner": "../scripts/xwin-wsl"
+        "runner": "../../../wcargo"
     },
     "app": {
         "windows": [
@@ -41,9 +41,7 @@
     },
     "bundle": {
         "active": true,
-        "targets": [
-            "nsis"
-        ],
+        "targets": ["nsis"],
         "icon": [
             "icons/32x32.png",
             "icons/128x128.png",

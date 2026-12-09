@@ -22,12 +22,17 @@ use {
         MayFail,
         generators::{
             constants::{Constant, WithConstants},
-            parser::champions::{Ability, Champion},
+            parser::{
+                champions::{Ability, Champion},
+                monster_caps::MonsterCap,
+            },
         },
     },
     lazy_regex::regex,
     std::{collections::BTreeMap, path::Path, sync::LazyLock},
-    types::{AbilityId, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode},
+    types::{
+        AbilityId, AttackRole, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode, Trigger,
+    },
     wiki::{
         JsonRead,
         map_changes::change::MapChange,
@@ -181,7 +186,9 @@ impl ChampionGenerator {
             name: model.name.clone(),
             damage_type: model.damage_type,
             comment: effect.label.clone(),
-            attributes: Attrs::Undefined,
+            // Area and on-hit come from the wiki; generators set triggers and roles
+            // the wiki does not mark
+            attributes: model.attributes,
         };
 
         self.damages.insert(id, damage);
@@ -320,7 +327,7 @@ impl ChampionGenerator {
             Damage {
                 name: name.into(),
                 damage_type,
-                attributes: Attrs::Undefined,
+                attributes: Attrs::NONE,
                 comment: format!("Pet: {name} basic attack"),
                 formula,
             },
@@ -649,6 +656,31 @@ impl ChampionGenerator {
         self
     }
 
+    /// Replaces the champion's basic attack, `f![AttackDamage * PhysicalMultiplier]`.
+    /// Its damage type is mixed, so `damage` multiplies each part by its own
+    /// multiplier, as Corki's bonus true damage by `TrueMultiplier`. A critical
+    /// strike multiplies the whole attack
+    pub fn basic_attack(&mut self, damage: Formula) -> &mut Self {
+        self.inner.basic_attack = Some(damage.rust());
+        self
+    }
+
+    /// When `id`'s damage happens relative to basic attacks, as Kai'Sa's passive on
+    /// every hit. The wiki does not mark it for abilities
+    pub fn trigger(&mut self, id: AbilityId, trigger: Trigger) -> &mut Self {
+        let damage = self.damage_mut(id);
+        damage.attributes = damage.attributes.with_trigger(trigger);
+        self
+    }
+
+    /// How `id` relates to basic attacks, for the abilities the wiki does not mark,
+    /// as Zeri's Q, which is a basic attack
+    pub fn role(&mut self, id: AbilityId, role: AttackRole) -> &mut Self {
+        let damage = self.damage_mut(id);
+        damage.attributes = damage.attributes.with_role(role);
+        self
+    }
+
     /// A copy of the formula of `id`, for use in `f![…]`
     pub fn damage(&self, id: AbilityId) -> MayFail<Formula> {
         self.damages
@@ -763,6 +795,7 @@ impl ChampionGenerator {
         }
 
         self.inner.end()?;
+        self.inner.monster_caps = MonsterCap::extract(&self.model);
 
         // Damages that `end` removed have no source either
         let Champion {

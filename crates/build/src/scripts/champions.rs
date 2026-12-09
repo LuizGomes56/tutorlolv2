@@ -15,8 +15,7 @@ use {
         write,
     },
     types::{
-        AbilityId, AbilityName, Attrs, CtxVar, DamageType, DevMergeData, MergeData, Tag,
-        TypeMetadata,
+        AbilityId, AbilityName, CtxVar, DamageType, DevMergeData, MergeData, Tag, TypeMetadata,
     },
     wiki::champions::WikiChampion,
 };
@@ -122,6 +121,9 @@ impl Build for Champion {
                 {ENGINE_CFG}
                 ability_batch: {batch_name},
 
+                {ENGINE_CFG}
+                basic_attack: {basic_attack},
+
                 {DOCS_CFG}
                 combos: &[{combos}],
 
@@ -193,14 +195,43 @@ impl Build for Champion {
                 })
                 .collect::<Vec<_>>()
                 .join(","),
-            fn_names = functions.join(",")
+            fn_names = functions.join(","),
+            basic_attack = match self.basic_attack {
+                Some(_) => format!("{}_basic_attack", champion_id.to_snake_case()),
+                None => "crate::libgen::basic_attack".into(),
+            },
         )?;
 
+        if let Some(damage) = &self.basic_attack {
+            let rust_formula = cast_f32(&format_formula(damage))?;
+
+            write!(
+                rust,
+                "{ENGINE_CFG} pub const fn {}_basic_attack({param}: &types::Ctx) -> f32 {{{rust_formula}}}",
+                champion_id.to_snake_case(),
+                param = ctx_param(&rust_formula)
+            )?;
+        }
+
         for (i, ((ability_id, ability), function)) in abilities.iter().zip(&functions).enumerate() {
-            let Ability { name, comment, .. } = ability;
+            let Ability {
+                name,
+                comment,
+                damage_type,
+                ..
+            } = ability;
 
             let body = &damages[i];
             let rust_formula = cast_f32(body)?;
+
+            // Mixed values get only the global multiplier, so each part must
+            // multiply by its own or it ignores the target's resists
+            if *damage_type == DamageType::Mixed && !rust_formula.contains("_multiplier") {
+                println!(
+                    "cargo:warning=[{champion_id}] {ability_id:?} is mixed damage without a \
+                     per-type multiplier, so resists and modifiers don't apply to it"
+                );
+            }
 
             write!(
                 rust,
@@ -226,17 +257,7 @@ impl Build for Champion {
         }
 
         // Champions without onhit abilities never write to it
-        let onhit = match metadata.iter().any(|meta| {
-            matches!(
-                meta.attributes,
-                Attrs::Onhit
-                    | Attrs::OnhitMin
-                    | Attrs::OnhitMax
-                    | Attrs::AreaOnhit
-                    | Attrs::AreaOnhitMin
-                    | Attrs::AreaOnhitMax
-            )
-        }) {
+        let onhit = match metadata.iter().any(|meta| meta.attributes.onhit_max()) {
             true => "onhit",
             false => "_onhit",
         };
@@ -284,18 +305,12 @@ impl Build for Champion {
                 let damage = (modifier * {function}(ctx)) as i32;"
             )?;
 
-            match meta.attributes {
-                Attrs::OnhitMin | Attrs::AreaOnhitMin => {
-                    write!(rust, "onhit.minimum_damage += damage;")?
-                }
-                Attrs::OnhitMax | Attrs::AreaOnhitMax => {
-                    write!(rust, "onhit.maximum_damage += damage;")?
-                }
-                Attrs::Onhit | Attrs::AreaOnhit => write!(
-                    rust,
-                    "onhit.minimum_damage += damage; onhit.maximum_damage += damage;"
-                )?,
-                _ => {}
+            if meta.attributes.onhit_min() {
+                write!(rust, "onhit.minimum_damage += damage;")?
+            }
+
+            if meta.attributes.onhit_max() {
+                write!(rust, "onhit.maximum_damage += damage;")?
             }
 
             write!(rust, "out[{i}] = damage;")?;
@@ -334,6 +349,7 @@ impl Build for Champion {
         Ok(BuildOutput {
             eval,
             formulas: docs,
+            reads_stacks: false,
         })
     }
 }

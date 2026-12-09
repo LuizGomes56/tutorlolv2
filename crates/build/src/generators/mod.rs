@@ -9,8 +9,6 @@ pub mod parser;
 pub mod runes;
 pub mod utils;
 
-pub const VERSION: &str = "16.16.1";
-
 /// Base generator trait, that returns a type that will be serialized into a
 /// JSON file to be read by the `build` script and generate Rust code,
 /// to be compiled to avoid execution overhead for parsing strings and doing

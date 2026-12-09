@@ -13,6 +13,7 @@ fn close(actual: f32, expected: f32) {
 #[test]
 fn purchase_and_context_helpers_are_const_callable() {
     const STATE: SelfState = SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         stacks: 0.0,
         ability_levels: AbilityLevels::default(),
@@ -143,7 +144,7 @@ fn last_stand_only_applies_below_60_percent_health() {
         (0.7, 1.11),
         (1.0, 1.11),
     ] {
-        close(RiotFormulas::get_last_stand(missing), expected);
+        close(formulas::get_last_stand(missing), expected);
     }
 }
 
@@ -246,13 +247,22 @@ fn supplied_and_inferred_enemies_keep_defensive_effects_and_item_flags() {
 #[test]
 fn estimated_stacks_grow_with_elapsed_time() {
     for (champion, average) in [
-        (ChampionId::Nasus, 600.0),
+        // Nasus grows based on arctan(_) rather than linearly
+        // (ChampionId::Nasus, 600.0),
         (ChampionId::AurelionSol, 190.0),
         (ChampionId::Kindred, 5.0),
+        (ChampionId::Bard, 50.0),
     ] {
         close(champion.avg_stacks(900.0), average / 2.0);
         close(champion.avg_stacks(1800.0), average);
         close(champion.avg_stacks(3600.0), average * 2.0);
+    }
+}
+
+#[test]
+fn champions_without_permanent_stacks_start_with_none() {
+    for champion in [ChampionId::Hecarim, ChampionId::Kalista, ChampionId::Zed] {
+        close(champion.avg_stacks(1800.0), 0.0);
     }
 }
 
@@ -477,7 +487,7 @@ fn simulated_penetration_changes_resistance_multipliers() {
         100.0
             / (100.0
                 + enemy.current_stats.magic_resist
-                    * (1.0 - magic_sim.magic_penetration_percent / 100.0)),
+                    * (1.0 - magic_sim.magic_penetration_percent() / 100.0)),
     );
 }
 
@@ -534,6 +544,7 @@ fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
     // the same purchase helper directly rather than changing that item selection.
     let player = &out.current_player;
     let state = SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         current_stats: player.current_stats,
         base_stats: player.base_stats,
@@ -721,55 +732,9 @@ fn health_scaling_shard_stacks_when_taken_twice() {
 }
 
 #[test]
-fn const_evaluation_preserves_modifiers_with_explicit_stats() {
-    use math::const_eval::{ConstEnemy, ConstInput};
-    const INPUT: ConstInput<1, 1, 0, 0, 0, 0> = ConstInput {
-        champion_id: ChampionId::Gnar,
-        items: [ItemId::SpearOfShojin],
-        runes: [RuneId::AxiomArcanist],
-        rune_exceptions: [],
-        item_exceptions: [],
-        ability_levels: AbilityLevels {
-            q: 5,
-            w: 5,
-            e: 5,
-            r: 3,
-        },
-        stats: None,
-        dragons: Dragons::default(),
-        stacks: 0,
-        level: NonZeroU8::new(18).unwrap(),
-        is_mega_gnar: true,
-        enemy: ConstEnemy {
-            champion_id: ChampionId::Aatrox,
-            items: [],
-            item_exceptions: [],
-            stats: None,
-            stacks: 0,
-            level: NonZeroU8::new(18).unwrap(),
-            is_mega_gnar: false,
-        },
-    };
-    const INFERRED: math::const_eval::ConstOutput<
-        { ChampionId::Gnar.number_of_abilities() },
-        1,
-        1,
-    > = INPUT.eval();
-    const EXPLICIT: math::const_eval::ConstOutput<
-        { ChampionId::Gnar.number_of_abilities() },
-        1,
-        1,
-    > = ConstInput {
-        stats: Some(INFERRED.stats),
-        ..INPUT
-    }
-    .eval();
-    assert_eq!(EXPLICIT.damages.abilities, INFERRED.damages.abilities);
-}
-
-#[test]
 fn owned_warmog_amplifies_health_converted_from_new_mana() {
     let state = SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         stacks: 0.0,
         ability_levels: AbilityLevels::default(),
@@ -1184,6 +1149,7 @@ fn map_attack_speed_purchase_matches_inferred_build() {
         let bare = infer(&[]);
         let player = &bare.current_player;
         let state = SelfState {
+            bonus_move_speed: 0.0,
             bonus_attack_speed_ratio: ChampionId::Xayah
                 .stats_on(map)
                 .bonus_attack_speed_ratio(player.current_stats.attack_speed),
@@ -1248,7 +1214,7 @@ fn aram_changes_hubris_eminence_through_its_constants() {
 
 #[test]
 fn arena_changes_retribution_and_plating() {
-    let retribution = |missing, map| RiotFormulas::get_bloodmail_retribution(missing, map);
+    let retribution = |missing, map| formulas::get_bloodmail_retribution(missing, map);
 
     // 1% per 7% missing health up to 10%, and 1.25% per 5% up to 17.5% in Arena
     close(retribution(0.35, GameMap::SummonersRift), 0.05);
@@ -1302,6 +1268,7 @@ fn item_critical_damage_adds_to_the_champion_base_unscaled() {
 #[test]
 fn simulated_critical_damage_adds_unscaled() {
     let state = SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         stacks: 0.0,
         ability_levels: AbilityLevels::default(),
@@ -1423,4 +1390,188 @@ fn inferred_lethal_tempo_stacks_feed_the_damage_amplification_on_each_map() {
             );
         }
     }
+}
+
+#[test]
+fn move_speed_soft_caps_round_trip() {
+    // Examples from the wiki: 600 raw shows as 530, 180 as 200, 0 as 110
+    for (raw, capped) in [
+        (600.0, 530.0),
+        (450.0, 443.0),
+        (380.0, 380.0),
+        (180.0, 200.0),
+    ] {
+        close(formulas::capped_move_speed(raw), capped);
+        close(formulas::raw_move_speed(capped), raw);
+    }
+
+    close(formulas::capped_move_speed(0.0), 110.0);
+    close(formulas::raw_move_speed(100.0), 0.0);
+}
+
+#[test]
+fn bonus_move_speed_undoes_the_soft_caps() {
+    let stats = ChampionId::Janna.stats_on(GameMap::SummonersRift);
+    let base = stats.move_speed;
+
+    close(stats.bonus_move_speed(base + 40.0), 40.0);
+    // 443 shown is 450 raw
+    close(stats.bonus_move_speed(443.0), 450.0 - base);
+    close(stats.bonus_move_speed(base - 20.0), 0.0);
+    close(stats.bonus_move_speed(0.0), 0.0);
+}
+
+#[test]
+fn inferred_move_speed_adds_boots_to_the_base() {
+    let enemies = [InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        ..Default::default()
+    }];
+    let base = ChampionId::Gnar.stats_on(GameMap::SummonersRift).move_speed;
+    let boots = calculator(game(&[ItemId::BootsOfSwiftness], &[], &enemies));
+    let none = calculator(game(&[], &[], &enemies));
+
+    close(boots.current_player.current_stats.move_speed, base + 55.0);
+    close(none.current_player.current_stats.move_speed, base);
+}
+
+#[test]
+fn inferred_move_speed_adds_the_shard_percent() {
+    let stats = ChampionId::Janna.stats_on(GameMap::SummonersRift);
+    let base = stats.move_speed;
+
+    close(
+        stats.inferred_move_speed(
+            &[ItemId::BootsOfSwiftness],
+            &[RuneId::MoveSpeed],
+            GameMap::SummonersRift,
+        ),
+        formulas::capped_move_speed((base + 55.0) * 1.025),
+    );
+}
+
+#[test]
+fn runes_read_their_own_stacks_not_the_champions() {
+    let enemies = [InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        ..Default::default()
+    }];
+    let runes = [RuneId::DarkHarvest];
+    let souls = ValueException::pack_runes(&[(RuneId::DarkHarvest, 10)]);
+
+    let dark_harvest = |champion_stacks: u32, exceptions: &[ValueException]| {
+        let mut input = game(&[], &runes, &enemies);
+        input.active_player.data.stacks = champion_stacks;
+        input.active_player.rune_exceptions = exceptions;
+        calculator(input).enemy_damages(0).runes[0]
+    };
+
+    let none = dark_harvest(0, &[]);
+
+    assert_eq!(
+        dark_harvest(600, &[]),
+        none,
+        "champion stacks leak into Dark Harvest"
+    );
+    assert!(
+        dark_harvest(0, &souls) > none,
+        "Dark Harvest ignores its souls"
+    );
+    assert_eq!(dark_harvest(600, &souls), dark_harvest(0, &souls));
+}
+
+#[test]
+fn aphelios_weapons_never_read_stacks() {
+    use math::{AbilityId, AbilityName, Ctx};
+
+    let ctx = |stacks: f32| Ctx {
+        attack_damage: 250.0,
+        base_ad: 100.0,
+        level: 18.0,
+        stacks,
+        ..Default::default()
+    };
+
+    for meta in ChampionId::Aphelios.data().metadata {
+        assert_eq!(
+            ChampionId::Aphelios.eval(&ctx(0.0), meta.kind),
+            ChampionId::Aphelios.eval(&ctx(20.0), meta.kind),
+            "{:?} reads stacks",
+            meta.kind
+        );
+    }
+
+    let crescendum = |name| ChampionId::Aphelios.eval(&ctx(0.0), AbilityId::P(name));
+
+    assert!(crescendum(AbilityName::_5Min) > 0.0);
+    assert!(crescendum(AbilityName::_5Max) > crescendum(AbilityName::_5Min));
+}
+
+#[test]
+fn corki_basic_attacks_add_bonus_true_damage() {
+    let enemies = [InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        ..Default::default()
+    }];
+    let mut input = game(&[], &[], &enemies);
+    input.active_player.data.champion_id = ChampionId::Corki;
+
+    let output = calculator(input);
+    let damage = output.enemy_damages(0);
+    let ad = damage.ctx.attack_damage;
+    // Hextech Munitions is 20% AD of true damage, which no resistance reduces
+    let expected = ad * damage.ctx.physical_multiplier() + 0.2 * ad * damage.ctx.true_multiplier();
+
+    assert_eq!(damage.attacks.basic_attack, expected as i32);
+    assert_eq!(
+        damage.attacks.critical_strike,
+        (expected * damage.ctx.crit_damage() / 100.0) as i32
+    );
+}
+
+#[test]
+fn champions_without_an_attack_override_deal_physical_attack_damage() {
+    let enemies = [InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        ..Default::default()
+    }];
+    let output = calculator(game(&[], &[], &enemies));
+    let damage = output.enemy_damages(0);
+
+    assert_eq!(
+        damage.attacks.basic_attack,
+        (damage.ctx.attack_damage * damage.ctx.physical_multiplier()) as i32
+    );
+}
+
+#[test]
+fn camille_q_recast_splits_the_whole_attack_into_true_damage_by_level() {
+    use math::libgen::champions::camille::camille_qmax;
+
+    let ctx = |level: f32| types::Ctx {
+        attack_damage: 100.0,
+        level,
+        ability_levels: types::AbilityLevels {
+            q: 1,
+            ..Default::default()
+        },
+        multipliers: types::DamageMultipliers {
+            physical: 0.5,
+            magic: 1.0,
+            true_damage: 1.0,
+        },
+        ..Default::default()
+    };
+    // The attack and its doubled bonus, 100 + 40% AD
+    let total = 140.0;
+
+    close(camille_qmax(&ctx(1.0)), total * (0.6 * 0.5 + 0.4));
+    close(camille_qmax(&ctx(10.0)), total * (0.24 * 0.5 + 0.76));
+    // Capped at level 16
+    close(camille_qmax(&ctx(16.0)), total);
+    close(camille_qmax(&ctx(18.0)), total);
 }

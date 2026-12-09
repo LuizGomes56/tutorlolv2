@@ -39,6 +39,7 @@ impl Generator for Gnar {
             .take_in("Boomerang Throw", "Reduced Damage", Q(Min))?
             .take_in("Boulder Toss", "Physical Damage", Q(Mega))?
             .take_in("Hyper", "Bonus Magic Damage", W(Void))?
+            .trigger(W(Void), Trigger::NthHit(3))
             .take_in("Wallop", "Physical Damage", W(Mega))?
             .take_in("Hop", "Physical Damage", E(Void))?
             .take_in("Crunch", "Physical Damage", E(Mega))?
@@ -51,7 +52,6 @@ impl Generator for Gnar {
                     Attack,
                     Ability(R(Max)),
                     Attack,
-                    Ability(W(Void)),
                     Attack,
                     Ability(Q(Max)),
                     Attack,
@@ -67,7 +67,6 @@ impl Generator for Gnar {
                     Ability(Q(Max)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(W(Void)),
                     Attack,
                 ],
                 &[Attack, Ability(E(Void)), Ability(Q(Max)), Attack],

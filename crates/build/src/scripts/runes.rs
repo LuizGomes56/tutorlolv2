@@ -5,7 +5,7 @@ use crate::{
 };
 use heck::ToShoutySnakeCase;
 use std::fmt::Write;
-use types::Tag;
+use types::{CtxVar, Tag};
 use wiki::runes::WikiRune;
 
 impl Build for Rune {
@@ -53,6 +53,7 @@ impl Build for Rune {
         wiki::write(out.with_extension("rs"), rust)?;
 
         Ok(BuildOutput {
+            reads_stacks: self.identifiers().contains(&CtxVar::Stacks),
             eval: self.eval(),
             formulas: if context.docs {
                 self.formula_docs(&plan)

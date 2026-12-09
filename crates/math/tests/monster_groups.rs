@@ -91,21 +91,12 @@ fn tower_damage_type_compares_bonus_ad_with_the_ap_ratio() {
 
     let ratio = math::libgen::rules::turret::AP_RATIO;
 
-    assert_eq!(
-        RiotFormulas::tower_damage_type(61.0, 100.0, Magic),
-        Physical
-    );
-    assert_eq!(
-        RiotFormulas::tower_damage_type(59.0, 100.0, Physical),
-        Magic
-    );
+    assert_eq!(formulas::tower_damage_type(61.0, 100.0, Magic), Physical);
+    assert_eq!(formulas::tower_damage_type(59.0, 100.0, Physical), Magic);
     // A tie keeps the champion's own adaptive type
     assert_eq!(
-        RiotFormulas::tower_damage_type(ratio * 100.0, 100.0, Magic),
+        formulas::tower_damage_type(ratio * 100.0, 100.0, Magic),
         Magic
     );
-    assert_eq!(
-        RiotFormulas::tower_damage_type(0.0, 0.0, Physical),
-        Physical
-    );
+    assert_eq!(formulas::tower_damage_type(0.0, 0.0, Physical), Physical);
 }

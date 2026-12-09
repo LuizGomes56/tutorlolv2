@@ -46,12 +46,20 @@ pub struct Champion {
     pub combo: Vec<Vec<ComboElement>>,
     #[serde_as(as = "Seq<(_, _)>")]
     pub abilities: BTreeMap<AbilityId, Ability>,
+    /// Rust source of the damage of a basic attack, multipliers included, for
+    /// champions whose attack is not `attack_damage` of physical damage. Every other
+    /// champion uses `crate::libgen::basic_attack`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic_attack: Option<String>,
     #[serde(default, skip_serializing_if = "Constants::is_empty")]
     pub constants: Constants,
     /// Codec source written from the same structured tree as each damage.
     #[serde_as(as = "Seq<(_, _)>")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub docs: BTreeMap<AbilityId, String>,
+    /// Damage caps against monsters, read from the wiki but not applied yet
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub monster_caps: Vec<super::monster_caps::MonsterCap>,
 }
 
 impl Parser<WikiChampion, Champion> for ChampionParser {
@@ -122,10 +130,12 @@ impl TryFrom<WikiChampion> for Champion {
         Ok(Self {
             champion_id: data.champion_id.clone(),
             abilities: Default::default(),
+            basic_attack: Default::default(),
             merge: Default::default(),
             combo: Default::default(),
             constants: Default::default(),
             docs: Default::default(),
+            monster_caps: Default::default(),
             data,
         })
     }

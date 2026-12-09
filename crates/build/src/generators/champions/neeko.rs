@@ -8,6 +8,7 @@ impl Generator for Neeko {
             .map_change(Q(Min), "Initial hit base damage")?
             .take("Total Maximum Magic Damage", Q(Max))?
             .take("Bonus Magic Damage", W(Void))?
+            .trigger(W(Void), Trigger::NthHit(3))
             .map_change(W(Void), "On-hit base damage")?
             .map_change(W(Void), "On-hit AP ratio")?
             .take("Magic Damage", E(Void))?

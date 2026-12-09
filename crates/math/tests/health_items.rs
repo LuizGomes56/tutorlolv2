@@ -80,7 +80,7 @@ fn missing_health_ratio_ranges_from_zero_to_one() {
         (0.0, 0.0, 1.0),
     ] {
         close(
-            RiotFormulas::missing_health_ratio(current_health, max_health),
+            formulas::missing_health_ratio(current_health, max_health),
             expected,
         );
     }
@@ -96,7 +96,7 @@ fn sinister_pact_grows_every_125_missing_health() {
         (3000.0, 45.0),
         (9000.0, 45.0),
     ] {
-        close(RiotFormulas::get_sinister_pact(missing), expected);
+        close(formulas::get_sinister_pact(missing), expected);
     }
 }
 
@@ -104,7 +104,7 @@ fn sinister_pact_grows_every_125_missing_health() {
 fn demonic_embrace_uses_the_flat_missing_health() {
     let full = infer(&[ItemId::DemonicEmbrace], 0.0);
     let half = infer(&[ItemId::DemonicEmbrace], 50.0);
-    let pact = RiotFormulas::get_sinister_pact(half.max_health * 0.5);
+    let pact = formulas::get_sinister_pact(half.max_health * 0.5);
 
     assert!(pact > 0.0);
     close(half.ability_power - full.ability_power, pact);
@@ -121,6 +121,7 @@ fn demonic_embrace_uses_the_flat_missing_health() {
 
 fn state(current_health: f32) -> SelfState {
     SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         stacks: 0.0,
         ability_levels: AbilityLevels::default(),

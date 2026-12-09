@@ -20,7 +20,7 @@ fn retribution_grows_one_percent_every_seven_percent_missing_health() {
         (1.0, 0.1),
     ] {
         close(
-            RiotFormulas::get_bloodmail_retribution(missing, GameMap::SummonersRift),
+            formulas::get_bloodmail_retribution(missing, GameMap::SummonersRift),
             expected,
         );
     }
@@ -64,6 +64,7 @@ fn calculator_applies_retribution_from_the_missing_health() {
 
 fn state(current_health: f32) -> SelfState {
     SelfState {
+        bonus_move_speed: 0.0,
         bonus_attack_speed_ratio: types::AttackSpeedRatio::new(0.0),
         stacks: 0.0,
         ability_levels: AbilityLevels::default(),

@@ -16,6 +16,7 @@ use super::*;
 macro_rules! create_eval_struct {
     (
         attacker { $($attacker:ident),*$(,)? }
+        compact { $($compact:ident: $compact_ty:ty),*$(,)? }
         target { $($target:ident),*$(,)? }
         methods { $($method:ident),*$(,)? }
     ) => {
@@ -53,6 +54,10 @@ macro_rules! create_eval_struct {
                     [<$attacker:camel>],
                 )*
                 $(
+                    #[strum(serialize = "" $compact, serialize = "" [<$compact:camel>])]
+                    [<$compact:camel>],
+                )*
+                $(
                     #[strum(serialize = "" $target, serialize = "" [<$target:camel>])]
                     [<$target:camel>],
                 )*
@@ -70,6 +75,7 @@ macro_rules! create_eval_struct {
                 pub const fn to_snake_case(&self) -> &'static str {
                     match self {
                         $(Self::[<$attacker:camel>] => stringify!($attacker),)*
+                        $(Self::[<$compact:camel>] => stringify!($compact),)*
                         $(Self::[<$target:camel>] => stringify!($target),)*
                         $(Self::[<$method:camel>] => stringify!($method),)*
                     }
@@ -81,6 +87,9 @@ macro_rules! create_eval_struct {
                     match self {
                         $(
                             Self::[<$attacker:camel>] => concat!("ctx.", stringify!($attacker)),
+                        )*
+                        $(
+                            Self::[<$compact:camel>] => concat!("ctx.", stringify!($compact)),
                         )*
                         $(
                             Self::[<$target:camel>] => concat!("ctx.", stringify!($target)),
@@ -96,6 +105,8 @@ macro_rules! create_eval_struct {
                 pub const fn is_method(&self) -> bool {
                     match self {
                         $(Self::[<$method:camel>] => true,)*
+                        // Stored compactly, so read through a method of the same name
+                        $(Self::[<$compact:camel>] => true,)*
                         _ => false,
                     }
                 }
@@ -108,10 +119,18 @@ macro_rules! create_eval_struct {
             }
 
             impl Ctx {
+                $(
+                    /// Reads the compact field of the same name
+                    pub const fn $compact(&self) -> f32 {
+                        self.$compact.get()
+                    }
+                )*
+
                 /// Reads a field, or evaluates a method, of this context
                 pub const fn get(&self, var: CtxVar) -> f32 {
                     match var {
                         $(CtxVar::[<$attacker:camel>] => self.$attacker,)*
+                        $(CtxVar::[<$compact:camel>] => self.$compact.get(),)*
                         $(CtxVar::[<$target:camel>] => self.$target,)*
                         $(CtxVar::[<$method:camel>] => self.$method(),)*
                     }
@@ -132,7 +151,11 @@ macro_rules! create_eval_struct {
             )]
             pub struct Ctx {
                 $(pub $attacker: f32,)*
+                $(pub $compact: $compact_ty,)*
                 $(pub $target: f32,)*
+                /// Every per-type multiplier of the row, resists included, see
+                /// [`DamageMultipliers`]
+                pub multipliers: DamageMultipliers,
                 /// Stored as integers, read as `f32` through methods such as
                 /// [`Ctx::q_level`]. Last, so that it adds no padding
                 pub ability_levels: AbilityLevels,
@@ -162,6 +185,7 @@ macro_rules! create_eval_struct {
             )]
             pub struct CtxAttacker {
                 $(pub $attacker: f32,)*
+                $(pub $compact: $compact_ty,)*
                 pub ability_levels: AbilityLevels,
                 /// Only the bits of [`CtxFlags::ATTACKER`]
                 pub flags: CtxFlags,
@@ -193,20 +217,33 @@ macro_rules! create_eval_struct {
 
             impl Ctx {
                 /// Joins the parts of an attacker and a target
+                /// The multipliers are those of the resists alone, see
+                /// [`Self::with_multipliers`] for a row's own
                 pub const fn new(attacker: &CtxAttacker, target: &CtxTarget) -> Self {
-                    Self {
+                    let mut ctx = Self {
                         $($attacker: attacker.$attacker,)*
+                        $($compact: attacker.$compact,)*
                         $($target: target.$target,)*
+                        multipliers: DamageMultipliers::ONE,
                         ability_levels: attacker.ability_levels,
                         flags: attacker.flags.union(target.flags),
                         map: attacker.map,
                         bonus_attack_speed_ratio: attacker.bonus_attack_speed_ratio,
-                    }
+                    };
+
+                    ctx.multipliers = DamageMultipliers {
+                        physical: ctx.physical_resist(),
+                        magic: ctx.magic_resist(),
+                        true_damage: 1.0,
+                    };
+
+                    ctx
                 }
 
                 pub const fn attacker(&self) -> CtxAttacker {
                     CtxAttacker {
                         $($attacker: self.$attacker,)*
+                        $($compact: self.$compact,)*
                         ability_levels: self.ability_levels,
                         flags: self.flags.intersection(CtxFlags::ATTACKER),
                         map: self.map,
@@ -236,7 +273,6 @@ create_eval_struct!(
         ability_power,
         armor,
         armor_penetration_flat,
-        armor_penetration_percent,
         attack_damage,
         attack_speed,
         base_ad,
@@ -245,23 +281,25 @@ create_eval_struct!(
         base_health,
         base_magic_resist,
         base_mana,
-        crit_chance,
-        crit_damage,
+        bonus_move_speed,
         current_health,
         current_mana,
         level,
         magic_penetration_flat,
-        magic_penetration_percent,
         magic_resist,
         max_health,
         max_mana,
         stacks,
     }
+    compact {
+        armor_penetration_percent: Percent,
+        crit_chance: Percent,
+        crit_damage: CritDamage,
+        magic_penetration_percent: Percent,
+    }
     target {
         enemy_armor,
-        enemy_bonus_armor,
         enemy_bonus_health,
-        enemy_bonus_magic_resist,
         enemy_current_health,
         enemy_magic_resist,
         enemy_max_health,
@@ -274,7 +312,6 @@ create_eval_struct!(
         bonus_health,
         bonus_magic_resist,
         bonus_mana,
-        bonus_move_speed,
         e_level,
         enemy_missing_health_flat,
         life_steal,
@@ -289,8 +326,34 @@ create_eval_struct!(
         unknown,
         w_level,
         bonus_attack_speed_ratio,
+        true_multiplier,
     }
 );
+
+/// Multiplier of each damage type on one row of a table, everything but the
+/// global multiplier and the ability ones: resists, items, runes and the enemy's
+/// reductions. Formulas of [`DamageType::Mixed`] values multiply each part by
+/// its own, since a single multiplier can't fit them
+#[derive(Clone, Copy, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+pub struct DamageMultipliers {
+    pub physical: f32,
+    pub magic: f32,
+    pub true_damage: f32,
+}
+
+impl DamageMultipliers {
+    pub const ONE: Self = Self {
+        physical: 1.0,
+        magic: 1.0,
+        true_damage: 1.0,
+    };
+}
+
+impl Default for DamageMultipliers {
+    fn default() -> Self {
+        Self::ONE
+    }
+}
 
 /// Booleans and the adaptive type behind the multipliers of [`Ctx`], packed
 /// so that the context fits in two cache lines
@@ -378,6 +441,12 @@ pub struct ResistValue {
 }
 
 impl ResistValue {
+    /// Returns the real resistence value in a struct [`ResistValue`], taking into account
+    /// if it can go below zero or not. If `accept_negatives` is set to `false`, then the
+    /// `real` field will be clamped to `0.0`, and the modifier will be set to `1.0`, meaning
+    /// that the enemy would have zero resistences after applying the percentage and flat
+    /// penetration values
+    ///
     /// `percent_pen` is in the range `[0.0, 100.0]`. Without
     /// `accept_negatives`, the resist left is at least zero
     pub const fn new(percent_pen: f32, flat_pen: f32, resist: f32, accept_negatives: bool) -> Self {
@@ -438,11 +507,34 @@ impl Ctx {
         self.select(CtxFlags::ROCKSOLID, Self::ROCKSOLID_PROTECTION)
     }
 
-    /// Multiplier of physical damage after the enemy's armor. Penetration is
-    /// clamped as in the shred the enemy's resists were computed with
+    /// Every multiplier of physical damage on this row: the enemy's armor, items,
+    /// runes and the enemy's damage reductions. Parts of a [`DamageType::Mixed`]
+    /// value multiply by it, see [`DamageMultipliers`]
     pub const fn physical_multiplier(&self) -> f32 {
+        self.multipliers.physical
+    }
+
+    /// Every multiplier of magic damage on this row, see [`Self::physical_multiplier`]
+    pub const fn magic_multiplier(&self) -> f32 {
+        self.multipliers.magic
+    }
+
+    /// Every multiplier of true damage on this row, see [`Self::physical_multiplier`]
+    pub const fn true_multiplier(&self) -> f32 {
+        self.multipliers.true_damage
+    }
+
+    /// This context with the multipliers of a row
+    pub const fn with_multipliers(mut self, multipliers: DamageMultipliers) -> Self {
+        self.multipliers = multipliers;
+        self
+    }
+
+    /// Multiplier of physical damage after the enemy's armor alone. Penetration
+    /// is clamped as in the shred the enemy's resists were computed with
+    pub const fn physical_resist(&self) -> f32 {
         ResistValue::new(
-            self.armor_penetration_percent.clamp(0.0, 100.0),
+            self.armor_penetration_percent().clamp(0.0, 100.0),
             self.armor_penetration_flat,
             self.enemy_armor,
             self.flags.contains(CtxFlags::NEGATIVE_RESISTS),
@@ -450,10 +542,10 @@ impl Ctx {
         .modifier
     }
 
-    /// Multiplier of magic damage after the enemy's magic resist
-    pub const fn magic_multiplier(&self) -> f32 {
+    /// Multiplier of magic damage after the enemy's magic resist alone
+    pub const fn magic_resist(&self) -> f32 {
         ResistValue::new(
-            self.magic_penetration_percent.clamp(0.0, 100.0),
+            self.magic_penetration_percent().clamp(0.0, 100.0),
             self.magic_penetration_flat,
             self.enemy_magic_resist,
             self.flags.contains(CtxFlags::NEGATIVE_RESISTS),
@@ -503,11 +595,6 @@ impl Ctx {
         self.max_mana - self.base_mana
     }
 
-    /// Movement speed is not modeled, so its scalings use a neutral value
-    pub const fn bonus_move_speed(&self) -> f32 {
-        1.0
-    }
-
     pub const fn q_level(&self) -> f32 {
         self.ability_levels.q as f32
     }
@@ -545,11 +632,9 @@ impl Ctx {
 impl CtxVar {
     pub const SKIP: usize = Self::SteelcapsEffect as usize + 1;
 
-    pub const ENEMY_VARS: [Self; 7] = [
+    pub const ENEMY_VARS: [Self; 5] = [
         CtxVar::EnemyArmor,
-        CtxVar::EnemyBonusArmor,
         CtxVar::EnemyBonusHealth,
-        CtxVar::EnemyBonusMagicResist,
         CtxVar::EnemyCurrentHealth,
         CtxVar::EnemyMagicResist,
         CtxVar::EnemyMaxHealth,

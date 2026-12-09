@@ -4,7 +4,10 @@ impl Generator for KrakenSlayer {
     fn generate(&mut self) -> MayFail {
         // Bring It Down, increased by up to 75% against targets with missing health
         self.damage_type(Physical)
-            .attr(OnhitMax)
+            // Approximate the stack and consumption rules as one proc every
+            // third attack. Melee/projectile and Phantom Hit exceptions need
+            // a separate in-game verification before using on-hit counters.
+            .trigger(Trigger::NthAttack(3))
             .min(Event("Bring It Down", BaseProc))?;
 
         let amplification = self.maximum_amplification_formula(Named("Bring It Down"))?;

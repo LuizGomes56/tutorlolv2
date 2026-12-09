@@ -11,7 +11,7 @@
 use {
     crate::{
         ChampionId, ItemId, RuneId,
-        libgen::{L_MSTR, L_TWRD, items, rules, runes},
+        libgen::{L_MSTR, L_TWRD, items},
     },
     alloc::boxed::Box,
     bincode::{BorrowDecode, Decode, Encode},
@@ -20,17 +20,21 @@ use {
     strum::EnumCount,
     types::{
         AbilityId, AbilityName, AdaptiveType, AttackSpeedRatio, Attrs, Ctx, CtxAttacker, CtxTarget,
-        DamageType, GameMap, Position, TypeMetadata,
+        DamageMultipliers, DamageType, GameMap, Position, TypeMetadata,
     },
 };
 
 #[cfg(feature = "engine")]
 use crate::libgen::Closure;
 
+pub mod formulas;
+
+mod combo;
 mod damage_table;
 mod monsters;
 mod owned_input;
 
+pub use combo::*;
 pub use damage_table::{DamageTableMut, MonsterGroup};
 pub use monsters::*;
 pub use owned_input::*;
@@ -91,6 +95,15 @@ pub struct Realtime<'a> {
     /// for each enemy, including the simulated purchases and evaluation context
     pub damages: DamageTable,
 
+    /// Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
+    /// the columns of [`DamageTable::combo`]. Empty without a combo
+    pub combo: Box<[ComboStep]>,
+
+    /// F3: for each enemy, [`ItemId::L_SIML`] indexes of [`ItemId::SIML`], from the
+    /// candidate whose combo deals the most damage to the least. Empty without a
+    /// combo, see [`Realtime::combo_ranking`]
+    pub combo_ranking: Box<[u16]>,
+
     /// The game's scoreboard. Contains meaningful information about each champion
     /// in both teams, including the current player. This data is not guaranteed
     /// to be ordered based on team. Sorting this vector has to be done by the caller
@@ -125,6 +138,20 @@ impl Realtime<'_> {
 
     pub fn siml_damages(&self, e: usize, i: usize) -> Damages<'_> {
         self.damages.row(e * Self::ROWS_PER_ENEMY + 1 + i)
+    }
+
+    /// Candidates against enemy `e`, best first: indexes of [`ItemId::SIML`]. Their
+    /// combo results are in `damages.combo(e * ROWS_PER_ENEMY + 1 + i)`. Empty
+    /// without a combo
+    pub fn combo_ranking(&self, e: usize) -> &[u16] {
+        self.combo_ranking
+            .get(e * ItemId::L_SIML..(e + 1) * ItemId::L_SIML)
+            .unwrap_or_default()
+    }
+
+    /// Combo results of candidate `i` against enemy `e`, see [`ComboRow`]
+    pub fn siml_combo(&self, e: usize, i: usize) -> Option<ComboRow<'_>> {
+        self.damages.combo(e * Self::ROWS_PER_ENEMY + 1 + i)
     }
 }
 
@@ -183,6 +210,9 @@ pub struct SelfState {
     #[serde(default)]
     pub bonus_attack_speed_ratio: AttackSpeedRatio,
     pub stacks: f32,
+    /// Movement speed above the champion's base, before the soft caps
+    #[serde(default)]
+    pub bonus_move_speed: f32,
     pub ability_levels: AbilityLevels,
     pub current_stats: PlayerStats,
     /// Bonus stats are the difference to `current_stats`, see [`Ctx`]
@@ -209,11 +239,50 @@ pub struct EnemyFullState {
 }
 
 #[cfg(feature = "engine")]
-#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Debug)]
 pub struct DamageEvalData {
     pub abilities: StaticDamageKind<AbilityId>,
     pub items: DamageKind<ItemId>,
     pub runes: DamageKind<RuneId>,
+    pub rune_stacks: RuneStacks,
+    /// The champion's basic attack, see [`crate::libgen::Champion::basic_attack`]
+    pub basic_attack: Closure,
+}
+
+/// Stacks of each rune in [`RuneId::STACKED_IDS`]. Their formulas read
+/// `ctx.stacks`, which is replaced by these values while they are evaluated, so
+/// they never see the champion's stacks. Unknown stacks, as in a live game, are `0`
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+pub struct RuneStacks(pub [f32; RuneId::L_STACKED]);
+
+impl RuneStacks {
+    pub const NONE: Self = Self([0.0; RuneId::L_STACKED]);
+
+    /// Stacks given by the user, as rune exceptions
+    pub const fn from_exceptions(exceptions: &[ValueException]) -> Self {
+        let mut result = Self::NONE;
+        let mut i = 0;
+
+        while i < exceptions.len() {
+            if let Some(rune_id) = exceptions[i].get_rune_id()
+                && let Some(index) = rune_id.stacked_index()
+            {
+                result.0[index] = exceptions[i].stacks() as f32;
+            }
+
+            i += 1;
+        }
+
+        result
+    }
+
+    /// Stacks of `rune_id`, or `None` if its formula does not read them
+    pub const fn get(&self, rune_id: RuneId) -> Option<f32> {
+        match rune_id.stacked_index() {
+            Some(index) => Some(self.0[index]),
+            None => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Serialize, Deserialize)]
@@ -275,20 +344,17 @@ pub struct RangeDamage {
 }
 
 impl RangeDamage {
-    /// Takes an attribute and adds the appropriate damage value based on it.
-    /// [`Attrs::Onhit`] and any other variant like this one indicates that the
-    /// current instance deals a constant onhit damage, not being defined as
-    /// minimum-only, or maximum-only
+    /// Adds `damage` to the on-hit columns its attributes count in: an every-hit
+    /// effect to both, any other basic attack trigger to the maximum only. See
+    /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
     pub const fn inc_attr(&mut self, attr: Attrs, damage: i32) {
-        match attr {
-            Attrs::OnhitMin | Attrs::AreaOnhitMin => self.minimum_damage += damage,
-            Attrs::OnhitMax | Attrs::AreaOnhitMax => self.maximum_damage += damage,
-            Attrs::Onhit | Attrs::AreaOnhit => {
-                self.minimum_damage += damage;
-                self.maximum_damage += damage;
-            }
-            _ => {}
-        };
+        if attr.onhit_min() {
+            self.minimum_damage += damage;
+        }
+
+        if attr.onhit_max() {
+            self.maximum_damage += damage;
+        }
     }
 }
 
@@ -356,6 +422,9 @@ pub struct DamageLayout {
     pub abilities: u16,
     pub items: u16,
     pub runes: u16,
+    /// Steps of the expanded combo, see [`ComboRow`]. Rows have no combo columns
+    /// when it is `0`
+    pub combo: u16,
 }
 
 impl DamageLayout {
@@ -369,11 +438,33 @@ impl DamageLayout {
             abilities: data.abilities.closures.len() as _,
             items: (data.items.closures.len() + if extra_pair { 2 } else { 0 }) as _,
             runes: data.runes.closures.len() as _,
+            combo: 0,
+        }
+    }
+
+    /// Same layout with `steps` combo steps
+    pub const fn with_combo(self, steps: usize) -> Self {
+        Self {
+            combo: steps as _,
+            ..self
+        }
+    }
+
+    /// Columns of the combo: one per step, then the total, the final health and
+    /// the killing step. None without a combo
+    pub const fn combo_columns(&self) -> usize {
+        match self.combo {
+            0 => 0,
+            steps => steps as usize + ComboRow::SUMMARY,
         }
     }
 
     pub const fn stride(&self) -> usize {
-        Self::ATTACKS + self.abilities as usize + self.items as usize + self.runes as usize
+        Self::ATTACKS
+            + self.abilities as usize
+            + self.items as usize
+            + self.runes as usize
+            + self.combo_columns()
     }
 }
 
@@ -390,6 +481,8 @@ pub struct DamageTable {
     /// each part once keeps every value that differs between rows
     pub(crate) attackers: Box<[CtxAttacker]>,
     pub(crate) targets: Box<[CtxTarget]>,
+    /// Multipliers of each row, which depend on both parts, see [`DamageMultipliers`]
+    pub(crate) multipliers: Box<[DamageMultipliers]>,
 }
 
 /// View type over the `damages` each holds. One single allocation
@@ -409,6 +502,8 @@ pub struct DamagesMut<'a> {
     pub abilities: &'a mut [i32],
     pub items: &'a mut [i32],
     pub runes: &'a mut [i32],
+    /// Combo columns, see [`ComboRow`]. Empty without a combo
+    pub combo: &'a mut [i32],
 }
 
 impl DamagesMut<'_> {
@@ -650,6 +745,15 @@ pub struct DamageModifiers {
 }
 
 impl DamageModifiers {
+    /// Per-type multipliers that [`Ctx`] carries, see [`DamageMultipliers`]
+    pub const fn multipliers(&self) -> DamageMultipliers {
+        DamageMultipliers {
+            physical: self.physical_mod,
+            magic: self.magic_mod,
+            true_damage: self.true_mod,
+        }
+    }
+
     pub const fn modifier(&self, damage_type: DamageType) -> f32 {
         self.global_mod
             * match damage_type {
@@ -676,8 +780,8 @@ impl Modifiers {
         Self {
             damages: DamageModifiers {
                 adaptive_type,
-                physical_mod: ctx.physical_multiplier(),
-                magic_mod: ctx.magic_multiplier(),
+                physical_mod: ctx.physical_resist(),
+                magic_mod: ctx.magic_resist(),
                 true_mod: 1.0,
                 global_mod: 1.0,
             },
@@ -725,9 +829,9 @@ pub struct OutputCurrentPlayer {
 
 impl OutputCurrentPlayer {
     /// Damage type of this player's basic attacks against turrets, see
-    /// [`RiotFormulas::tower_damage_type`]
+    /// [`formulas::tower_damage_type`]
     pub const fn tower_damage_type(&self) -> AdaptiveType {
-        RiotFormulas::tower_damage_type(
+        formulas::tower_damage_type(
             self.bonus_stats.attack_damage,
             self.current_stats.ability_power,
             self.adaptive_type,
@@ -768,260 +872,6 @@ impl OutputGame {
 
     pub fn enemy_damages(&self, e: usize) -> Damages<'_> {
         self.damages.row(L_MSTR + e)
-    }
-}
-
-/// ZST with constant methods to calculate some values for the game
-/// League of Legends. These formulas may change over time
-pub struct RiotFormulas;
-
-impl RiotFormulas {
-    /// Rune [`RuneId::AxiomArcanist`] bonus damage to `R` if it deals single
-    /// target damage. The reduced bonus for area-damaging ultimates is not
-    /// yet supported
-    pub const AXIOM_ARCANIST_BONUS_DAMAGE: f32 = 1.0 + runes::axiom_arcanist::ULTIMATE_BONUS_DAMAGE;
-
-    /// Mountainous Vigor, resists granted by each Mountain Drake
-    pub const EARTH_DRAGON_MULTIPLIER: f32 = rules::drakes::MOUNTAINOUS_VIGOR;
-
-    /// Infernal Might, attack damage and ability power granted by each Infernal Drake
-    pub const FIRE_DRAGON_MULTIPLIER: f32 = rules::drakes::INFERNAL_MIGHT;
-
-    /// Attack damage granted by each point of adaptive force, which grants one
-    /// ability power. Every source of adaptive force agrees on it
-    pub const ADAPTIVE_FORCE_AD_RATIO: f32 = 0.6;
-
-    /// Item [`ItemId::PlatedSteelcaps`] damage reduction for basic attacks
-    pub const STEEL_CAPS_PROTECTION: f32 = Ctx::STEEL_CAPS_PROTECTION;
-
-    /// Item [`ItemId::RanduinsOmen`] damage reduction against critical hits
-    pub const RANDUIN_CRIT_PROTECTION: f32 = Ctx::RANDUIN_CRIT_PROTECTION;
-
-    /// Items with the Rock Solid passive reduce basic damage by a flat amount,
-    /// up to this maximum percentage, which is the only part that is modeled
-    pub const ROCKSOLID_PROTECTION: f32 = Ctx::ROCKSOLID_PROTECTION;
-
-    /// Item [`ItemId::SpearOfShojin`] bonus damage to abilities at maximum stacks
-    pub const SHOJIN_BONUS_DAMAGE: f32 = 1.0 + items::spear_of_shojin::FOCUSED_WILL_MAX_DAMAGE;
-
-    /// Item [`ItemId::Shadowflame`] critical strike damage of magic and true damage
-    pub const SHADOWFLAME_BONUS_DAMAGE: f32 = items::shadowflame::CINDERBLOOM_CRIT_DAMAGE;
-
-    /// Item [`ItemId::Riftmaker`] bonus damage at maximum stacks
-    pub const RIFTMAKER_BONUS_DAMAGE: f32 = 1.0 + items::riftmaker::VOID_CORRUPTION_MAX_DAMAGE;
-
-    /// Rune [`RuneId::CoupDeGrace`] bonus damage against low health champions
-    pub const COUP_DE_GRACE_BONUS_DAMAGE: f32 = 1.0 + runes::coup_de_grace::BONUS_DAMAGE;
-
-    /// Rune [`RuneId::CutDown`] bonus damage against high health champions
-    pub const CUT_DOWN_BONUS_DAMAGE: f32 = 1.0 + runes::cut_down::BONUS_DAMAGE;
-
-    /// Ratio of the maximum health that is missing, from `0.0` at full health
-    /// to `1.0` at zero health. The maximum health is at least `1.0` to avoid
-    /// division by zero
-    pub const fn missing_health_ratio(current_health: f32, max_health: f32) -> f32 {
-        (1.0 - (current_health / max_health.max(1.0))).clamp(0.0, 1.0)
-    }
-
-    /// Ratio of attack damage from other sources that [`ItemId::OverlordsBloodmail`]
-    /// grants with its passive Retribution: 1% per step of missing health, up to
-    /// its maximum, such as 10% at 70% missing health. `missing_health` is a ratio,
-    /// see [`Self::missing_health_ratio`]
-    pub const fn get_bloodmail_retribution(missing_health: f32, game_map: GameMap) -> f32 {
-        use items::overlords_bloodmail::{
-            retribution_max_bonus, retribution_max_missing_health, retribution_steps,
-        };
-
-        let mode = game_map.mode();
-        let max_bonus = retribution_max_bonus(mode);
-        let max_steps = (retribution_steps(mode) + 0.5) as u32;
-        let step = retribution_max_missing_health(mode) / max_steps as f32;
-
-        // Small offset so that exact steps such as 14% are not lost to rounding
-        let steps = (missing_health.clamp(0.0, 1.0) / step + 1e-4) as u32;
-        let steps = if steps > max_steps { max_steps } else { steps };
-
-        max_bonus * steps as f32 / max_steps as f32
-    }
-
-    /// Ability power that [`ItemId::DemonicEmbrace`] grants with its passive
-    /// Sinister Pact, growing with each step of flat missing health up to its
-    /// maximum, such as 0 to 45 every 125 missing health up to 3000
-    pub const fn get_sinister_pact(missing_health: f32) -> f32 {
-        use items::demonic_embrace::{
-            SINISTER_PACT_HEALTH_STEP, SINISTER_PACT_MAX_AP, SINISTER_PACT_MAX_MISSING_HEALTH,
-        };
-
-        const MAX_STEPS: u32 =
-            (SINISTER_PACT_MAX_MISSING_HEALTH / SINISTER_PACT_HEALTH_STEP + 0.5) as u32;
-
-        let steps = (missing_health / SINISTER_PACT_HEALTH_STEP + 1e-4) as u32;
-
-        SINISTER_PACT_MAX_AP * (if steps > MAX_STEPS { MAX_STEPS } else { steps }) as f32
-            / MAX_STEPS as f32
-    }
-
-    /// Formula to get the bonus damage of the rune [`RuneId::LastStand`], where
-    /// missing health is a ratio of the current health and the maximum health.
-    /// ```rs
-    /// let missing_health = 1.0 - (
-    ///     current_player_stats.current_health /
-    ///         current_player_stats.health.max(1.0)
-    /// );
-    /// ```
-    /// Note that it uses [`f32::max`] to avoid division by zero.
-    ///
-    /// - Current Health = 800
-    /// - Maximum Health = 1000
-    ///
-    /// Then you're missing 200 health, which represents 20% of the total HP,
-    /// which should translate to 0.2.
-    /// Check the formula
-    /// `1.0 - (800.0 / 1000.0) = 0.2`
-    ///
-    /// The rune does nothing above 60% health, deals 5% increased damage at
-    /// 60% health, and grows linearly up to the maximum of `11%` at 30% health
-    pub const fn get_last_stand(missing_health: f32) -> f32 {
-        use runes::last_stand::{
-            MAX_BONUS_DAMAGE, MAX_HEALTH_THRESHOLD, MIN_BONUS_DAMAGE, MIN_HEALTH_THRESHOLD,
-        };
-
-        let min_missing_health = 1.0 - MIN_HEALTH_THRESHOLD;
-
-        if missing_health < min_missing_health {
-            return 1.0;
-        }
-
-        let slope =
-            (MAX_BONUS_DAMAGE - MIN_BONUS_DAMAGE) / (MIN_HEALTH_THRESHOLD - MAX_HEALTH_THRESHOLD);
-
-        1.0 + (MIN_BONUS_DAMAGE + slope * (missing_health - min_missing_health))
-            .min(MAX_BONUS_DAMAGE)
-    }
-
-    /// Receives the number of Mountain dragons and returns a multiplier that will
-    /// be applied to increase some target's armor and magic resistences
-    pub const fn get_earth_multiplier(x: u16) -> f32 {
-        1.0 + x as f32 * Self::EARTH_DRAGON_MULTIPLIER
-    }
-
-    /// Receives the number of fire dragons and returns a number that can be multiplied
-    /// by the current ability power and attack damage to obtain the expected current
-    /// player's numeric value for those fields
-    pub const fn get_fire_multiplier(x: u16) -> f32 {
-        1.0 + x as f32 * Self::FIRE_DRAGON_MULTIPLIER
-    }
-
-    /// Takes in a slice of numbers between `0.0` and `100.0` and treats them as percentage
-    /// armor or magic penetration, returning a number that represents the final penetration
-    /// value of the current player. This happens because two `30%` penetrations do not sum
-    /// up to `60%` directly, instead they return `51%` penetration.
-    pub const fn percent_value(values: &[f32]) -> f32 {
-        let mut i = 0;
-        let mut result = 1.0;
-
-        while i < values.len() {
-            let value = values[i].clamp(0.0, 100.0);
-            result *= 1.0 - (value * 0.01);
-            i += 1;
-        }
-
-        (1.0 - result) * 100.0
-    }
-
-    /// Value of an ability at `rank`, from its values per rank. Rank `0` means the
-    /// ability is not learned and returns `0.0`, ranks above the last are clamped
-    pub const fn by_rank(values: &[f32], rank: u8) -> f32 {
-        match rank as usize {
-            0 => 0.0,
-            rank if rank > values.len() => values[values.len() - 1],
-            rank => values[rank - 1],
-        }
-    }
-
-    /// Value that grows linearly from `min` at level 1 to `max` at level 18,
-    /// written by the wiki as `min + (max - min) / 17 * (x - 1)`
-    pub const fn by_level(min: f32, max: f32, level: NonZeroU8) -> f32 {
-        let level = if level.get() > 18 { 18 } else { level.get() };
-
-        min + (max - min) / 17.0 * (level - 1) as f32
-    }
-
-    /// Adaptive force of the runes that collect up to `max_stacks` stacks of
-    /// `per_stack`, granting `completion` more once the collection is complete,
-    /// as [`RuneId::EyeballCollection`]
-    pub const fn stacking_adaptive_force(
-        stacks: u32,
-        per_stack: f32,
-        max_stacks: f32,
-        completion: f32,
-    ) -> f32 {
-        let max_stacks = max_stacks as u32;
-
-        match stacks >= max_stacks {
-            true => per_stack * max_stacks as f32 + completion,
-            false => per_stack * stacks as f32,
-        }
-    }
-
-    pub const fn combine_percentage(a: f32, b: f32) -> f32 {
-        let a = a.clamp(0.0, 100.0);
-        let b = b.clamp(0.0, 100.0);
-        a + b - (a * b * 0.01)
-    }
-
-    /// Returns the real resistence value in a struct [`ResistValue`], taking into account
-    /// if it can go below zero or not. If `accept_negatives` is set to `false`, then the
-    /// `real` field will be clamped to `0.0`, and the modifier will be set to `1.0`, meaning
-    /// that the enemy would have zero resistences after applying the percentage and flat
-    /// penetration values
-    pub const fn real_resist(
-        percent_pen: f32,
-        flat_pen: f32,
-        resist: f32,
-        accept_negatives: bool,
-    ) -> ResistValue {
-        ResistValue::new(percent_pen, flat_pen, resist, accept_negatives)
-    }
-
-    /// Damage type of basic attacks against turrets: physical when the bonus attack
-    /// damage is above the AP ratio of [`Self::tower_damage`] times the ability power,
-    /// and magic when it is below. When they are equal, `tie` is used
-    pub const fn tower_damage_type(
-        bonus_attack_damage: f32,
-        ability_power: f32,
-        tie: AdaptiveType,
-    ) -> AdaptiveType {
-        let ap = rules::turret::AP_RATIO * ability_power;
-
-        if bonus_attack_damage > ap {
-            AdaptiveType::Physical
-        } else if bonus_attack_damage < ap {
-            AdaptiveType::Magic
-        } else {
-            tie
-        }
-    }
-
-    /// Returns an [`i32`] that represents the damage of a basic attack against the
-    /// Outer turret with `bulwark_stacks` stacks of Bulwark, gained as its health
-    /// drops. Only the attacker is assumed to be near the turret
-    pub const fn tower_damage(
-        bulwark_stacks: u32,
-        base_attack_damage: f32,
-        bonus_attack_damage: f32,
-        ability_power: f32,
-        pen_percent: f32,
-        pen_flat: f32,
-    ) -> i32 {
-        use rules::turret::{AP_RATIO, BULWARK_RESISTS_PER_STACK, RESISTS};
-
-        let base = base_attack_damage + bonus_attack_damage + ability_power * AP_RATIO;
-        let raw_resist = RESISTS + BULWARK_RESISTS_PER_STACK * bulwark_stacks as f32;
-        let resist = raw_resist * (1.0 - pen_percent / 100.0) - pen_flat;
-        let mult = 100.0 / (100.0 + resist);
-
-        (base * mult) as _
     }
 }
 
@@ -1073,6 +923,9 @@ pub struct PlayerStats {
     pub max_mana: f32,
     #[serde(rename = "resourceValue")]
     pub current_mana: f32,
+    /// Total movement speed, after the soft caps, as the game shows it
+    #[serde(default)]
+    pub move_speed: f32,
 }
 
 macro_rules! impl_default {

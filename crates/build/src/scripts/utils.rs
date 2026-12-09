@@ -76,7 +76,7 @@ impl ItemOrRune for Rune {
     }
 
     fn attributes(&self) -> Attrs {
-        Attrs::Undefined
+        Attrs::NONE
     }
 
     fn map_damages(&self) -> &[Vec<(MapMode, String)>; 4] {
@@ -418,6 +418,7 @@ pub fn get_identifiers(damage: &str, damage_type: DamageType) -> impl Iterator<I
         .chain(match damage_type {
             DamageType::Physical => Some(CtxVar::PhysicalMultiplier),
             DamageType::Magic => Some(CtxVar::MagicMultiplier),
+            DamageType::True => Some(CtxVar::TrueMultiplier),
             _ => None,
         })
 }

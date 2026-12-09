@@ -1,8 +1,13 @@
 use std::{env, error::Error, io, path::PathBuf, process::Command};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    println!("cargo:rustc-check-cfg=cfg(wrong_target)");
+
+    // Rust-analyzer runs every build script for the host target, so a panic here
+    // would fail its build scripts step. The crate reports it instead, see main.rs
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        panic!("native requires --target x86_64-pc-windows-msvc");
+        println!("cargo:rustc-cfg=wrong_target");
+        return Ok(());
     }
 
     println!("cargo:rerun-if-changed=build.rs");
@@ -50,12 +55,18 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // gpui calls TaskDialogIndirect, which only exists in comctl32 v6. Windows
     // loads v6 only when the executable's manifest asks for it.
-    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+
+    // println!("cargo:rustc-link-arg-bin=native=/MANIFEST:EMBED");
+    // println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+
     println!(
-        "cargo:rustc-link-arg-bins=/MANIFESTDEPENDENCY:type='win32' \
+        // "cargo:rustc-link-arg-bins=/MANIFESTDEPENDENCY:type='win32' \
+        "cargo:rustc-link-arg-bin=native=/MANIFESTDEPENDENCY:type='win32' \
          name='Microsoft.Windows.Common-Controls' version='6.0.0.0' \
          processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
     );
+
+    println!();
 
     Ok(())
 }
