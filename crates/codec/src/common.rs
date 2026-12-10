@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use crate::prelude::*;
 // Explicit propagation keeps parsing callable during const evaluation.
 macro_rules! const_try {
     ($value:expr) => {
@@ -31,7 +33,7 @@ impl From<ParseError> for Error {
     }
 }
 
-use std::fmt;
+use core::fmt;
 
 pub const MAGIC: [u8; 4] = *b"FBC1";
 pub const VERSION: u8 = 5;
@@ -142,7 +144,7 @@ impl fmt::Display for Error {
     }
 }
 
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}
 
 pub use types::EntityKind;
 
@@ -181,6 +183,7 @@ impl DamageSlot {
         }
     }
 
+    #[cfg(feature = "build")]
     pub(crate) const fn validate_mask(mask: u8) -> Result<(), Error> {
         let melee_min = mask & Self::MeleeMin.bit() != 0;
         let melee_max = mask & Self::MeleeMax.bit() != 0;

@@ -4,6 +4,8 @@ use crate::common::{
     OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8,
     OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
+#[allow(unused_imports)]
+use crate::prelude::*;
 use std::collections::HashMap;
 use std::convert::TryFrom;
 

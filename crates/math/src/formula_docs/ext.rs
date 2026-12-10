@@ -211,13 +211,15 @@ impl Monster {
     pub fn render_global_markup<M: Markup>(self, level: u8) -> M {
         let stats = self.stats(level);
         let mut h = GenericHighlighter::<M>::new();
+        // `f32::round` needs `std`; monster stats are never negative
+        let round = |value: f32| (value + 0.5) as u32;
 
         h.global_struct(self.into())
             .field("name", Class::String, self.name())
             .field("level", Class::Number, level)
-            .field("health", Class::Number, stats.max_health.round())
-            .field("armor", Class::Number, stats.armor.round())
-            .field("magic_resist", Class::Number, stats.magic_resist.round())
+            .field("health", Class::Number, round(stats.max_health))
+            .field("armor", Class::Number, round(stats.armor))
+            .field("magic_resist", Class::Number, round(stats.magic_resist))
             .finish_struct();
 
         h.into_markup()

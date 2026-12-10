@@ -6,9 +6,10 @@ use crate::common::{
 };
 use crate::common::{ParseError, const_try};
 use crate::markup::{Html, Markup};
+#[allow(unused_imports)]
+use crate::prelude::*;
+use core::fmt::{self, Display};
 use heck::ToPascalCase;
-use std::convert::TryInto;
-use std::fmt::{self, Display};
 
 #[repr(u8)]
 #[derive(

@@ -6,13 +6,14 @@ description = "League of Legends static library that evaluates damages of abilit
 repository.workspace = true
 
 [features]
-default = ["engine", "formula-docs", "yew"]
+default = ["engine"]
 client = ["formula-docs", "yew"]
 # Client metadata (ability merge data, context identifiers, stack exceptions). Does not require yew.
 client-data = []
 engine = []
 # Highlighted formula docs in any `codec::Markup`. Does not require yew.
 formula-docs = ["dep:codec"]
+# Links `std`: yew does not support `no_std`. Every other feature builds without it
 yew = ["dep:yew", "client-data", "types/dev", "types/yew"]
 
 [dependencies]

@@ -3,8 +3,10 @@
 //! [`Html`] is the format the web frontend has always used. [`Spans`] keeps the text and
 //! its highlight classes apart, for renderers that do not draw HTML (such as a native UI).
 
+#[allow(unused_imports)]
+use crate::prelude::*;
 use crate::render::Class;
-use std::ops::Range;
+use core::ops::Range;
 
 /// A sink for highlighted text. Every renderer in this crate can write into any `Markup`.
 pub trait Markup: Default {

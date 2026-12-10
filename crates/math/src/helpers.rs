@@ -324,7 +324,7 @@ impl WikiStats {
 }
 
 impl ChampionId {
-    pub fn avg_stacks(&self, game_time: f32) -> f32 {
+    pub const fn avg_stacks(&self, game_time: f32) -> f32 {
         // 30 minutes per game is the average
         const AVERAGE_GAME_TIME: u32 = 60 * 30;
 
@@ -357,8 +357,10 @@ impl ChampionId {
                     return 0.0;
                 }
 
-                MAGNITUDE * (GROWTH_RATE * (t - MIDPOINT)).atan()
-                    - GROWTH_RATE * (START_TIME - MIDPOINT).atan()
+                // Zero at `START_TIME`, rising fastest around `MIDPOINT`
+                MAGNITUDE
+                    * (atan(GROWTH_RATE * (t - MIDPOINT))
+                        - atan(GROWTH_RATE * (START_TIME - MIDPOINT)))
             }
             ChampionId::Smolder => time(game_time, 120),
             ChampionId::AurelionSol => time(game_time, 190),
@@ -1841,4 +1843,25 @@ pub const fn get_tower_damages(
     }
 
     unsafe { tower_damages.assume_init() }
+}
+
+/// Arctangent without `std`, which `f32::atan` needs. A minimax polynomial on
+/// `[-1, 1]` and `atan(x) = ±π/2 - atan(1/x)` outside it: off by at most about 1e-5
+pub const fn atan(x: f32) -> f32 {
+    use core::f32::consts::FRAC_PI_2;
+
+    let inverted = x.abs() > 1.0;
+    let z = if inverted { 1.0 / x } else { x };
+    let z2 = z * z;
+    let poly = z
+        * (0.999_977_26
+            + z2 * (-0.332_623_47
+                + z2 * (0.193_543_46
+                    + z2 * (-0.116_432_87 + z2 * (0.052_653_32 + z2 * -0.011_721_2)))));
+
+    match inverted {
+        true if x > 0.0 => FRAC_PI_2 - poly,
+        true => -FRAC_PI_2 - poly,
+        false => poly,
+    }
 }

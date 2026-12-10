@@ -21,7 +21,7 @@ serde_json = { workspace = true, default-features = true }
 serde_with = "3.24.0"
 strum = { workspace = true, features = ["derive", "strum_macros"], default-features = true }
 syn = { workspace = true, features = ["full", "visit-mut"] }
-codec = { workspace = true }
+codec = { workspace = true, features = ["build"] }
 types = { workspace = true, features = ["bake", "dev"], default-features = true }
 wiki = { workspace = true }
 
