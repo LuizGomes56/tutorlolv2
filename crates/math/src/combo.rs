@@ -34,7 +34,7 @@ pub enum ComboError {
     /// The champion has no such ability
     UnknownAbility(AbilityId),
     /// The step names a damaging rune the player doesn't own, or a damaging item
-    /// that is neither owned nor a simulated purchase, see [`ItemId::SIML`]
+    /// that is neither owned nor a simulated purchase, see [`ComboSource::candidates`]
     NotOwned(ComboStep),
     /// Every-hit effects apply on every attack, so they are never listed
     EveryHitListed(ComboStep),
@@ -85,6 +85,10 @@ pub struct ComboSource<'a> {
     pub champion_id: ChampionId,
     pub data: &'a DamageEvalData,
     pub owned_items: &'a [ItemId],
+    /// Simulated purchases with rows of their own, which the combo may list
+    /// though they are not owned. Empty in the calculator, see
+    /// [`ChampionId::siml_items`]
+    pub candidates: &'a [ItemId],
     pub owned_runes: &'a [RuneId],
     pub attack_type: AttackType,
     pub level: core::num::NonZeroU8,
@@ -277,6 +281,9 @@ impl ComboSource<'_> {
 
                 Ok(if attributes.trigger().is_periodic() {
                     StepKind::Automatic
+                } else if attributes.trigger().is_toggle() {
+                    // Turning an effect on or off is a cast, see `Trigger::WhileActive`
+                    StepKind::Standalone
                 } else if role.requires_attack() {
                     StepKind::Empowerment
                 } else if role.is_attack() {
@@ -288,7 +295,7 @@ impl ComboSource<'_> {
             ComboStep::Item(item_id) => {
                 // A candidate deals its damage on its own row only, see `ComboTarget`
                 let available =
-                    self.owned_items.contains(&item_id) || ItemId::SIML.contains(&item_id);
+                    self.owned_items.contains(&item_id) || self.candidates.contains(&item_id);
 
                 match available && item_id.deals_damage() {
                     true => proc(item_id.data().metadata.attributes),
@@ -510,6 +517,38 @@ impl ComboSource<'_> {
         (sum, physical)
     }
 
+    /// Damage of one on-hit application from the abilities turned on in
+    /// `active`, a mask of their indexes, see `Trigger::WhileActive`
+    fn active_damage(&self, ctx: &Ctx, modifiers: &Modifiers, active: u64) -> (f32, bool) {
+        let mut sum = 0.0;
+        let mut physical = false;
+
+        if active == 0 {
+            return (sum, physical);
+        }
+
+        for (index, (metadata, closure)) in self
+            .data
+            .abilities
+            .metadata
+            .iter()
+            .zip(self.data.abilities.closures)
+            .enumerate()
+        {
+            if active & (1 << index) == 0 {
+                continue;
+            }
+
+            let damage =
+                modifiers.ability_id_mod(metadata.kind, metadata.damage_type) * closure(ctx);
+
+            sum += damage;
+            physical |= metadata.damage_type == DamageType::Physical && damage > 0.0;
+        }
+
+        (sum, physical)
+    }
+
     /// Closures of an owned item for this champion's attack type
     fn item_closures(&self, item_id: ItemId) -> &'static [Closure; 2] {
         let item = item_id.data();
@@ -644,6 +683,8 @@ impl ComboSource<'_> {
         let mut total = 0.0;
         let mut kill_step = -1;
         let mut counters = HitCounters::default();
+        // Abilities turned on by the combo, by their index, see `Trigger::WhileActive`
+        let mut active = 0u64;
         let mut i = 0;
 
         while i < steps.len() {
@@ -655,6 +696,21 @@ impl ComboSource<'_> {
             if attributes.is_some_and(|attrs| attrs.trigger().is_periodic()) {
                 out[i] = 0;
                 i += 1;
+                continue;
+            }
+
+            // Listing a toggled ability turns it on or off, and deals nothing itself
+            if let ComboStep::Ability(id) = step
+                && attributes.is_some_and(|attrs| attrs.trigger().is_toggle())
+            {
+                if let Ok(index) = self.ability_index(id) {
+                    debug_assert!(index < u64::BITS as usize);
+                    active ^= 1 << index;
+                }
+
+                out[i] = 0;
+                i += 1;
+
                 continue;
             }
             // D5: formulas never see negative health
@@ -733,6 +789,11 @@ impl ComboSource<'_> {
 
                 damage += every_hit;
                 physical |= every_hit_physical;
+
+                let (toggled, toggled_physical) = self.active_damage(&ctx, &modifiers, active);
+
+                damage += toggled * onhits as f32;
+                physical |= toggled_physical;
             }
 
             let (periodic, periodic_physical) =
@@ -786,7 +847,6 @@ impl ComboSource<'_> {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -798,7 +858,14 @@ mod tests {
         // Ordinary damaging spell: only champion-specific passive stacks.
         let before = counters;
         counters.advance(false, 0, 2);
-        assert_eq!(counters, HitCounters { attacks: 0, onhits: 0, passive_hits: 2 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 0,
+                onhits: 0,
+                passive_hits: 2
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthHit(2)), 1);
         assert_eq!(before.procs(counters, Trigger::NthOnhit(2)), 0);
         assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
@@ -806,13 +873,27 @@ mod tests {
         // An on-hit spell is not an attack. Its ability hit overlaps its on-hit.
         let before = counters;
         counters.advance(false, 1, 1);
-        assert_eq!(counters, HitCounters { attacks: 0, onhits: 1, passive_hits: 3 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 0,
+                onhits: 1,
+                passive_hits: 3
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthHit(3)), 1);
 
         // A basic attack plus Phantom Hit: one attack, two on-hit applications.
         let before = counters;
         counters.advance(true, 2, 0);
-        assert_eq!(counters, HitCounters { attacks: 1, onhits: 3, passive_hits: 5 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 1,
+                onhits: 3,
+                passive_hits: 5
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthOnhit(3)), 1);
         assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
 
@@ -831,9 +912,8 @@ mod tests {
             for before in 0..=30 {
                 for increment in 0..=20 {
                     let after = before + increment;
-                    let expected = ((before + 1)..=after)
-                        .filter(|n| n % interval == 0)
-                        .count() as u32;
+                    let expected =
+                        ((before + 1)..=after).filter(|n| n % interval == 0).count() as u32;
                     assert_eq!(HitCounters::proc_count(before, after, interval), expected);
                 }
             }

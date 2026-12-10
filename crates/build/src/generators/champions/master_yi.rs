@@ -10,6 +10,7 @@ impl Generator for MasterYi {
             .take("Maximum Single-Target Damage", Q(Max))?
             .take("Reduced Damage per hit", Q(_1))?
             .take("Bonus True Damage", E(Void))?
+            .trigger(E(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(E(Void)),

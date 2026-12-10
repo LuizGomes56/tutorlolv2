@@ -99,9 +99,14 @@ pub struct Realtime<'a> {
     /// the columns of [`DamageTable::combo`]. Empty without a combo
     pub combo: Box<[ComboStep]>,
 
-    /// F3: for each enemy, [`ItemId::L_SIML`] indexes of [`ItemId::SIML`], from the
-    /// candidate whose combo deals the most damage to the least. Empty without a
-    /// combo, see [`Realtime::combo_ranking`]
+    /// Simulated purchases, each with a row after every enemy's own: the items
+    /// commonly built by the player's champion, see [`ChampionId::siml_items`].
+    /// Its length varies by champion, see [`Realtime::rows_per_enemy`]
+    pub siml_items: Box<[ItemId]>,
+
+    /// F3: for each enemy, indexes of [`Realtime::siml_items`], from the candidate
+    /// whose combo deals the most damage to the least. Empty without a combo, see
+    /// [`Realtime::combo_ranking`]
     pub combo_ranking: Box<[u16]>,
 
     /// The game's scoreboard. Contains meaningful information about each champion
@@ -111,7 +116,7 @@ pub struct Realtime<'a> {
 
     /// Metadata for owned damaging items, in the order of every enemy's base item pairs.
     /// Every simulated purchase appends one pair without extending this slice;
-    /// use `ItemId::SIML[i].data().metadata` for that final pair in `siml_items[i]`.
+    /// use `siml_items[i].data().metadata` for that final pair.
     pub items_meta: Box<[TypeMetadata<ItemId>]>,
 
     /// Vector of the [`TypeMetadata<RuneId>`] of all damaging runes the player had
@@ -130,28 +135,71 @@ pub struct Realtime<'a> {
 }
 
 impl Realtime<'_> {
-    pub const ROWS_PER_ENEMY: usize = 1 + ItemId::L_SIML;
+    /// Rows of each enemy: its own, then one per simulated purchase
+    pub fn rows_per_enemy(&self) -> usize {
+        1 + self.siml_items.len()
+    }
 
     pub fn enemy_damages(&self, e: usize) -> Damages<'_> {
-        self.damages.row(e * Self::ROWS_PER_ENEMY)
+        self.damages.row(e * self.rows_per_enemy())
     }
 
+    /// Damages against enemy `e` after buying `siml_items[i]`
     pub fn siml_damages(&self, e: usize, i: usize) -> Damages<'_> {
-        self.damages.row(e * Self::ROWS_PER_ENEMY + 1 + i)
+        self.damages.row(e * self.rows_per_enemy() + 1 + i)
     }
 
-    /// Candidates against enemy `e`, best first: indexes of [`ItemId::SIML`]. Their
-    /// combo results are in `damages.combo(e * ROWS_PER_ENEMY + 1 + i)`. Empty
-    /// without a combo
+    /// Index of `item_id` in [`Realtime::siml_items`]
+    pub fn siml_index(&self, item_id: ItemId) -> Option<usize> {
+        self.siml_items.iter().position(|&id| id == item_id)
+    }
+
+    /// Candidates against enemy `e`, best first: indexes of [`Realtime::siml_items`].
+    /// Their combo results are in [`Realtime::siml_combo`]. Empty without a combo
     pub fn combo_ranking(&self, e: usize) -> &[u16] {
+        let n = self.siml_items.len();
+
         self.combo_ranking
-            .get(e * ItemId::L_SIML..(e + 1) * ItemId::L_SIML)
+            .get(e * n..(e + 1) * n)
             .unwrap_or_default()
     }
 
     /// Combo results of candidate `i` against enemy `e`, see [`ComboRow`]
     pub fn siml_combo(&self, e: usize, i: usize) -> Option<ComboRow<'_>> {
-        self.damages.combo(e * Self::ROWS_PER_ENEMY + 1 + i)
+        self.damages.combo(e * self.rows_per_enemy() + 1 + i)
+    }
+
+    /// Candidates against enemy `e`, best first, by a placeholder of their overall
+    /// value: the damage they add, raised by the gold efficiency of their stats,
+    /// since stats that deal no damage still make an item worth buying. Pairs of
+    /// index of [`Realtime::siml_items`] and score. The damage is the combo's total
+    /// when there is a combo, else the sum of the row
+    pub fn item_ranking(&self, e: usize) -> ::alloc::vec::Vec<(usize, f32)> {
+        let base = match self.combo.is_empty() {
+            true => self.enemy_damages(e).sum(),
+            false => self
+                .damages
+                .combo(e * self.rows_per_enemy())
+                .map_or(0, |combo| combo.total),
+        };
+
+        let mut ranking = (0..self.siml_items.len())
+            .map(|i| {
+                let damage = match self.siml_combo(e, i) {
+                    Some(combo) => combo.total,
+                    None => self.siml_damages(e, i).sum(),
+                };
+
+                let gain = damage.saturating_sub(base).max(0) as f32;
+                let efficiency = self.siml_items[i].gold_efficiency().min(1.5);
+
+                (i, gain * (0.5 + 0.5 * efficiency))
+            })
+            .collect::<::alloc::vec::Vec<_>>();
+
+        // Stable, so ties keep the order of `siml_items`
+        ranking.sort_by(|(_, a), (_, b)| b.total_cmp(a));
+        ranking
     }
 }
 
@@ -348,12 +396,13 @@ impl RangeDamage {
     /// effect to both, any other basic attack trigger to the maximum only. See
     /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
     pub const fn inc_attr(&mut self, attr: Attrs, damage: i32) {
+        // Saturates like the `as i32` casts of the damages it adds
         if attr.onhit_min() {
-            self.minimum_damage += damage;
+            self.minimum_damage = self.minimum_damage.saturating_add(damage);
         }
 
         if attr.onhit_max() {
-            self.maximum_damage += damage;
+            self.maximum_damage = self.maximum_damage.saturating_add(damage);
         }
     }
 }
@@ -453,6 +502,7 @@ impl ResistShred {
             magic_penetration_percent,
             ..
         } = *stats;
+
         Self {
             armor_penetration_flat,
             armor_penetration_percent: armor_penetration_percent.clamp(0.0, 100.0),
@@ -886,12 +936,17 @@ impl OutputCurrentPlayer {
 
 #[derive(Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
 pub struct OutputGame {
+    /// Rows of the monsters, then of the enemies. With a combo, each row also
+    /// holds its results, see [`DamageTable::combo`]
     pub damages: DamageTable,
     pub current_player: OutputCurrentPlayer,
     pub enemies: Box<[OutputEnemy]>,
     pub tower_damages: [i32; L_TWRD],
     pub items_meta: Box<[TypeMetadata<ItemId>]>,
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
+    /// Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
+    /// the columns of [`DamageTable::combo`]. Empty without a combo
+    pub combo: Box<[ComboStep]>,
 }
 
 impl OutputGame {

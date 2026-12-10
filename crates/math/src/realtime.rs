@@ -110,6 +110,18 @@ pub fn realtime_with_combo<'a>(
     combo: &[ComboStep],
     consume_components: bool,
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
+    realtime_with_candidates(game, combo, consume_components, None)
+}
+
+/// Same as [`realtime_with_combo`], simulating the purchase of `candidates` rather
+/// than the items commonly built by the player's champion, see
+/// [`ChampionId::siml_items`]. `None` keeps the champion's
+pub fn realtime_with_candidates<'a>(
+    game: &'a RiotRealtime,
+    combo: &[ComboStep],
+    consume_components: bool,
+    candidates: Option<&[ItemId]>,
+) -> Result<Realtime<'a>, RealtimeError<'a>> {
     let RiotRealtime {
         active_player:
             RiotActivePlayer {
@@ -188,14 +200,26 @@ pub fn realtime_with_combo<'a>(
     let dragons = get_dragons(events, all_players, current_player_team);
     let enemy_earth_dragons = dragons.enemy_earth_dragons;
 
-    // Get an array of stats as if the player had bought all of these items. It is not limited to
-    // damaging items. Any item that meets the criteria of `L_SIML` will be included
     let ability_levels = abilities.ability_levels();
 
     // If we don't know the player's position as in practice mode, we assume he is playing in the
     // most common position for his champion
     let current_player_position = Position::from_str(current_player.position)
         .unwrap_or(current_player_champion_id.main_position());
+
+    // Simulated purchases: the items commonly built in the player's position. ARAM has
+    // no positions, so the champion's main one stands for it
+    let siml_position = match game_map {
+        GameMap::Aram | GameMap::AramMayhem => current_player_champion_id.main_position(),
+        _ => current_player_position,
+    };
+
+    let siml_items = match candidates {
+        Some(candidates) => Box::from(candidates),
+        None => current_player_champion_id.siml_items(siml_position),
+    };
+
+    let rows_per_enemy = 1 + siml_items.len();
 
     // Assume champion attack types cannot change. Mayhem and Arena have augments that change it,
     // but there's no way to know
@@ -234,45 +258,46 @@ pub fn realtime_with_combo<'a>(
     let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
 
     // Prepare attacker-side inputs once; target defenses and contexts remain per enemy.
-    let simulated_candidates: [_; ItemId::L_SIML] = core::array::from_fn(|i| {
-        let candidate = ItemId::SIML[i];
+    let simulated_candidates = siml_items
+        .iter()
+        .map(|&candidate| {
+            // Items kept after the purchase, only allocated when something is consumed
+            let mut kept = ::alloc::vec::Vec::new();
+            let consumed = match consume_components {
+                true => {
+                    kept.extend_from_slice(&owned_items);
+                    candidate.consume_components(&mut kept)
+                }
+                false => ::alloc::vec::Vec::new(),
+            };
 
-        // Items kept after the purchase, only allocated when something is consumed
-        let mut kept = ::alloc::vec::Vec::new();
-        let consumed = match consume_components {
-            true => {
-                kept.extend_from_slice(&owned_items);
-                candidate.consume_components(&mut kept)
+            let owned: &[ItemId] = match consumed.is_empty() {
+                true => &owned_items,
+                false => &kept,
+            };
+
+            let state = self_state.simulated_purchase_with_multipliers(
+                candidate,
+                owned,
+                &consumed,
+                current_player_champion_id,
+                fire,
+                earth,
+                game_map,
+            );
+
+            let shred = ResistShred::new(&state.current_stats);
+            let mut buffs = Modifiers::default();
+
+            buffs.apply_loadout(owned, &owned_runes, &state.current_stats);
+
+            if !owned.contains(&candidate) {
+                buffs.apply_item(candidate);
             }
-            false => ::alloc::vec::Vec::new(),
-        };
 
-        let owned: &[ItemId] = match consumed.is_empty() {
-            true => &owned_items,
-            false => &kept,
-        };
-
-        let state = self_state.simulated_purchase_with_multipliers(
-            candidate,
-            owned,
-            &consumed,
-            current_player_champion_id,
-            fire,
-            earth,
-            game_map,
-        );
-
-        let shred = ResistShred::new(&state.current_stats);
-        let mut buffs = Modifiers::default();
-
-        buffs.apply_loadout(owned, &owned_runes, &state.current_stats);
-
-        if !owned.contains(&candidate) {
-            buffs.apply_item(candidate);
-        }
-
-        let extra_item =
-            if candidate.deals_damage() && !current_player_items.contains_const(candidate as _) {
+            let extra_item = if candidate.deals_damage()
+                && !current_player_items.contains_const(candidate as _)
+            {
                 let item = candidate.data();
                 let closures = match current_player_cache_attack_type {
                     AttackType::Melee => &item.melee,
@@ -284,13 +309,14 @@ pub fn realtime_with_combo<'a>(
                 None
             };
 
-        let kept = match consumed.is_empty() {
-            true => ::alloc::vec::Vec::new(),
-            false => kept,
-        };
+            let kept = match consumed.is_empty() {
+                true => ::alloc::vec::Vec::new(),
+                false => kept,
+            };
 
-        (state, shred, buffs, extra_item, kept, consumed)
-    });
+            (state, shred, buffs, extra_item, kept, consumed)
+        })
+        .collect::<::alloc::vec::Vec<_>>();
 
     let eval_data = DamageEvalData {
         abilities: StaticDamageKind {
@@ -344,6 +370,7 @@ pub fn realtime_with_combo<'a>(
         champion_id: current_player_champion_id,
         data: &eval_data,
         owned_items: &owned_items,
+        candidates: &siml_items,
         owned_runes: &owned_runes,
         attack_type: current_player_cache_attack_type,
         level,
@@ -351,13 +378,13 @@ pub fn realtime_with_combo<'a>(
 
     let combo = combo_source.expand(combo).map_err(RealtimeError::Combo)?;
     let layout = DamageLayout::new(&eval_data, true).with_combo(combo.len());
-    let table_bytes = enemy_idx.len() * Realtime::ROWS_PER_ENEMY * layout.stride() * 4;
+    let table_bytes = enemy_idx.len() * rows_per_enemy * layout.stride() * 4;
 
     if !combo.is_empty() && table_bytes > MAX_TABLE_BYTES {
         return Err(RealtimeError::Combo(ComboError::TooLarge(table_bytes)));
     }
 
-    let mut damages = DamageTable::zeroed(layout, enemy_idx.len(), Realtime::ROWS_PER_ENEMY);
+    let mut damages = DamageTable::zeroed(layout, enemy_idx.len(), rows_per_enemy);
     // candidate simulated purchase pair lives at [n_items..n_items + 2]
     let n_items = eval_data.items.closures.len();
 
@@ -407,7 +434,7 @@ pub fn realtime_with_combo<'a>(
             .full_state(shred, false);
 
             let map_mod = current_player_champion_id.map_damage_modifier(&e_champion_id, game_map);
-            let base_row = e * Realtime::ROWS_PER_ENEMY;
+            let base_row = e * rows_per_enemy;
 
             {
                 let mut modifiers = base_modifiers;
@@ -463,7 +490,7 @@ pub fn realtime_with_combo<'a>(
                 buffs.damages.global_mod *= map_mod * target.rune_damage_modifier(&owned_runes);
 
                 // The candidate counts as owned while it is being simulated
-                let shadowflame_items: &[ItemId] = match ItemId::SIML[k] {
+                let shadowflame_items: &[ItemId] = match siml_items[k] {
                     ItemId::Shadowflame => &[ItemId::Shadowflame],
                     _ => owned,
                 };
@@ -520,7 +547,7 @@ pub fn realtime_with_combo<'a>(
                             shred: *shred,
                             shadowflame_items,
                             extra_item: *extra_item,
-                            candidate: Some(ItemId::SIML[k]),
+                            candidate: Some(siml_items[k]),
                             consumed,
                         },
                         row.combo,
@@ -548,12 +575,12 @@ pub fn realtime_with_combo<'a>(
         true => Box::default(),
         false => (0..enemies.len())
             .flat_map(|e| {
-                let base_row = e * Realtime::ROWS_PER_ENEMY;
+                let base_row = e * rows_per_enemy;
                 let total = |k: usize| damages.combo(base_row + 1 + k).map_or(0, |row| row.total);
 
-                let mut ranking = (0..ItemId::L_SIML as u16).collect::<::alloc::vec::Vec<_>>();
+                let mut ranking = (0..siml_items.len() as u16).collect::<::alloc::vec::Vec<_>>();
 
-                // Stable, so ties keep the order of `ItemId::SIML`
+                // Stable, so ties keep the order of `siml_items`
                 ranking.sort_by_key(|&k| core::cmp::Reverse(total(k as usize)));
                 ranking
             })
@@ -562,6 +589,7 @@ pub fn realtime_with_combo<'a>(
 
     Ok(Realtime {
         combo_ranking,
+        siml_items,
         current_player: CurrentPlayer {
             riot_id,
             base_stats: current_player_base_stats,

@@ -6,7 +6,6 @@ use {
 
 use {
     crate::{ItemId, bitset, bitset::*},
-    core::mem::MaybeUninit,
     strum::{EnumCount, VariantArray},
     types::{DamageType, GameMap, MapMode, StatName, TypeMetadata},
 };
@@ -61,83 +60,63 @@ impl ItemId {
         result
     };
 
-    pub const SIML_METADATA: [TypeMetadata<Self>; ItemId::L_SIML] = {
-        let mut siml_items = MaybeUninit::<[TypeMetadata<Self>; ItemId::L_SIML]>::uninit();
-        let siml_items_ptr = siml_items.as_mut_ptr();
-        let mut i = 0;
-
-        while i < ItemId::L_SIML {
-            let item_id = Self::SIML[i];
-            let TypeMetadata {
-                damage_type,
-                attributes,
-                ..
-            } = item_id.metadata();
-
-            unsafe {
-                (&raw mut (*siml_items_ptr)[i]).write(TypeMetadata {
-                    kind: item_id,
-                    damage_type,
-                    attributes,
-                })
-            };
-            i += 1;
-        }
-
-        unsafe { siml_items.assume_init() }
-    };
-
-    pub const L_SIML: usize = {
-        let mut sum = 0;
-        let mut i = 0;
-
-        while i < Self::COUNT {
-            if Self::DATA[i].is_siml() {
-                sum += 1;
-            }
-            i += 1;
-        }
-
-        sum
-    };
-
-    pub const SIML: [Self; Self::L_SIML] = {
-        let mut result: [Self; _] = unsafe { core::mem::zeroed() };
-        let mut i = 0;
-        let mut j = 0;
-
-        while i < Self::COUNT {
-            if Self::DATA[i].is_siml() {
-                result[j] = Self::from_repr(i as _).unwrap();
-                j += 1;
-            }
-            i += 1;
-        }
-        result
-    };
-
+    /// Whether the item may be a simulated purchase: a completed item that changes
+    /// damage, see [`ChampionId::siml_items`](crate::ChampionId::siml_items)
     pub const fn is_siml(&self) -> bool {
-        let mut i = 0;
-
-        while i < Self::L_SIML {
-            if self.index() == Self::SIML[i].index() {
-                return true;
-            }
-            i += 1;
-        }
-
-        false
+        self.data().is_siml()
     }
 
-    pub const fn indexof_siml(index: usize) -> Option<Self> {
+    /// Gold value of the item's stats, with a fixed price per point of each stat.
+    /// Placeholder: the prices roughly follow the wiki's gold efficiency module and
+    /// ignore passives, see [`Self::gold_efficiency`]
+    pub const fn gold_value(&self) -> f32 {
+        let stats = self.stats();
+        let mut value = 0.0;
         let mut i = 0;
-        while i < Self::L_SIML {
-            if index == Self::SIML[i].index() {
-                return Some(Self::SIML[i]);
-            }
+
+        while i < stats.len() {
+            let (stat, amount) = stats[i];
+            let gold_per_point = match stat {
+                StatName::AbilityHaste => 26.67,
+                StatName::AbilityPower => 20.0,
+                StatName::AdaptiveForce => 27.5,
+                StatName::Armor => 20.0,
+                StatName::ArmorPenetration => 41.67,
+                StatName::AttackDamage => 35.0,
+                StatName::AttackSpeed => 25.0,
+                StatName::BaseHealthRegen => 3.0,
+                StatName::BaseManaRegen => 4.0,
+                StatName::CritChance => 40.0,
+                StatName::CritDamage => 0.0,
+                StatName::GoldPer10Seconds => 0.0,
+                StatName::HealAndShieldPower => 55.0,
+                StatName::Health => 2.67,
+                StatName::Lethality => 5.0,
+                StatName::LifeSteal => 37.5,
+                StatName::MagicPenetration => 31.11,
+                StatName::MagicPenetrationPercent => 46.15,
+                StatName::MagicResist => 18.0,
+                StatName::Mana => 1.4,
+                StatName::MoveSpeed => 12.0,
+                StatName::MoveSpeedPercent => 39.5,
+                StatName::Omnivamp => 39.75,
+                StatName::Tenacity => 0.0,
+            };
+
+            value += amount as f32 * gold_per_point;
             i += 1;
         }
-        None
+
+        value
+    }
+
+    /// [`Self::gold_value`] over the price, `1.0` meaning the stats alone are worth
+    /// the item. Used to rank simulated purchases beyond their damage. Placeholder
+    pub const fn gold_efficiency(&self) -> f32 {
+        match self.price() {
+            0 => 0.0,
+            price => self.gold_value() / price as f32,
+        }
     }
 
     pub const fn damage_type(&self) -> DamageType {

@@ -46,6 +46,7 @@ pub struct LivegameView {
 /// `simulated_items_meta`: the selected purchase gets a column only when some enemy takes
 /// damage from it. Every row shares this decision.
 fn simulated_items_meta(game: &Game, index: usize) -> Vec<TypeMetadata<ItemId>> {
+    let item = game.siml_items[index];
     let owned = &game.items_meta;
     let offset = owned.len() * 2;
     let visible = (0..game.enemies.len()).any(|e| {
@@ -58,7 +59,7 @@ fn simulated_items_meta(game: &Game, index: usize) -> Vec<TypeMetadata<ItemId>> 
     let mut meta = owned.clone();
 
     if visible {
-        meta.push(ItemId::SIML[index].data().metadata);
+        meta.push(item.data().metadata);
     }
 
     meta
@@ -87,8 +88,10 @@ fn portraits(game: &Game) -> Column {
 
 impl LivegameView {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let simulated_item = ItemId::SIML[0];
-        let simulated_selector = cx.new(|cx| Selector::compact(simulated_item, &ItemId::SIML, cx));
+        // The candidates come with each result, see `set_game`
+        let simulated_item = <ItemId as strum::VariantArray>::VARIANTS[0];
+        let simulated_selector =
+            cx.new(|cx| Selector::compact(simulated_item, Rc::from([]), cx));
 
         let selection = cx.subscribe(&simulated_selector, |this, _, Selected(item), cx| {
             this.simulated_item = *item;
@@ -158,6 +161,21 @@ impl LivegameView {
                 stack.set_game(Some(game.clone() as Rc<dyn StackGame>), cx)
             });
 
+            // The candidates depend on the champion and position, so a new game may
+            // not have the selected one
+            if !game.siml_items.contains(&self.simulated_item)
+                && let Some(&first) = game.siml_items.first()
+            {
+                self.simulated_item = first;
+            }
+
+            let (options, item) = (Rc::from(game.siml_items.as_slice()), self.simulated_item);
+
+            self.simulated_selector.update(cx, |selector, cx| {
+                selector.set_options(options, cx);
+                selector.set_value(item, cx);
+            });
+
             self.rebuild_simulated(cx);
         }
 
@@ -169,10 +187,16 @@ impl LivegameView {
             return;
         };
 
-        let index = ItemId::SIML
+        // Without candidates there is nothing to simulate
+        let Some(index) = game
+            .siml_items
             .iter()
             .position(|&item| item == self.simulated_item)
-            .unwrap_or(0);
+        else {
+            self.simulated
+                .update(cx, |table, cx| table.set(0, Rc::new(Vec::new), cx));
+            return;
+        };
 
         let rows = game.enemies.len();
         let build = Rc::new(move || {

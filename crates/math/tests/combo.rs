@@ -5,7 +5,7 @@ use math::{
     AbilityId, AbilityName, AttackRole, Attrs, ChampionId, ItemId, Trigger,
     combo::{ComboError, MAX_COMBO_STEPS},
     model::*,
-    realtime::{RealtimeError, realtime, realtime_with_combo},
+    realtime::{RealtimeError, realtime, realtime_with_candidates},
     riot::*,
 };
 
@@ -235,9 +235,7 @@ fn invalid_combos_are_rejected() {
         .iter()
         .copied()
         .find(|item| {
-            item.deals_damage()
-                && !ItemId::SIML.contains(item)
-                && !item.data().metadata.attributes.onhit_min()
+            item.deals_damage() && !item.is_siml() && !item.data().metadata.attributes.onhit_min()
         })
         .map(ComboStep::Item)
         .expect("a damaging item that is not a candidate");
@@ -259,7 +257,7 @@ fn invalid_combos_are_rejected() {
 fn candidate_rows_have_combo_columns() {
     let input = game("Gnar", &[]);
     let out = with_combo(&input, &[ComboStep::Attack]).unwrap();
-    let nashor = ItemId::SIML
+    let nashor = candidates()
         .iter()
         .position(|&item| item == ItemId::NashorsTooth)
         .unwrap();
@@ -306,8 +304,18 @@ fn yone_soul_unbound_pops_with_the_damage_dealt_before_it() {
     assert_eq!(steps[3], steps[2]);
 }
 
+/// Every item that may be simulated, as candidates of fixed indexes. The items
+/// a champion commonly builds come from match data the tests can't rely on
+fn candidates() -> Vec<ItemId> {
+    <ItemId as strum::VariantArray>::VARIANTS
+        .iter()
+        .copied()
+        .filter(ItemId::is_siml)
+        .collect()
+}
+
 fn siml(item: ItemId) -> usize {
-    ItemId::SIML
+    candidates()
         .iter()
         .position(|&candidate| candidate == item)
         .expect("a simulated candidate")
@@ -320,7 +328,7 @@ fn candidates_are_ranked_by_combo_damage() {
     let ranking = out.combo_ranking(0);
     let total = |k: u16| out.siml_combo(0, k as usize).unwrap().total;
 
-    assert_eq!(ranking.len(), ItemId::L_SIML);
+    assert_eq!(ranking.len(), candidates().len());
     assert!(
         ranking
             .windows(2)
@@ -360,7 +368,7 @@ fn with_combo<'a>(
     input: &'a RiotRealtime<'a>,
     combo: &[ComboStep],
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_combo(input, combo, false)
+    realtime_with_candidates(input, combo, false, Some(&candidates()))
 }
 
 #[test]
@@ -395,7 +403,7 @@ fn a_purchase_consumes_owned_components_recursively() {
 #[test]
 fn consuming_components_removes_their_stats_from_the_purchase() {
     // A candidate built from a component that has stats of its own
-    let (k, component) = ItemId::SIML
+    let (k, component) = candidates()
         .iter()
         .enumerate()
         .find_map(|(k, item)| {
@@ -408,15 +416,16 @@ fn consuming_components_removes_their_stats_from_the_purchase() {
 
     let input = game("Gnar", &[component]);
     let stats = |consume| {
-        let ctx = realtime_with_combo(&input, &[ComboStep::Attack], consume)
-            .unwrap()
-            .siml_damages(0, k)
-            .ctx;
+        let ctx =
+            realtime_with_candidates(&input, &[ComboStep::Attack], consume, Some(&candidates()))
+                .unwrap()
+                .siml_damages(0, k)
+                .ctx;
 
         ctx.ability_power + ctx.attack_damage + ctx.max_health + ctx.armor + ctx.magic_resist
     };
 
-    assert!(stats(true) < stats(false), "{:?}", ItemId::SIML[k]);
+    assert!(stats(true) < stats(false), "{:?}", candidates()[k]);
 }
 
 /// Table entries are independently truncated to integers, whereas a combat
@@ -465,12 +474,19 @@ fn attrs_round_trip_every_bit_pattern() {
         assert_eq!(used, encoded.len());
     }
 
+    // `NthAttack(10)` gave its code to `WhileActive`
+    assert_eq!(Trigger::WhileActive.bits(), 31);
+    assert_eq!(Trigger::from_bits(31), Trigger::WhileActive);
+    assert!(Trigger::WhileActive.is_toggle() && !Trigger::WhileActive.is_periodic());
+
     for n in 2..=10 {
-        for (trigger, bits) in [
+        let triggers = [
             (Trigger::NthHit(n), n + 3),
             (Trigger::NthOnhit(n), n + 12),
             (Trigger::NthAttack(n), n + 21),
-        ] {
+        ];
+
+        for (trigger, bits) in triggers.into_iter().filter(|&(_, bits)| bits < 31) {
             assert_eq!(trigger.bits(), bits);
             assert_eq!(Trigger::from_bits(bits), trigger);
             assert!(trigger.is_periodic());
@@ -896,4 +912,22 @@ fn onhit_passives_ignore_abilities() {
     let out = with_combo(&input, &[q, Attack, Attack]).unwrap();
     let basic = out.enemy_damages(0).attacks.basic_attack;
     close_damage(combo_of(&out).steps[2], basic, 1);
+}
+
+#[test]
+fn toggled_abilities_apply_on_hit_until_listed_again() {
+    use ComboStep::{Ability, Attack};
+    let e = AbilityId::E(AbilityName::Void);
+    let input = game("Master Yi", &[]);
+    let out = with_combo(&input, &[Ability(e), Attack, Attack, Ability(e), Attack]).unwrap();
+    let wuju = ability_damage(&out, ChampionId::MasterYi, e);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+
+    assert!(wuju > 0);
+    assert_eq!(steps[0], 0);
+    close_damage(steps[1], basic + wuju, 2);
+    close_damage(steps[2], basic + wuju, 2);
+    assert_eq!(steps[3], 0);
+    close_damage(steps[4], basic, 1);
 }

@@ -158,6 +158,17 @@ impl ChampionId {
         self.positions()[0]
     }
 
+    /// Simulated purchases in `position`: the recommended items that change damage,
+    /// see [`ItemId::is_siml`]. Recommendations come from Riot's match data, so only
+    /// a champion without any match lacks them
+    pub fn siml_items(&self, position: Position) -> ::alloc::boxed::Box<[ItemId]> {
+        self.recommended_items(position)
+            .iter()
+            .copied()
+            .filter(ItemId::is_siml)
+            .collect()
+    }
+
     pub const fn attack_type(&self) -> AttackType {
         self.data().attack_type
     }

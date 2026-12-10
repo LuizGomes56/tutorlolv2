@@ -7,6 +7,7 @@ use crate::{
     },
     theme,
 };
+use std::rc::Rc;
 use gpui::{
     Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, anchored, deferred, div, prelude::*, px, rems, rgb, uniform_list,
@@ -36,7 +37,7 @@ pub struct Selector<T: Entry> {
     value: T,
     input: Entity<TextInput>,
     /// Every entry that can be picked.
-    all: &'static [T],
+    all: Rc<[T]>,
     /// Entries matching the current query, in enum order.
     options: Vec<T>,
     open: bool,
@@ -57,12 +58,22 @@ impl<T: Entry> Selector<T> {
     }
 
     /// A smaller selector limited to `options`.
-    pub fn compact(value: T, options: &'static [T], cx: &mut Context<Self>) -> Self {
+    pub fn compact(value: T, options: Rc<[T]>, cx: &mut Context<Self>) -> Self {
         let mut selector = Self::with_variant(value, Variant::Compact, cx);
 
         selector.all = options;
         selector.filter("");
         selector
+    }
+
+    /// Limits the entries to `options`, as when they change between results.
+    /// Doesn't emit [`Selected`]
+    pub fn set_options(&mut self, options: Rc<[T]>, cx: &mut Context<Self>) {
+        if self.all != options {
+            self.all = options;
+            self.filter("");
+            cx.notify();
+        }
     }
 
     /// Shows another value without emitting [`Selected`].
@@ -100,7 +111,7 @@ impl<T: Entry> Selector<T> {
         Self {
             value,
             input,
-            all: T::VARIANTS,
+            all: T::VARIANTS.into(),
             options: T::VARIANTS.to_vec(),
             open: false,
             dropdown_hovered: false,

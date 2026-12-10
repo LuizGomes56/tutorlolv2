@@ -296,7 +296,7 @@ pub fn Overlay() -> Html {
                             <div class={classes!("min-h-fit", "min-w-min")}>
                                 <StackTable<Enemy>
                                     damages={damage_table}
-                                    row_stride={Game::ROWS_PER_ENEMY}
+                                    row_stride={data.rows_per_enemy()}
                                     index={*enemy_index}
                                     {enemies}
                                     stack={stack.reconcile(champion_id, items_meta, runes_meta)}

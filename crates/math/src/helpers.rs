@@ -578,30 +578,6 @@ impl PlayerStats {
         }
     }
 
-    /// Receives the current player stats and the qualified dragons and returns a large array
-    /// of stats as if the player owned the qualified item, defined in the constant
-    /// [`SIMULATED_ITEMS_ENUM`]. The qualified items are defined by their tier, gold, and if
-    /// they're purchasable in the standard gamemode [`GameMap::SummonersRift`].
-    pub const fn get_simulated_stats(
-        &self,
-        dragons: Dragons,
-        game_map: GameMap,
-    ) -> [Self; ItemId::L_SIML] {
-        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
-
-        let mut result = [*self; ItemId::L_SIML];
-        let mut i = 0;
-
-        while i < ItemId::L_SIML {
-            result[i] =
-                self.with_item_stats_with_multipliers(ItemId::SIML[i], fire, earth, game_map);
-            i += 1;
-        }
-
-        result
-    }
-
     /// Add raw item stats to live totals, applying dragons only to new stats.
     pub const fn with_item_stats(&self, item: ItemId, dragons: Dragons, game_map: GameMap) -> Self {
         self.with_item_stats_with_multipliers(
@@ -1693,6 +1669,29 @@ impl DamageTable {
         game_map: GameMap,
         monster_level: u8,
     ) {
+        self.fill_monster_damages_with(
+            self_state,
+            shred,
+            modifiers,
+            game_map,
+            monster_level,
+            |damages, i, ctx, _, modifiers| {
+                damages.fill_batch(i, ctx, eval_data, modifiers, batch);
+            },
+        );
+    }
+
+    /// [`Self::fill_monster_damages`], filling each monster's row with `fill_row`,
+    /// which also receives the monster's state, as a combo reads it
+    pub fn fill_monster_damages_with(
+        &mut self,
+        self_state: &SelfState,
+        shred: ResistShred,
+        modifiers: Modifiers,
+        game_map: GameMap,
+        monster_level: u8,
+        mut fill_row: impl FnMut(&mut Self, usize, Ctx, &EnemyFullState, Modifiers),
+    ) {
         for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
             let full_state = EnemyState {
                 base_stats: monster.stats(monster_level),
@@ -1703,7 +1702,7 @@ impl DamageTable {
             let ctx = self_state.ctx(&full_state, game_map);
             let modifiers = modifiers.against(&full_state, self_state.adaptive_type);
 
-            self.fill_batch(i, ctx, eval_data, modifiers, batch);
+            fill_row(self, i, ctx, &full_state, modifiers);
         }
     }
 

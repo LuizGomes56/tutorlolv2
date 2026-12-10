@@ -285,9 +285,10 @@ pub fn parse() -> MayFail {
     crate::write(output(), &json)
 }
 
-/// Merges the recommendations scraped from mobalytics with the ones computed
-/// from match data into `cache/app/scraper/data.json`. Match data is only used
-/// for the champion positions that mobalytics did not provide
+/// Merges the recommendations computed from Riot's match data with the ones
+/// scraped from mobalytics into `cache/app/scraper/data.json`. The scraper is no
+/// longer run by the update, so its results only fill in the champion positions
+/// that match data lacks, if they exist
 pub fn concat() -> MayFail {
     println!("[fn] scraper::concat");
 
@@ -298,9 +299,11 @@ pub fn concat() -> MayFail {
         }
     };
 
-    let mut recommendations = read(output())?;
+    // Riot's match data comes first. The scraper's results, if it ever ran, only
+    // fill in the positions it lacks
+    let mut recommendations = read(crate::stats::output())?;
 
-    for (champion_id, positions) in read(crate::stats::output())? {
+    for (champion_id, positions) in read(output())? {
         let entry = recommendations.entry(champion_id).or_default();
 
         for (position, result) in positions {

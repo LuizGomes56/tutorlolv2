@@ -135,7 +135,10 @@ async fn realtime_accepts_bincode_and_returns_borrowable_output() {
         .unwrap();
     assert_eq!(output.enemies.len(), 1);
     assert_eq!(output.current_player.riot_id, "self");
-    assert_eq!(output.siml_damages(0, 0).items.len(), 2);
+    assert_eq!(output.damages.rows(), output.rows_per_enemy());
+    if !output.siml_items.is_empty() {
+        assert_eq!(output.siml_damages(0, 0).items.len(), 2);
+    }
 }
 
 #[actix_web::test]

@@ -3,7 +3,7 @@
 use core::num::NonZeroU8;
 use math::{
     AttackType, ChampionId, GameMap, ItemId, L_MSTR, RuneId, calculator::calculator, model::*,
-    realtime::realtime, riot::*,
+    realtime::realtime_with_candidates, riot::*,
 };
 
 fn close(actual: f32, expected: f32) {
@@ -275,16 +275,16 @@ fn simulated_dragons_only_multiply_new_item_stats() {
         magic_resist: 90.0,
         ..PlayerStats::default()
     };
-    let plain = stats.get_simulated_stats(Dragons::default(), GameMap::SummonersRift);
-    let buffed = stats.get_simulated_stats(
-        Dragons {
-            ally_fire_dragons: 2,
-            ally_earth_dragons: 2,
-            ..Dragons::default()
-        },
-        GameMap::SummonersRift,
-    );
-    for (plain, buffed) in plain.iter().zip(&buffed) {
+    let dragons = Dragons {
+        ally_fire_dragons: 2,
+        ally_earth_dragons: 2,
+        ..Dragons::default()
+    };
+
+    for item in candidates() {
+        let plain = stats.with_item_stats(item, Dragons::default(), GameMap::SummonersRift);
+        let buffed = stats.with_item_stats(item, dragons, GameMap::SummonersRift);
+
         close(
             buffed.attack_damage,
             200.0 + (plain.attack_damage - 200.0) * 1.06,
@@ -442,8 +442,23 @@ fn live_game() -> RiotRealtime<'static> {
     }
 }
 
+/// Every item that may be simulated, as candidates of fixed indexes. The items
+/// a champion commonly builds come from match data the tests can't rely on
+fn candidates() -> Vec<ItemId> {
+    <ItemId as strum::VariantArray>::VARIANTS
+        .iter()
+        .copied()
+        .filter(ItemId::is_siml)
+        .collect()
+}
+
+/// `realtime` with [`candidates`]
+fn simulate<'a>(input: &'a RiotRealtime<'a>) -> Realtime<'a> {
+    realtime_with_candidates(input, &[], false, Some(&candidates())).unwrap()
+}
+
 fn sim_index(item: ItemId) -> usize {
-    ItemId::SIML
+    candidates()
         .iter()
         .position(|&id| id == item)
         .expect("fixture item must be simulated")
@@ -452,7 +467,7 @@ fn sim_index(item: ItemId) -> usize {
 #[test]
 fn simulated_ad_updates_bonus_scaling() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     let original = out.enemy_damages(0).ctx;
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin)).ctx;
@@ -467,7 +482,7 @@ fn simulated_ad_updates_bonus_scaling() {
 #[test]
 fn simulated_penetration_changes_resistance_multipliers() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     let enemy = &out.enemies[0];
     let base = out.enemy_damages(0).ctx;
@@ -494,7 +509,7 @@ fn simulated_penetration_changes_resistance_multipliers() {
 #[test]
 fn simulated_purchase_adds_item_damage() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let sim = &out.siml_damages(0, sim_index(ItemId::NashorsTooth));
     assert_eq!(sim.items.len(), 2);
     assert!(sim.items[0] > 0);
@@ -512,7 +527,7 @@ fn level_255_with_waterwalking_does_not_overflow() {
 #[test]
 fn simulated_purchase_applies_ability_modifiers() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin));
 
     let metadata = ChampionId::Gnar.metadata();
@@ -538,7 +553,7 @@ fn simulated_purchase_applies_ability_modifiers() {
 #[test]
 fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     // Deathcap is currently excluded by generated SIML tier filtering; exercise
     // the same purchase helper directly rather than changing that item selection.
@@ -589,7 +604,7 @@ fn candidate_pair_is_always_appended_without_duplicating_owned_effects() {
     let mut input = live_game();
     input.all_players[0].items = vec![RiotItems { item_id: 3115 }].into_boxed_slice();
 
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     assert_eq!(out.items_meta[0].kind, ItemId::NashorsTooth);
 
     let owned_sim = out.siml_damages(0, sim_index(ItemId::NashorsTooth));
@@ -618,14 +633,11 @@ fn every_row_has_one_extra_item_pair() {
             .into_boxed_slice();
         }
 
-        let out = realtime(&input).unwrap();
+        let out = simulate(&input);
         let base_len = out.items_meta.len() * 2;
         let runes_len = out.runes_meta.len() * 2;
 
-        assert_eq!(
-            out.damages.rows(),
-            out.enemies.len() * Realtime::ROWS_PER_ENEMY
-        );
+        assert_eq!(out.damages.rows(), out.enemies.len() * out.rows_per_enemy());
 
         for e in 0..out.enemies.len() {
             // Uniform stride: the base row also reserves the pair, always zero
@@ -634,7 +646,7 @@ fn every_row_has_one_extra_item_pair() {
             assert_eq!(&base.items[base_len..], &[0, 0]);
             assert_eq!(base.runes.len(), runes_len);
 
-            for (k, candidate) in ItemId::SIML.iter().enumerate() {
+            for (k, candidate) in out.siml_items.iter().enumerate() {
                 let damage = out.siml_damages(e, k);
 
                 assert_eq!(damage.items.len(), base_len + 2, "{candidate:?}");
@@ -1319,7 +1331,7 @@ fn live_and_simulated_bonus_attack_speed_use_flat_base_and_ratio() {
     assert!((wiki.attack_speed.base - wiki.attack_speed_ratio).abs() > 0.01);
     let observed = wiki.attack_speed.base + 1.25 * wiki.attack_speed_ratio;
     input.active_player.champion_stats.attack_speed = observed;
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let original = out.enemy_damages(0).ctx;
     close(original.bonus_attack_speed_ratio.get(), 1.25);
     assert!((original.base_attack_speed - wiki.attack_speed.base).abs() > 0.01);

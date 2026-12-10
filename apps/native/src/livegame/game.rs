@@ -49,21 +49,25 @@ pub struct Game {
     pub scoreboard: Vec<Score>,
     pub items_meta: Vec<TypeMetadata<ItemId>>,
     pub runes_meta: Vec<TypeMetadata<RuneId>>,
+    /// `Realtime::siml_items`: the simulated purchases, one row each after every enemy's own
+    pub siml_items: Vec<ItemId>,
     pub game_time: u32,
     pub ability_levels: AbilityLevels,
     pub dragons: Dragons,
 }
 
 impl Game {
-    /// `Realtime::ROWS_PER_ENEMY`: each enemy's row, then one row per simulated purchase.
-    pub const ROWS_PER_ENEMY: usize = math::model::Realtime::ROWS_PER_ENEMY;
+    /// `Realtime::rows_per_enemy`: each enemy's row, then one row per simulated purchase.
+    pub fn rows_per_enemy(&self) -> usize {
+        1 + self.siml_items.len()
+    }
 
     pub fn enemy_damages(&self, e: usize) -> Damages<'_> {
-        self.damages.row(e * Self::ROWS_PER_ENEMY)
+        self.damages.row(e * self.rows_per_enemy())
     }
 
     pub fn siml_damages(&self, e: usize, i: usize) -> Damages<'_> {
-        self.damages.row(e * Self::ROWS_PER_ENEMY + 1 + i)
+        self.damages.row(e * self.rows_per_enemy() + 1 + i)
     }
 
     pub fn total_damage(&self, e: usize) -> i32 {
@@ -71,8 +75,14 @@ impl Game {
     }
 
     /// Total damage against enemy `e` after buying each simulated item, best first.
-    pub fn item_scores(&self, e: usize) -> [(i32, ItemId); ItemId::L_SIML] {
-        let mut list = core::array::from_fn(|i| (self.siml_damages(e, i).sum(), ItemId::SIML[i]));
+    pub fn item_scores(&self, e: usize) -> Vec<(i32, ItemId)> {
+        let mut list = self
+            .siml_items
+            .iter()
+            .enumerate()
+            .map(|(i, &item)| (self.siml_damages(e, i).sum(), item))
+            .collect::<Vec<_>>();
+
         list.sort_unstable_by(|left, right| right.cmp(left));
         list
     }
@@ -157,6 +167,7 @@ impl From<math::model::Realtime<'_>> for Game {
                 .collect(),
             items_meta: data.items_meta.into_vec(),
             runes_meta: data.runes_meta.into_vec(),
+            siml_items: data.siml_items.into_vec(),
             game_time: data.game_time,
             ability_levels: data.ability_levels,
             dragons: data.dragons,

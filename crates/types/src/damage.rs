@@ -126,11 +126,15 @@ pub enum Trigger {
     /// that count as attacks. An additional on-hit application is not a new
     /// attack. For example, Kennen's W passive.
     NthAttack(u8),
+    /// Every on-hit application while the ability is active, as Master Yi's
+    /// Wuju Style. In a combo, listing the ability turns it on and listing it
+    /// again turns it off; the listed step itself deals no damage.
+    WhileActive,
 }
 
 impl Trigger {
-    /// Packs a trigger into five bits. Periodic intervals must be in 2..=10;
-    /// one-hit effects use `EveryHit` instead.
+    /// Packs a trigger into five bits. Periodic intervals must be in 2..=10,
+    /// or 2..=9 for `NthAttack`; one-hit effects use `EveryHit` instead.
     pub const fn bits(self) -> u8 {
         match self {
             Self::Direct => 0,
@@ -141,7 +145,8 @@ impl Trigger {
 
             Self::NthHit(n @ 2..=10) => n + 3,
             Self::NthOnhit(n @ 2..=10) => n + 12,
-            Self::NthAttack(n @ 2..=10) => n + 21,
+            Self::NthAttack(n @ 2..=9) => n + 21,
+            Self::WhileActive => 31,
 
             _ => panic!("Invalid attack interval"),
         }
@@ -158,7 +163,8 @@ impl Trigger {
 
             n @ 5..=13 => Self::NthHit(n - 3),
             n @ 14..=22 => Self::NthOnhit(n - 12),
-            n @ 23..=31 => Self::NthAttack(n - 21),
+            n @ 23..=30 => Self::NthAttack(n - 21),
+            31 => Self::WhileActive,
 
             _ => Self::Direct,
         }
@@ -171,6 +177,12 @@ impl Trigger {
             self,
             Self::NthHit(_) | Self::NthOnhit(_) | Self::NthAttack(_)
         )
+    }
+
+    /// Whether listing the effect in a combo turns it on or off, see
+    /// [`Self::WhileActive`]
+    pub const fn is_toggle(self) -> bool {
+        matches!(self, Self::WhileActive)
     }
 }
 

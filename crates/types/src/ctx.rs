@@ -441,22 +441,41 @@ pub struct ResistValue {
 }
 
 impl ResistValue {
-    /// Returns the real resistence value in a struct [`ResistValue`], taking into account
-    /// if it can go below zero or not. If `accept_negatives` is set to `false`, then the
-    /// `real` field will be clamped to `0.0`, and the modifier will be set to `1.0`, meaning
-    /// that the enemy would have zero resistences after applying the percentage and flat
-    /// penetration values
+    /// Returns the real resistence value in a struct [`ResistValue`], after the
+    /// percentage and flat penetration values. Penetration only lowers a positive
+    /// resistance, down to `0.0`. A resistance that is already negative, as a
+    /// super minion's `-30` magic resist, is kept when `accept_negatives` is set
+    /// and amplifies the damage, see [`Self::modifier_of`]. Otherwise it reads as
+    /// `0.0`
     ///
-    /// `percent_pen` is in the range `[0.0, 100.0]`. Without
-    /// `accept_negatives`, the resist left is at least zero
+    /// `percent_pen` is in the range `[0.0, 100.0]`
     pub const fn new(percent_pen: f32, flat_pen: f32, resist: f32, accept_negatives: bool) -> Self {
-        let real = ((1.0 - percent_pen / 100.0) * resist - flat_pen).max(if accept_negatives {
-            f32::NEG_INFINITY
+        let real = if resist > 0.0 {
+            ((1.0 - percent_pen / 100.0) * resist - flat_pen).max(0.0)
+        } else if accept_negatives {
+            resist
         } else {
             0.0
-        });
-        let modifier = 100.0 / (100.0 + real);
-        Self { real, modifier }
+        };
+
+        Self {
+            real,
+            modifier: Self::modifier_of(real),
+        }
+    }
+
+    /// Damage multiplier of a resistance: `100 / (100 + resist)`, or
+    /// `2 - 100 / (100 - resist)` when it is negative
+    pub const fn modifier_of(resist: f32) -> f32 {
+        if resist >= 0.0 {
+            100.0 / (100.0 + resist)
+        } else {
+            // Almost never reached, only when we're dealing
+            // with Super Troop (-30 magic resist). There are very few
+            // cases in which a regular champion can have negative resists
+            core::hint::cold_path();
+            2.0 - 100.0 / (100.0 - resist)
+        }
     }
 }
 

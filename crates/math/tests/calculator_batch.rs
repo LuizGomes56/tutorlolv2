@@ -109,7 +109,7 @@ fn calculator_batch_matches_legacy_enemy_and_monster_rows() {
             shred,
             2,
             EnemyMap::default(),
-            |damages, r, ctx, data, modifiers| {
+            |damages, r, ctx, data, _, modifiers| {
                 damages.fill_batch(r, ctx, data, modifiers, champion.ability_batch);
             },
         );

@@ -657,8 +657,40 @@ fn recommend_runes(games: &[&Participant], runes: &Catalog) -> BTreeSet<String> 
         .collect()
 }
 
-/// Aggregates the downloaded matches of the current patch into the most
-/// common items and runes of every champion position
+/// A game version's major and minor numbers, as `(16, 24)` of `16.24.123.4567`
+pub fn version_patch(version: &str) -> Option<(u16, u16)> {
+    let mut parts = version.split('.');
+
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+}
+
+/// The games of the newest patches of `by_patch` until there are at least
+/// `min` of them, starting with `current` and skipping patches after it. All
+/// of them if there are fewer than `min`. Right after a patch, matches of the
+/// new patch are not downloaded yet, and the previous ones describe it best
+pub fn newest_games<T>(
+    by_patch: &BTreeMap<(u16, u16), Vec<T>>,
+    current: (u16, u16),
+    min: usize,
+) -> Vec<&T> {
+    let mut games = Vec::new();
+
+    for (_, patch_games) in by_patch.range(..=current).rev() {
+        if games.len() >= min {
+            break;
+        }
+
+        games.extend(patch_games);
+    }
+
+    games
+}
+
+/// Aggregates the downloaded matches into the most common items and runes of
+/// every champion position. Games of the current patch come first, then of
+/// the previous ones while a position has fewer than [`MIN_GAMES`], see
+/// [`newest_games`]. A position with too few games in every patch uses the
+/// games of the champion in all positions
 pub fn parse() -> MayFail {
     println!("[fn] stats::parse");
 
@@ -671,50 +703,95 @@ pub fn parse() -> MayFail {
         .map(|champion_id| (champion_id.to_lowercase(), champion_id))
         .collect::<HashMap<_, _>>();
 
-    let patch = format!("{}.", patch());
+    let current = version_patch(patch()).ok_or("Invalid game version")?;
 
     let matches = crate::read_dir(cache().join("matches"))?
         .par_bridge()
         .filter_map(|entry| Match::from_file(entry.path()).ok())
-        .filter(|m| m.info.game_version.starts_with(&patch))
         .filter(|m| m.info.game_duration >= MIN_GAME_DURATION)
+        .filter_map(|m| Some((version_patch(&m.info.game_version)?, m)))
+        .filter(|(patch, _)| *patch <= current)
         .collect::<Vec<_>>();
 
-    println!("[stats] {} matches from patch {patch}x", matches.len());
+    println!("[stats] {} matches up to patch {}", matches.len(), patch());
 
-    let mut groups = BTreeMap::<(&str, Position), Vec<&Participant>>::new();
+    // By champion, then by position and by patch
+    type ByPatch<'a> = BTreeMap<(u16, u16), Vec<&'a Participant>>;
 
-    for participant in matches.iter().flat_map(|m| &m.info.participants) {
-        let champion = champions.get(&participant.champion_name.to_lowercase());
+    let mut groups = BTreeMap::<&str, BTreeMap<Position, ByPatch>>::new();
 
-        if let Some(champion_id) = champion
-            && let Ok(position) = participant.team_position.parse::<Position>()
-        {
-            groups
-                .entry((champion_id, position))
-                .or_default()
-                .push(participant);
+    for (patch, m) in &matches {
+        for participant in &m.info.participants {
+            let champion = champions.get(&participant.champion_name.to_lowercase());
+
+            if let Some(champion_id) = champion
+                && let Ok(position) = participant.team_position.parse::<Position>()
+            {
+                groups
+                    .entry(champion_id)
+                    .or_default()
+                    .entry(position)
+                    .or_default()
+                    .entry(*patch)
+                    .or_default()
+                    .push(participant);
+            }
         }
     }
 
     let mut recommendations = Recommendations::new();
+    let [mut current_only, mut older, mut any_position] = [0usize; 3];
 
-    for ((champion_id, position), games) in groups {
-        if games.len() < MIN_GAMES {
+    for (champion_id, positions) in groups {
+        // Every position together, for the positions with too few games
+        let mut all = ByPatch::new();
+
+        for by_patch in positions.values() {
+            for (patch, games) in by_patch {
+                all.entry(*patch).or_default().extend(games);
+            }
+        }
+
+        let all = newest_games(&all, current, MIN_GAMES);
+
+        if all.len() < MIN_GAMES {
             continue;
         }
 
-        recommendations
-            .entry(champion_id.to_string())
-            .or_default()
-            .insert(
-                position.role().to_string(),
-                [
-                    recommend_items(&games, &completed, &items),
-                    recommend_runes(&games, &runes),
-                ],
-            );
+        for (position, by_patch) in positions {
+            let mut games = newest_games(&by_patch, current, MIN_GAMES)
+                .into_iter()
+                .copied()
+                .collect::<Vec<_>>();
+
+            match games.len() >= MIN_GAMES {
+                true if by_patch.get(&current).is_some_and(|g| g.len() >= MIN_GAMES) => {
+                    current_only += 1
+                }
+                true => older += 1,
+                false => {
+                    games = all.iter().map(|&&game| game).collect();
+                    any_position += 1;
+                }
+            }
+
+            recommendations
+                .entry(champion_id.to_string())
+                .or_default()
+                .insert(
+                    position.role().to_string(),
+                    [
+                        recommend_items(&games, &completed, &items),
+                        recommend_runes(&games, &runes),
+                    ],
+                );
+        }
     }
+
+    println!(
+        "[stats] positions from the current patch: {current_only}, with older patches: {older}, \
+        from every position: {any_position}"
+    );
 
     let json = serde_json::to_string_pretty(&recommendations)?;
     crate::write(output(), &json)
