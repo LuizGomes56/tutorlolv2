@@ -31,6 +31,7 @@ pub fn use_replay_controller(
     game: UseStateHandle<Option<Rc<Game>>>,
     message: UseStateHandle<String>,
     on_access_error: Callback<String>,
+    combo: crate::components::stack::ComboHandle,
 ) {
     use_effect_with(request, move |request| {
         let active = Rc::new(Cell::new(true));
@@ -117,7 +118,9 @@ pub fn use_replay_controller(
                             continue;
                         };
 
-                        match crate::utils::transport::realtime_from(frame, &[], false).await {
+                        let steps = combo.borrow().clone();
+
+                        match crate::utils::transport::realtime_from(frame, &steps, false).await {
                             Ok(value) if running.get() => {
                                 game.set(Some(Rc::new(value)));
                                 message.set(String::new());

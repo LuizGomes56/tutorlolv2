@@ -22,7 +22,7 @@ use {
     },
     math::{
         GameMap, L_TWRD,
-        model::{Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy},
+        model::{ComboStep, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy},
     },
     std::{cell::RefCell, rc::Rc},
     yew::{platform::spawn_local, prelude::*},
@@ -55,6 +55,7 @@ async fn game_fetch(
     enemies: &UseReducerHandle<Enemies>,
     dragons: &UseReducerHandle<Dragons>,
     game_map: &UseStateHandle<GameMap>,
+    combo: &[ComboStep],
 ) -> Result<Game, transport::Error> {
     let output = transport::calculator(InputGame {
         active_player: InputActivePlayer {
@@ -87,6 +88,7 @@ async fn game_fetch(
         dragons: **dragons,
         // Summoner's Rift until the page lets players pick a map
         game_map: **game_map,
+        combo,
     })
     .await?;
 
@@ -145,8 +147,9 @@ pub fn Calculator() -> Html {
                 enemies.clone(),
                 dragons.clone(),
                 game_map.clone(),
+                stack.combo(),
             ),
-            move |(player, enemies, dragons, game_map)| {
+            move |(player, enemies, dragons, game_map, combo)| {
                 let generation = request_generation.borrow().wrapping_add(1);
 
                 request_generation.replace(generation);
@@ -161,12 +164,14 @@ pub fn Calculator() -> Html {
                     let enemies = enemies.clone();
                     let dragons = dragons.clone();
                     let game_map = game_map.clone();
+                    let combo = combo.clone();
 
                     request_error.set(None);
                     request_pending.set(true);
 
                     spawn_local(async move {
-                        let result = game_fetch(&player, &enemies, &dragons, &game_map).await;
+                        let result =
+                            game_fetch(&player, &enemies, &dragons, &game_map, &combo).await;
 
                         if *request_generation.borrow() != generation {
                             return;

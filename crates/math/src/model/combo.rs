@@ -27,6 +27,34 @@ pub enum ComboStep {
     Ignite,
 }
 
+/// Longest combo a request may send, before expansion
+pub const MAX_COMBO_STEPS: usize = 64;
+
+impl ComboStep {
+    /// Whether the step may be listed in a combo. Every-hit items and runes apply
+    /// on every attack by themselves, so listing them is rejected, see
+    /// [`crate::combo::ComboError::EveryHitListed`]
+    pub const fn is_listable(&self) -> bool {
+        let attributes = match self {
+            Self::Item(item_id) => item_id.metadata().attributes,
+            Self::Rune(rune_id) => rune_id.metadata().attributes,
+            _ => return true,
+        };
+
+        !matches!(attributes.trigger(), types::Trigger::EveryHit)
+    }
+
+    /// The steps of `steps` that may be listed, at most
+    /// [`MAX_COMBO_STEPS`] of them: what the apps send of a stack
+    pub fn listable(steps: impl IntoIterator<Item = Self>) -> ::alloc::vec::Vec<Self> {
+        steps
+            .into_iter()
+            .filter(Self::is_listable)
+            .take(MAX_COMBO_STEPS)
+            .collect()
+    }
+}
+
 impl From<types::ComboElement> for ComboStep {
     fn from(element: types::ComboElement) -> Self {
         match element {

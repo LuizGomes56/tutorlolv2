@@ -2,7 +2,9 @@ use crate::{
     components::{
         image::{Image, ImageType},
         selector::Selector,
-        stack::{Stack, StackInsert, StackRemover, StackTable},
+        stack::{
+            ComboHandle, Stack, StackInsert, StackRemover, StackTable, use_combo, use_combo_sync,
+        },
         tables::{body::DamageRenderer, empty::EmptyTable, header::TableHeader},
     },
     hover::{self, Docs},
@@ -47,9 +49,11 @@ fn simulated_items_meta<'a>(
 #[component]
 pub fn Livegame() -> Html {
     let game_data = use_state(|| Err::<Game, Box<dyn core::error::Error>>(Loading.into()));
+    let combo = use_combo();
 
     {
         let game_data = game_data.clone();
+        let combo = combo.clone();
 
         use_effect_with((), |_| {
             let active = Rc::new(Cell::new(true));
@@ -57,7 +61,8 @@ pub fn Livegame() -> Html {
 
             spawn_local(async move {
                 while running.get() {
-                    let data = get_desktop_data().await;
+                    let steps = combo.borrow().clone();
+                    let data = get_desktop_data(&steps).await;
 
                     if !running.get() {
                         break;
@@ -84,6 +89,7 @@ pub fn Livegame() -> Html {
             <LivegameView
                 data={(*game_data).as_ref().ok().map(|g| Rc::new(g.clone()))}
                 error={(*game_data).as_ref().err().map(ToString::to_string).unwrap_or_default()}
+                {combo}
             />
         </>
     }
@@ -94,12 +100,16 @@ pub struct LivegameViewProps {
     pub data: Option<Rc<Game>>,
     #[prop_or_default]
     pub error: String,
+    /// Written with the stack's combo, which the page calculates its results with
+    #[prop_or_default]
+    pub combo: ComboHandle,
 }
 
 #[component]
 pub fn LivegameView(props: &LivegameViewProps) -> Html {
     let stack = use_reducer(Stack::default);
     let stack_push = Stack::use_push(&stack);
+    use_combo_sync(&stack, &props.combo);
     // The candidates come with each result, see `Game::siml_items`
     let siml_item = use_state(|| None::<ItemId>);
     let siml_item_callback = {

@@ -21,6 +21,7 @@ use crate::{
     storage, theme,
 };
 use bincode::{Decode, Encode};
+use gpui::App;
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, MouseButton, MouseMoveEvent,
     MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString, Styled, Task, Window, div,
@@ -110,7 +111,8 @@ pub struct OverlayView {
 
 impl OverlayView {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let poll = livegame::poll(cx, |this: &mut Self, game, message, cx| {
+        let combo = |this: &Self, cx: &App| this.stack.read(cx).combo();
+        let poll = livegame::poll(cx, combo, |this: &mut Self, game, message, cx| {
             if let Some(game) = &game {
                 this.enemy = this.enemy.min(game.enemies.len().saturating_sub(1));
                 this.stack.update(cx, |stack, cx| {

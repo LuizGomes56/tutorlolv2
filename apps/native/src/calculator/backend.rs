@@ -6,8 +6,8 @@ use crate::calculator::state::{Enemy, Player};
 use math::{
     ChampionId, GameMap, ItemId, RuneId,
     model::{
-        AbilityLevels, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputGame,
-        PlayerStats, ValueException,
+        AbilityLevels, ComboStep, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData,
+        OutputGame, PlayerStats, ValueException,
     },
 };
 use std::num::NonZeroU8;
@@ -27,6 +27,8 @@ pub struct Snapshot {
     enemies: Vec<MinData<EnemyStats>>,
     dragons: Dragons,
     game_map: GameMap,
+    /// The stack's combo, see `StackPanel::combo`
+    combo: Vec<ComboStep>,
 }
 
 struct MinData<T> {
@@ -72,7 +74,13 @@ impl<T: Copy> From<&crate::calculator::state::PlayerData<T>> for MinData<T> {
 }
 
 impl Snapshot {
-    pub fn new(player: &Player, enemies: &[Enemy], dragons: Dragons, game_map: GameMap) -> Self {
+    pub fn new(
+        player: &Player,
+        enemies: &[Enemy],
+        dragons: Dragons,
+        game_map: GameMap,
+        combo: Vec<ComboStep>,
+    ) -> Self {
         Self {
             runes: player.runes.values().to_vec(),
             rune_exceptions: player.rune_exceptions.values().to_vec(),
@@ -82,6 +90,7 @@ impl Snapshot {
             enemies: enemies.iter().map(MinData::from).collect(),
             dragons,
             game_map,
+            combo,
         }
     }
 
@@ -99,6 +108,7 @@ impl Snapshot {
             enemy_players: &enemies,
             dragons: self.dragons,
             game_map: self.game_map,
+            combo: &self.combo,
         })
     }
 

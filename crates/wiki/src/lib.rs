@@ -19,6 +19,7 @@ pub mod riot;
 pub mod rules;
 pub mod runes;
 pub mod scraper;
+pub mod gold_value;
 pub mod spells;
 pub mod stats;
 pub mod version;
@@ -211,6 +212,7 @@ pub async fn run() -> MayFail {
     items::run().await?;
     runes::run().await?;
     spells::run().await?;
+    gold_value::run().await?;
     monsters::run().await?;
     rules::run().await?;
     // Named ability targets resolve against the structured model.

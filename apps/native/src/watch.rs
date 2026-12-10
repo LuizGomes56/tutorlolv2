@@ -316,7 +316,10 @@ impl Viewer {
             let mut seq = 0u64;
 
             loop {
-                let result = live_frame(&code, seq, cx).await;
+                let combo = this
+                    .update(cx, |this, cx| this.live.read(cx).combo(cx))
+                    .unwrap_or_default();
+                let result = live_frame(&code, seq, combo, cx).await;
 
                 let keep = this
                     .update(cx, |this, cx| match result {
@@ -382,6 +385,7 @@ async fn info(code: &str, cx: &mut gpui::AsyncApp) -> Result<ShareInfo, String> 
 async fn live_frame(
     code: &str,
     after: u64,
+    combo: Vec<math::model::ComboStep>,
     cx: &mut gpui::AsyncApp,
 ) -> Result<Option<(u64, Game)>, String> {
     #[cfg(debug_assertions)]
@@ -409,7 +413,7 @@ async fn live_frame(
             return Err("The live stream returned an old frame. Retry to reconnect.".into());
         }
 
-        let game = Game::from_frame(&frame.frame, &[], false).map_err(|e| e.to_string())?;
+        let game = Game::from_frame(&frame.frame, &combo, false).map_err(|e| e.to_string())?;
         Ok(Some((frame.seq, game)))
     })
     .await

@@ -16,7 +16,10 @@ unsafe extern "C" {
 
 /// Tauri supplies a live JSON RiotRealtime payload; browser builds use a Bincode fixture.
 /// Calculation mode is independent of the input source.
-pub async fn get_desktop_data() -> Result<Game, Box<dyn core::error::Error>> {
+/// `combo` is evaluated on every row, see `ComboHandle`
+pub async fn get_desktop_data(
+    combo: &[math::model::ComboStep],
+) -> Result<Game, Box<dyn core::error::Error>> {
     #[cfg(feature = "tauri")]
     let bytes = get_live_game().await.map_err(|error| {
         format!("[tauri] Error: {error:?}").log();
@@ -26,5 +29,5 @@ pub async fn get_desktop_data() -> Result<Game, Box<dyn core::error::Error>> {
     #[cfg(not(feature = "tauri"))]
     let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/example.bincode")).as_slice();
 
-    transport::realtime(bytes, &[], false).await
+    transport::realtime(bytes, combo, false).await
 }

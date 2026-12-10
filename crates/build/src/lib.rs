@@ -215,6 +215,15 @@ impl BuildContext {
 
         let spells_code = scripts::spells::spells_code(&spells)?;
 
+        let gold_value_path = self.root.join(wiki::gold_value::FULL_PATH);
+        let gold_values = wiki::gold_value::GoldValues::from_file(&gold_value_path).map_err(|e| {
+            format!(
+                "Reading {gold_value_path:?}: {e}. Run `cargo run -- wiki gold-value` from wiki first."
+            )
+        })?;
+
+        let gold_value_code = scripts::gold_value::gold_value_code(&gold_values)?;
+
         let monsters_path = self.root.join(wiki::monsters::FULL_PATH);
         let monsters = wiki::monsters::Monsters::from_file(&monsters_path).map_err(|e| {
             format!(
@@ -284,6 +293,12 @@ impl BuildContext {
         wiki::write(&spells_path, spells_code)?;
         command.arg(spells_path);
         modules.push_str("include!(concat!(env!(\"OUT_DIR\"), \"/spells.rs\"));\n");
+
+        let gold_value_path = self.out.join("gold_value.rs");
+
+        wiki::write(&gold_value_path, gold_value_code)?;
+        command.arg(gold_value_path);
+        modules.push_str("include!(concat!(env!(\"OUT_DIR\"), \"/gold_value.rs\"));\n");
 
         let monsters_path = self.out.join("monsters.rs");
 

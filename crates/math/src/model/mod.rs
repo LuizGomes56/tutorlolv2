@@ -169,12 +169,11 @@ impl Realtime<'_> {
         self.damages.combo(e * self.rows_per_enemy() + 1 + i)
     }
 
-    /// Candidates against enemy `e`, best first, by a placeholder of their overall
-    /// value: the damage they add, raised by the gold efficiency of their stats,
-    /// since stats that deal no damage still make an item worth buying. Pairs of
-    /// index of [`Realtime::siml_items`] and score. The damage is the combo's total
-    /// when there is a combo, else the sum of the row
-    pub fn item_ranking(&self, e: usize) -> ::alloc::vec::Vec<(usize, f32)> {
+    /// Candidates against enemy `e`, by the damage they add, most first: the index
+    /// in [`Realtime::siml_items`], the damage and the item's score, see
+    /// [`ItemId::item_score`]. The damage is the combo's when there is a combo, else
+    /// the sum of the row
+    pub fn item_ranking(&self, e: usize) -> ::alloc::vec::Vec<ItemRank> {
         let base = match self.combo.is_empty() {
             true => self.enemy_damages(e).sum(),
             false => self
@@ -190,17 +189,29 @@ impl Realtime<'_> {
                     None => self.siml_damages(e, i).sum(),
                 };
 
-                let gain = damage.saturating_sub(base).max(0) as f32;
-                let efficiency = self.siml_items[i].gold_efficiency().min(1.5);
-
-                (i, gain * (0.5 + 0.5 * efficiency))
+                ItemRank {
+                    index: i,
+                    damage: damage.saturating_sub(base).max(0),
+                    score: self.siml_items[i].item_score(),
+                }
             })
             .collect::<::alloc::vec::Vec<_>>();
 
         // Stable, so ties keep the order of `siml_items`
-        ranking.sort_by(|(_, a), (_, b)| b.total_cmp(a));
+        ranking.sort_by_key(|rank| core::cmp::Reverse((rank.damage, rank.score)));
         ranking
     }
+}
+
+/// A simulated purchase in [`Realtime::item_ranking`]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemRank {
+    /// Index in [`Realtime::siml_items`]
+    pub index: usize,
+    /// Damage the purchase adds against the enemy
+    pub damage: i32,
+    /// How much the item is worth beyond its damage, see [`ItemId::item_score`]
+    pub score: u8,
 }
 
 #[derive(
@@ -789,6 +800,10 @@ pub struct InputGame<'a> {
     /// Selects the damage modifiers and the stats granted by the map.
     /// [`GameMap::Unknown`] behaves as [`GameMap::SummonersRift`]
     pub game_map: GameMap,
+    /// Steps of the combo evaluated on every row, before expansion. May be empty.
+    /// [`crate::calculator::calculator`] drops a combo it rejects, see
+    /// [`crate::calculator::calculator_with_combo`]
+    pub combo: &'a [ComboStep],
 }
 
 #[derive(Copy, Clone, Debug, Default, Encode, PartialEq, PartialOrd, Serialize)]

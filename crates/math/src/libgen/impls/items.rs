@@ -66,9 +66,8 @@ impl ItemId {
         self.data().is_siml()
     }
 
-    /// Gold value of the item's stats, with a fixed price per point of each stat.
-    /// Placeholder: the prices roughly follow the wiki's gold efficiency module and
-    /// ignore passives, see [`Self::gold_efficiency`]
+    /// Gold value of the item's stats, priced by the wiki, see
+    /// [`stat_gold_value`](crate::stat_gold_value). Passives are not counted
     pub const fn gold_value(&self) -> f32 {
         let stats = self.stats();
         let mut value = 0.0;
@@ -76,42 +75,23 @@ impl ItemId {
 
         while i < stats.len() {
             let (stat, amount) = stats[i];
-            let gold_per_point = match stat {
-                StatName::AbilityHaste => 26.67,
-                StatName::AbilityPower => 20.0,
-                StatName::AdaptiveForce => 27.5,
-                StatName::Armor => 20.0,
-                StatName::ArmorPenetration => 41.67,
-                StatName::AttackDamage => 35.0,
-                StatName::AttackSpeed => 25.0,
-                StatName::BaseHealthRegen => 3.0,
-                StatName::BaseManaRegen => 4.0,
-                StatName::CritChance => 40.0,
-                StatName::CritDamage => 0.0,
-                StatName::GoldPer10Seconds => 0.0,
-                StatName::HealAndShieldPower => 55.0,
-                StatName::Health => 2.67,
-                StatName::Lethality => 5.0,
-                StatName::LifeSteal => 37.5,
-                StatName::MagicPenetration => 31.11,
-                StatName::MagicPenetrationPercent => 46.15,
-                StatName::MagicResist => 18.0,
-                StatName::Mana => 1.4,
-                StatName::MoveSpeed => 12.0,
-                StatName::MoveSpeedPercent => 39.5,
-                StatName::Omnivamp => 39.75,
-                StatName::Tenacity => 0.0,
-            };
 
-            value += amount as f32 * gold_per_point;
+            value += amount as f32 * crate::stat_gold_value(stat);
             i += 1;
         }
 
         value
     }
 
+    /// How much the item is worth beyond its damage, from `0` to `100`: its stats and
+    /// how well they scale into the late game (as penetration does). The formula is
+    /// not designed yet, so every item scores `0`
+    pub const fn item_score(&self) -> u8 {
+        0
+    }
+
     /// [`Self::gold_value`] over the price, `1.0` meaning the stats alone are worth
-    /// the item. Used to rank simulated purchases beyond their damage. Placeholder
+    /// the item
     pub const fn gold_efficiency(&self) -> f32 {
         match self.price() {
             0 => 0.0,

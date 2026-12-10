@@ -17,8 +17,7 @@ use {
     types::{AbilityId, AbilityName, AttackType, Attrs, Ctx, DamageType, Trigger, TypeMetadata},
 };
 
-/// Longest combo a request may send, before expansion
-pub const MAX_COMBO_STEPS: usize = 64;
+pub use crate::model::MAX_COMBO_STEPS;
 
 /// Largest damage table a combo may produce, in bytes
 pub const MAX_TABLE_BYTES: usize = 1 << 20;

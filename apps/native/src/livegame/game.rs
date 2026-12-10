@@ -206,4 +206,10 @@ impl StackGame for Game {
             })
             .collect()
     }
+
+    fn combo_total(&self, target: usize) -> Option<i32> {
+        self.damages
+            .combo(target * self.rows_per_enemy())
+            .map(|combo| combo.total)
+    }
 }

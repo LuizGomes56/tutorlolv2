@@ -7,5 +7,6 @@ pub mod parentheses;
 pub mod rules;
 pub mod runes;
 pub mod simplify;
+pub mod gold_value;
 pub mod spells;
 pub mod utils;

@@ -730,11 +730,11 @@ impl RuneExceptionData<'_> {
 /// damages against several entities. This function is generally safe to use, but it assumes
 /// that the received struct [`InputGame`] is valid. There's no undefined behavior checks.
 pub fn calculator(game: InputGame<'_>) -> OutputGame {
-    match calculator_with_combo(game, &[]) {
-        Ok(output) => output,
-        // Without a combo there is nothing to reject
-        Err(_) => unreachable!(),
-    }
+    // A rejected combo is dropped, so the damages still come out. Without one
+    // there is nothing to reject
+    calculator_with_combo(game, game.combo)
+        .or_else(|_| calculator_with_combo(game, &[]))
+        .unwrap_or_else(|_| unreachable!())
 }
 
 /// Same as [`calculator`], and evaluates `combo` on every row of the table,
@@ -765,6 +765,8 @@ pub fn calculator_with_combo(
         dragons,
         enemy_players,
         game_map,
+        // The combo is the argument, which `calculator` takes from here
+        combo: _,
     } = game;
 
     let mut modifiers = const { Modifiers::default() };

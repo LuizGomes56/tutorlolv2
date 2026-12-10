@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::process::Command;
 use wiki::{
-    HTTP_CLIENT, MayFail, champions, items, lock, lol_version, map_changes, monsters, rules, runes,
+    HTTP_CLIENT, MayFail, champions, gold_value, items, lock, lol_version, map_changes, monsters, rules, runes,
     scraper, spells, stats, version, wikitext,
 };
 
@@ -62,6 +62,10 @@ pub enum Stats {
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Wiki {
+    /// Downloads and parses the gold value of each stat.
+    GoldValue,
+    GoldValueDownload,
+    GoldValueParse,
     /// Downloads and parses the summoner spell module used by Ignite.
     Spells,
     SpellsDownload,
@@ -228,6 +232,9 @@ async fn main() -> MayFail {
         },
         AppArgs::Wiki { function } => match function {
             Wiki::All => wiki::run().await,
+            Wiki::GoldValue => gold_value::run().await,
+            Wiki::GoldValueDownload => gold_value::download().await,
+            Wiki::GoldValueParse => gold_value::parse(),
             Wiki::Spells => spells::run().await,
             Wiki::SpellsDownload => spells::download().await,
             Wiki::SpellsParse => spells::parse(),

@@ -10,9 +10,10 @@ pub mod view;
 use crate::session::Session;
 use game::Game;
 use gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Task,
-    Window, div,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
+    Task, Window, div,
 };
+use math::model::ComboStep;
 use sharing::SharingBar;
 use std::{rc::Rc, sync::Arc, time::Duration};
 pub use view::LivegameView;
@@ -30,10 +31,14 @@ impl Livegame {
         let view = cx.new(LivegameView::new);
         let sharing = cx.new(SharingBar::new);
 
-        let poll = poll(cx, |this: &mut Self, game, error, cx| {
-            this.view
-                .update(cx, |view, cx| view.set_game(game, error, cx));
-        });
+        let poll = poll(
+            cx,
+            |this: &Self, cx| this.view.read(cx).combo(cx),
+            |this: &mut Self, game, error, cx| {
+                this.view
+                    .update(cx, |view, cx| view.set_game(game, error, cx));
+            },
+        );
 
         Self {
             sharing,
@@ -45,18 +50,22 @@ impl Livegame {
 
 /// Reads the recorder's latest snapshot once per second, calculates it on a background
 /// thread and gives the result to `apply`. A snapshot is calculated once; `apply` gets
-/// `None` and a message while no game runs. Used by the Livegame page and the overlay.
+/// `None` and a message while no game runs. `combo` gives the stack's combo, which each
+/// result is calculated with: a snapshot is calculated again when it changes. Used by the
+/// Livegame page and the overlay.
 pub fn poll<T: 'static>(
     cx: &mut Context<T>,
+    combo: impl Fn(&T, &App) -> Vec<ComboStep> + 'static,
     apply: impl Fn(&mut T, Option<Rc<Game>>, Option<SharedString>, &mut Context<T>) + 'static,
 ) -> Task<()> {
     cx.spawn(async move |this, cx| {
-        let mut previous: Option<Arc<[u8]>> = None;
+        let mut previous: Option<(Arc<[u8]>, Vec<ComboStep>)> = None;
         let mut idle = false;
 
         loop {
-            let Ok(snapshot) = this.update(cx, |_, cx| {
-                Session::backend(cx).and_then(|backend| backend.live_game())
+            let Ok((snapshot, steps)) = this.update(cx, |this, cx| {
+                let snapshot = Session::backend(cx).and_then(|backend| backend.live_game());
+                (snapshot, combo(this, cx))
             }) else {
                 return;
             };
@@ -64,7 +73,7 @@ pub fn poll<T: 'static>(
             // Debug builds can show the test fixture instead of a running game.
             #[cfg(debug_assertions)]
             if snapshot.is_none() && previous.is_none() && demo_requested() {
-                let result = cx.background_spawn(async { demo_game() }).await;
+                let result = cx.background_spawn(async move { demo_game(&steps) }).await;
                 let _ = this.update(cx, |this, cx| match result {
                     Ok(game) => apply(this, Some(Rc::new(game)), None, cx),
                     Err(error) => apply(this, None, Some(error.to_string().into()), cx),
@@ -73,17 +82,17 @@ pub fn poll<T: 'static>(
             }
 
             match snapshot {
-                // The same snapshot as last time: nothing to recalculate.
+                // The same snapshot and combo as last time: nothing to recalculate.
                 Some(bytes)
-                    if previous
-                        .as_ref()
-                        .is_some_and(|old| Arc::ptr_eq(old, &bytes)) => {}
+                    if previous.as_ref().is_some_and(|(old, combo)| {
+                        Arc::ptr_eq(old, &bytes) && *combo == steps
+                    }) => {}
                 Some(bytes) => {
-                    previous = Some(bytes.clone());
+                    previous = Some((bytes.clone(), steps.clone()));
                     idle = false;
 
                     let result = cx
-                        .background_spawn(async move { Game::from_json(&bytes, &[], false) })
+                        .background_spawn(async move { Game::from_json(&bytes, &steps, false) })
                         .await;
 
                     let alive = this
@@ -126,7 +135,7 @@ fn demo_requested() -> bool {
 }
 
 #[cfg(debug_assertions)]
-fn demo_game() -> Result<Game, game::Error> {
+fn demo_game(combo: &[ComboStep]) -> Result<Game, game::Error> {
     let bytes = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/example.bincode"
@@ -134,7 +143,7 @@ fn demo_game() -> Result<Game, game::Error> {
     let (frame, _): (math::riot::RiotRealtime<'_>, _) =
         bincode::borrow_decode_from_slice(bytes, crate::backend::BINCODE_CONFIG)?;
 
-    Game::from_frame(&frame, &[], false)
+    Game::from_frame(&frame, combo, false)
 }
 
 impl Render for Livegame {

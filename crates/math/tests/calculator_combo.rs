@@ -84,3 +84,29 @@ fn invalid_combos_are_rejected() {
 
     assert!(matches!(error, Err(ComboError::NotOwned(_))));
 }
+
+#[test]
+fn the_calculator_evaluates_the_input_combo() {
+    use ComboStep::Attack;
+    let input = InputGame {
+        combo: &[Attack; 3],
+        ..input(ChampionId::Gnar, &[])
+    };
+
+    assert_eq!(
+        calculator(input),
+        calculator_with_combo(input, &[Attack; 3]).unwrap()
+    );
+}
+
+#[test]
+fn the_calculator_drops_a_rejected_combo() {
+    let input = InputGame {
+        combo: &[ComboStep::Item(ItemId::NashorsTooth)],
+        ..input(ChampionId::Gnar, &[])
+    };
+    let output = calculator(input);
+
+    assert!(output.combo.is_empty());
+    assert_eq!(output, calculator_with_combo(input, &[]).unwrap());
+}

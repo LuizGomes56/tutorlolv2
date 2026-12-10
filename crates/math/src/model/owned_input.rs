@@ -8,6 +8,8 @@ pub struct OwnedInputGame {
     pub dragons: Dragons,
     #[serde(default)]
     pub game_map: GameMap,
+    #[serde(default)]
+    pub combo: Box<[ComboStep]>,
 }
 
 #[derive(Clone, Debug, Default, Encode, Decode, Serialize, Deserialize, PartialEq, PartialOrd)]
@@ -91,6 +93,7 @@ pub struct PreparedInputGame<'a> {
     enemy_players: Box<[InputMinData<'a, EnemyStats>]>,
     dragons: Dragons,
     game_map: GameMap,
+    combo: &'a [ComboStep],
 }
 
 impl OwnedInputGame {
@@ -104,6 +107,7 @@ impl OwnedInputGame {
                 .collect(),
             dragons: self.dragons,
             game_map: self.game_map,
+            combo: &self.combo,
         }
     }
 }
@@ -115,6 +119,7 @@ impl PreparedInputGame<'_> {
             enemy_players: &self.enemy_players,
             dragons: self.dragons,
             game_map: self.game_map,
+            combo: self.combo,
         }
     }
 }

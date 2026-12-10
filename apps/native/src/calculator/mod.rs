@@ -15,7 +15,7 @@ use crate::{
     components::{
         box_shadow,
         selector::{Selected, Selector},
-        stack::{SelectTarget, StackGame, StackPanel},
+        stack::{ComboChanged, SelectTarget, StackGame, StackPanel},
         text_input::{TextInput, TextInputEvent},
     },
     theme,
@@ -91,7 +91,7 @@ pub struct Calculator {
     fields: HashMap<Field, NumberField>,
     /// Fields rendered this frame. Others are dropped after rendering.
     rendered_fields: HashSet<Field>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 impl Calculator {
@@ -111,6 +111,7 @@ impl Calculator {
             cx.subscribe(&stack, |this, _, SelectTarget(index), cx| {
                 this.select_enemy(*index, cx)
             }),
+            cx.subscribe(&stack, |this, _, ComboChanged, cx| this.recalculate(cx)),
             cx.subscribe(&player_selector, |this, _, Selected(id), cx| {
                 this.player.data.champion_id = *id;
                 this.recalculate(cx);
@@ -148,7 +149,13 @@ impl Calculator {
 
     /// Calculates the current inputs in the background; a newer request cancels this one.
     fn recalculate(&mut self, cx: &mut Context<Self>) {
-        let snapshot = Snapshot::new(&self.player, &self.enemies, self.dragons, self.game_map);
+        let snapshot = Snapshot::new(
+            &self.player,
+            &self.enemies,
+            self.dragons,
+            self.game_map,
+            self.stack.read(cx).combo(),
+        );
 
         // The previous result stays on screen until this one arrives.
         self._calculation = Some(cx.spawn(async move |this, cx| {
@@ -513,5 +520,11 @@ impl StackGame for OutputGame {
                 )
             })
             .collect()
+    }
+
+    fn combo_total(&self, target: usize) -> Option<i32> {
+        self.damages
+            .combo(math::L_MSTR + target)
+            .map(|combo| combo.total)
     }
 }

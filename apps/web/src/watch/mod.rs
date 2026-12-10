@@ -125,6 +125,7 @@ fn Viewer(props: &ViewerProps) -> Html {
     let playing = use_state(|| false);
     let speed = use_state(|| 1u32);
     let replay_message = use_state(String::new);
+    let combo = crate::components::stack::use_combo();
     let cache = use_memo(props.code.clone(), |_| {
         RefCell::new(BTreeMap::<u32, Rc<self::api::CachedChunk>>::new())
     });
@@ -211,6 +212,8 @@ fn Viewer(props: &ViewerProps) -> Html {
             .is_some_and(|info| !matches!(info.status, ShareStatus::Ended { .. }))
             && !*fatal;
 
+        let combo = combo.clone();
+
         use_effect_with(
             (props.code.clone(), *retry, enabled),
             move |(code, _, enabled)| {
@@ -243,8 +246,9 @@ fn Viewer(props: &ViewerProps) -> Html {
                                 );
                             }
 
+                            let steps = combo.borrow().clone();
                             let game =
-                                crate::utils::transport::realtime_from(&frame.frame, &[], false)
+                                crate::utils::transport::realtime_from(&frame.frame, &steps, false)
                                     .await
                                     .map_err(|e| e.to_string())?;
 
@@ -354,6 +358,7 @@ fn Viewer(props: &ViewerProps) -> Html {
         replay.clone(),
         replay_message.clone(),
         access_error,
+        combo.clone(),
     );
 
     {
@@ -617,6 +622,7 @@ fn Viewer(props: &ViewerProps) -> Html {
                     } else {
                         String::new()
                     }}
+                    combo={combo.clone()}
                 />
             }
         </section>

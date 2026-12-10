@@ -73,6 +73,7 @@ pub fn OwnerReplay(props: &OwnerReplayProps) -> Html {
 
     let (ranges, end) = extents.borrow().timeline(&chunks, end);
 
+    let combo = crate::components::stack::use_combo();
     controller::use_replay_controller(
         controller::ReplayRequest {
             source: cache::ReplaySource::Owner(props.id.clone()),
@@ -87,6 +88,7 @@ pub fn OwnerReplay(props: &OwnerReplayProps) -> Html {
         game.clone(),
         error.clone(),
         Callback::noop(),
+        combo.clone(),
     );
 
     {
@@ -255,6 +257,7 @@ pub fn OwnerReplay(props: &OwnerReplayProps) -> Html {
             <LivegameView
                 data={(*game).clone()}
                 error={String::new()}
+                {combo}
             />
         </section>
     }

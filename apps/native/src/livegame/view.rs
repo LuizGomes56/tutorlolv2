@@ -17,11 +17,13 @@ use crate::{
     livegame::game::{Game, Score},
     theme,
 };
+use gpui::App;
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, ObjectFit, ParentElement,
     Render, SharedString, Styled, StyledImage, Subscription, Window, div, prelude::*, px, rems,
     rgb,
 };
+use math::model::ComboStep;
 use math::{
     Ctx, CtxVar, Fixed, ItemId, Position, TypeMetadata, bitset::BitSet, model::AbilityLevels,
 };
@@ -90,8 +92,7 @@ impl LivegameView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         // The candidates come with each result, see `set_game`
         let simulated_item = <ItemId as strum::VariantArray>::VARIANTS[0];
-        let simulated_selector =
-            cx.new(|cx| Selector::compact(simulated_item, Rc::from([]), cx));
+        let simulated_selector = cx.new(|cx| Selector::compact(simulated_item, Rc::from([]), cx));
 
         let selection = cx.subscribe(&simulated_selector, |this, _, Selected(item), cx| {
             this.simulated_item = *item;
@@ -180,6 +181,11 @@ impl LivegameView {
         }
 
         cx.notify();
+    }
+
+    /// The stack's combo, which each result is calculated with
+    pub fn combo(&self, cx: &App) -> Vec<ComboStep> {
+        self.stack.read(cx).combo()
     }
 
     fn rebuild_simulated(&mut self, cx: &mut Context<Self>) {

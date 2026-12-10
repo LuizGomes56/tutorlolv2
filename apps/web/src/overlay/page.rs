@@ -4,7 +4,7 @@ use {
             dynamic::Dynamic,
             errorlog::errorlog,
             image::{Image, ImageType},
-            stack::{Stack, StackInsert, StackRemover, StackTable},
+            stack::{Stack, StackInsert, StackRemover, StackTable, use_combo, use_combo_sync},
             tables::{body::DamageRenderer, header::TableHeader},
         },
         desktop::{use_overlay_focus, watch_overlay_change},
@@ -61,6 +61,8 @@ pub fn Overlay() -> Html {
 
     let stack = use_reducer(Stack::default);
     let stack_push = Stack::use_push(&stack);
+    let combo = use_combo();
+    use_combo_sync(&stack, &combo);
 
     let panel_manager = use_reducer_eq(load_widgets);
     let widget_save_error = use_state(|| false);
@@ -120,11 +122,13 @@ pub fn Overlay() -> Html {
     {
         let game_data = game_data.clone();
         let enemy_count = enemy_count.clone();
+        let combo = combo.clone();
 
         use_effect_with((), |_| {
             spawn_local(async move {
                 loop {
-                    let data = get_desktop_data().await;
+                    let steps = combo.borrow().clone();
+                    let data = get_desktop_data(&steps).await;
 
                     if let Ok(ref game) = data {
                         enemy_count.set(game.enemies.len());
