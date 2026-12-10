@@ -1782,9 +1782,20 @@ impl ChampionModel {
 
         paths.sort_by_key(order);
 
-        paths
+        let pages = paths
             .into_iter()
             .filter_map(|path| Some((path.clone(), std::fs::read_to_string(&path).ok()?)))
+            .collect::<Vec<_>>();
+
+        // Pages that copy fields of another, see `Copies`
+        let copies = super::copies::Copies::new(pages.iter().map(|(_, src)| src.as_str()));
+
+        pages
+            .into_iter()
+            .map(|(path, src)| {
+                let src = copies.resolve(&src).unwrap_or(src);
+                (path, src)
+            })
             .collect()
     }
 }

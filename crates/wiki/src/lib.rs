@@ -21,6 +21,7 @@ pub mod runes;
 pub mod scraper;
 pub mod gold_value;
 pub mod spells;
+pub mod bundle;
 pub mod stats;
 pub mod version;
 pub mod wikitext;

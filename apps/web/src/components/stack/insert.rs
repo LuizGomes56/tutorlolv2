@@ -9,8 +9,11 @@ use math::{ChampionId, ItemId, RuneId, TypeMetadata};
 use std::rc::Rc;
 use yew::prelude::*;
 
-fn section(title: &str, iterator: impl ExactSizeIterator<Item = Html>) -> Option<Html> {
-    if iterator.len() > 0 {
+fn section(title: &str, iterator: impl Iterator<Item = Html>) -> Option<Html> {
+    // Hidden sources may leave a section empty
+    let mut iterator = iterator.peekable();
+
+    if iterator.peek().is_some() {
         Some(html! {
             <div class={classes!(
                 "flex", "flex-col", "gap-2",
@@ -132,7 +135,10 @@ pub fn StackInsert(props: &StackInsertProps) -> Html {
         (callback.clone(), items_meta.clone()),
         |(callback, items_meta)| {
             section("Items", {
-                items_meta.iter().enumerate().map({
+                // Every-hit items apply on each attack, see `StackValue::is_listable`
+                items_meta.iter().enumerate().filter(|(i, metadata)| {
+                    StackValue::Item(i * 2, metadata.kind).is_listable()
+                }).map({
                     let callback = callback.clone();
 
                     move |(i, metadata)| {
@@ -165,7 +171,9 @@ pub fn StackInsert(props: &StackInsertProps) -> Html {
         |(callback, runes_meta)| {
             section(
                 "Runes",
-                runes_meta.iter().enumerate().map(|(i, metadata)| {
+                runes_meta.iter().enumerate().filter(|(i, metadata)| {
+                    StackValue::Rune(i * 2, metadata.kind).is_listable()
+                }).map(|(i, metadata)| {
                     let id = metadata.kind;
 
                     let onclick = {

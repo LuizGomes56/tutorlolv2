@@ -70,6 +70,7 @@ impl Stack {
             .iter()
             .enumerate()
             .map(move |(i, m)| value(i * 2, m.kind))
+            .filter(|value| value.is_listable())
     }
 
     pub fn new(
@@ -114,7 +115,7 @@ impl Stack {
         items_meta: &[TypeMetadata<ItemId>],
         runes_meta: &[TypeMetadata<RuneId>],
     ) -> Self {
-        let valid = |entry: &TrayEntry<StackValue>| match entry.value {
+        let valid = |entry: &TrayEntry<StackValue>| entry.value.is_listable() && match entry.value {
             StackValue::Item(slot, item_id) => {
                 items_meta.get(slot / 2).is_some_and(|m| m.kind == item_id)
                     && (slot % 2 == 0 || item_id.deals_max_damage())
@@ -168,6 +169,13 @@ pub enum StackValue {
 }
 
 impl StackValue {
+    /// Whether the value may be in the stack. Every-hit items and runes apply on
+    /// each attack by themselves, so the stack doesn't offer them, see
+    /// [`ComboStep::is_listable`]
+    pub fn is_listable(self) -> bool {
+        self.step().is_listable()
+    }
+
     /// The combo step of this source. An item's or rune's max damage is the same
     /// step: the engine evaluates the strongest proc
     pub fn step(self) -> ComboStep {

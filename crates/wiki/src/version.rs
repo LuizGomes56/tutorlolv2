@@ -126,6 +126,19 @@ fn confirm(question: &str) -> MayFail<bool> {
     Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
+/// Uses `version` for the rest of the run and saves it in `.env`, as an offline update
+/// does with the version of its bundle. Must be called before anything reads
+/// [`lol_version`]
+pub fn use_version(version: &str) -> MayFail {
+    crate::set_env_var(ENV_VAR, version)?;
+
+    match LOL_VERSION.set(version.to_string()) {
+        Ok(()) => Ok(()),
+        Err(_) if lol_version() == version => Ok(()),
+        Err(_) => Err("[version] LOL_VERSION was read before the bundle's version was set".into()),
+    }
+}
+
 /// Compares the version in use with the newest one released. If they differ
 /// and the update is confirmed, the current cache is archived and `.env` is
 /// set to the newest version, which is used for the rest of the run. Must be

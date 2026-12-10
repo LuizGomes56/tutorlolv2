@@ -117,3 +117,15 @@ fn the_item_ranking_is_sorted_by_score() {
     assert!(ranking.windows(2).all(|pair| pair[0].damage >= pair[1].damage));
     assert!(ranking.iter().all(|rank| rank.score == 0));
 }
+
+#[test]
+fn adaptive_force_is_priced_between_ability_power_and_attack_damage() {
+    use types::StatName;
+
+    let expected = (math::stat_gold_value(StatName::AbilityPower)
+        + 0.6 * math::stat_gold_value(StatName::AttackDamage))
+        / 2.0;
+
+    assert!((math::stat_gold_value(StatName::AdaptiveForce) - expected).abs() < 1e-4);
+    assert!(expected > 0.0);
+}

@@ -207,6 +207,8 @@ impl RiotApi {
 
         let url = format!("https://{host}.api.riotgames.com{path}");
 
+        crate::bundle::require_online(&url)?;
+
         for attempt in 0..MAX_RETRIES {
             limiter.wait().await;
 

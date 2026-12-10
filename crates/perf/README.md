@@ -88,8 +88,10 @@ The separate `realtime` binary uses the same native build profile, output
 fingerprints, timing boundaries, and statistics as the calculator harness.
 Defaults are 32 seeded games, four allies excluding the active player, 200
 warmup calls, and 20 samples of 500 calls each (10,000 measured calls). Realtime
-evaluates every `ItemId::SIML` candidate against every enemy; the report records
-that candidate count. It therefore does substantially more work than calculator.
+evaluates every simulated purchase (the items the champion commonly builds, see
+`ChampionId::siml_items`) against every enemy; the report records their mean count.
+It therefore does substantially more work than calculator. The candidates come
+from match data, so results depend on `cache/app/scraper/data.json` at build time.
 
 Each JSON game deserializes directly to the production `RiotRealtime` type,
 borrowing strings from the input buffer. Parsing and validation are outside

@@ -53,8 +53,19 @@ pub enum StackValue {
 }
 
 impl StackValue {
-    /// `Stack::reconcile`: whether a value still indexes the same source in `game`.
+    /// Whether the value may be in the stack. Every-hit items and runes apply on each attack
+    /// by themselves, so the stack doesn't offer them, see [`ComboStep::is_listable`].
+    pub fn is_listable(self) -> bool {
+        self.step().is_listable()
+    }
+
+    /// `Stack::reconcile`: whether a value still indexes the same source in `game`. Saved
+    /// stacks may hold values that are no longer listable.
     fn is_valid(self, game: &dyn StackGame) -> bool {
+        if !self.is_listable() {
+            return false;
+        }
+
         match self {
             StackValue::Item(index, item) => {
                 game.items_meta()
@@ -208,7 +219,8 @@ pub struct StackPanel {
 impl EventEmitter<SelectTarget> for StackPanel {}
 impl EventEmitter<ComboChanged> for StackPanel {}
 
-/// One item or rune per metadata entry, at the even (minimum damage) index.
+/// One item or rune per metadata entry, at the even (minimum damage) index. Every-hit
+/// effects are left out: the engine applies them on each attack, see [`StackValue::is_listable`].
 fn metadata_values<T: Copy>(
     metadata: &[TypeMetadata<T>],
     value: fn(usize, T) -> StackValue,
@@ -217,6 +229,7 @@ fn metadata_values<T: Copy>(
         .iter()
         .enumerate()
         .map(move |(i, metadata)| value(i * 2, metadata.kind))
+        .filter(|value| value.is_listable())
 }
 
 /// `Stack::new`: a combo of the champion, then every item and rune of the result.
@@ -369,6 +382,10 @@ impl StackPanel {
         let mut items = Vec::new();
 
         for (i, metadata) in game.items_meta().iter().enumerate() {
+            if !StackValue::Item(i * 2, metadata.kind).is_listable() {
+                continue;
+            }
+
             items.push(button(StackValue::Item(i * 2, metadata.kind)));
 
             if metadata.kind.deals_max_damage() {
@@ -745,6 +762,13 @@ fn column(wide: bool) -> gpui::Div {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_hit_items_are_not_listable() {
+        assert!(!StackValue::Item(0, ItemId::NashorsTooth).is_listable());
+        assert!(StackValue::Item(0, ItemId::LichBane).is_listable());
+        assert!(StackValue::BasicAttack.is_listable());
+    }
+
     use super::*;
     use std::collections::HashMap;
 
