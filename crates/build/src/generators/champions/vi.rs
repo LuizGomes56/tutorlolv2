@@ -5,7 +5,9 @@ impl Generator for Vi {
         self.take("Minimum Physical Damage", Q(Min))?
             .take("Maximum Physical Damage", Q(Max))?
             .take("Bonus Physical Damage", W(Void))?
+            .trigger(W(Void), Trigger::NthHit(3))
             .take("Physical Damage", E(Void))?
+            .role(E(Void), AttackRole::IsAttack)
             .take("Physical Damage", R(Void))?
             .damage_type(Q(Min), Physical)
             .damage_type(Q(Max), Physical)

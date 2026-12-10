@@ -5,6 +5,7 @@ impl Generator for MasterYi {
         self.take("Innate", P(Void))?
             .damage_type(P(Void), Physical)
             .comment(P(Void), "Second strike")
+            .trigger(P(Void), Trigger::NthOnhit(4))
             .take("Primary Physical Damage", Q(Min))?
             .take("Maximum Single-Target Damage", Q(Max))?
             .take("Reduced Damage per hit", Q(_1))?

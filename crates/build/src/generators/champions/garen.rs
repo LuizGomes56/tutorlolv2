@@ -8,6 +8,7 @@ impl Generator for Garen {
             .capture(regex!(r"spins his sword around himself (\d+) \("))?;
 
         self.take("Bonus Physical Damage", Q(Void))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Physical Damage Per Spin", E(Min))?
             .take("Critical Strike Damage Per Spin", E(_1))?
             .derive(E(Max), E(Min), |e| f![spins * (e)])?

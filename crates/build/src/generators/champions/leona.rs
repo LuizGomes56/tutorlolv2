@@ -4,6 +4,7 @@ impl Generator for Leona {
     fn generate(&mut self) -> MayFail {
         self.take("Innate", P(Void))?
             .take("Bonus Magic Damage", Q(Void))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Magic Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?

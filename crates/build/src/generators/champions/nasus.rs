@@ -3,6 +3,7 @@ use super::*;
 impl Generator for Nasus {
     fn generate(&mut self) -> MayFail {
         self.take("Bonus Physical Damage", Q(Void))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Magic Damage Per Tick", E(_1))?
             .take("Magic Damage", E(Min))?
             .take("Total Magic Damage", E(Max))?

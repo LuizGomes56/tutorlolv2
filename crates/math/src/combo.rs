@@ -171,12 +171,17 @@ impl ChampionId {
     /// Number of champion-passive stacks produced by an eligible damaging
     /// ability step, independently of ordinary on-hit effects. Akshan's Q(Max)
     /// represents both the outward and returning hit; Vayne's E advances
-    /// Silver Bolts without applying ordinary on-hits.
+    /// Silver Bolts, Vi's Q Denting Blows and Xin Zhao's W Determination
+    /// without applying ordinary on-hits.
     pub const fn ability_hits(self, id: AbilityId) -> u8 {
         match (self, id) {
-            (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
+            // Wind Becomes Lightning's slashes and thrust each add a stack
+            (Self::Akshan, AbilityId::Q(AbilityName::Max))
+            | (Self::XinZhao, AbilityId::W(AbilityName::Max)) => 2,
             (Self::Akshan, AbilityId::Q(_) | AbilityId::E(_) | AbilityId::R(_))
-            | (Self::Vayne, AbilityId::E(_)) => 1,
+            | (Self::Vayne, AbilityId::E(_))
+            | (Self::Vi, AbilityId::Q(_))
+            | (Self::XinZhao, AbilityId::W(_)) => 1,
             (Self::Gnar, _)
                 if !matches!(id.ability_name(), AbilityName::Mega)
                     && !matches!(id, AbilityId::R(_)) =>

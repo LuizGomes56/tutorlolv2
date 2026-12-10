@@ -6,8 +6,11 @@ impl Generator for Zeri {
             .take_nth("Innate", 2, P(Max))?
             .damage_type(P(Max), Magic)
             .take("Total Critical Strike Damage", Q(_1))?
+            .role(Q(_1), AttackRole::IsAttack)
             .take("Physical Damage per Hit", Q(Min))?
+            .role(Q(Min), AttackRole::IsAttack)
             .take("Total Physical Damage", Q(Max))?
+            .role(Q(Max), AttackRole::IsAttack)
             .take("Physical Damage", W(Void))?
             .take("Critical Strike Damage", W(_1))?
             .take("Burst Fire Bonus Magic Damage", E(Void))?

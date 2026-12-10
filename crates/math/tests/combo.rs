@@ -802,3 +802,98 @@ fn simulated_kraken_procs_only_on_its_own_attack_thresholds() {
         }
     }
 }
+
+#[test]
+fn empowering_abilities_insert_and_add_to_one_attack() {
+    use AbilityName::{Min, Void};
+    use ComboStep::Ability;
+    for (champion, name, id) in [
+        (ChampionId::Nasus, "Nasus", AbilityId::Q(Void)),
+        (ChampionId::Yorick, "Yorick", AbilityId::Q(Void)),
+        (ChampionId::Trundle, "Trundle", AbilityId::Q(Void)),
+        (ChampionId::Garen, "Garen", AbilityId::Q(Void)),
+        (ChampionId::Darius, "Darius", AbilityId::W(Void)),
+        (ChampionId::Leona, "Leona", AbilityId::Q(Void)),
+        (ChampionId::Jax, "Jax", AbilityId::W(Void)),
+        (ChampionId::Volibear, "Volibear", AbilityId::Q(Void)),
+        (ChampionId::Blitzcrank, "Blitzcrank", AbilityId::E(Void)),
+        (ChampionId::Camille, "Camille", AbilityId::Q(Min)),
+        (ChampionId::XinZhao, "Xin Zhao", AbilityId::Q(Min)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Ability(id)]).unwrap();
+        let bonus = ability_damage(&out, champion, id);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+        let combo = combo_of(&out);
+
+        assert!(bonus > 0, "{champion:?}");
+        assert_eq!(combo.steps.len(), 2, "{champion:?}: an attack is inserted");
+        close_damage(combo.total, bonus + basic, 2);
+    }
+}
+
+#[test]
+fn abilities_that_are_attacks_insert_no_attack() {
+    use AbilityName::{Max, Min, Void};
+    use ComboStep::Ability;
+    for (name, id) in [
+        ("Vi", AbilityId::E(Void)),
+        ("Zeri", AbilityId::Q(Min)),
+        ("Camille", AbilityId::Q(Max)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Ability(id)]).unwrap();
+        assert_eq!(combo_of(&out).steps.len(), 1, "{name}");
+    }
+}
+
+#[test]
+fn third_hit_passives_count_their_own_abilities() {
+    use AbilityName::{Max, Void};
+    use ComboStep::{Ability, Attack};
+    // Vault Breaker adds a Denting Blows stack, so the second attack procs W
+    let input = game("Vi", &[]);
+    let q = AbilityId::Q(Max);
+    let out = with_combo(&input, &[Ability(q), Attack, Attack]).unwrap();
+    let w = ability_damage(&out, ChampionId::Vi, AbilityId::W(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(w > 0);
+    close_damage(steps[1], basic, 1);
+    close_damage(steps[2], basic + w, 2);
+
+    // Wind Becomes Lightning's slash and thrust are two Determination stacks
+    let input = game("Xin Zhao", &[]);
+    let out = with_combo(&input, &[Ability(AbilityId::W(Max)), Attack]).unwrap();
+    let p = ability_damage(&out, ChampionId::XinZhao, AbilityId::P(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    assert!(p > 0);
+    close_damage(combo_of(&out).steps[1], basic + p, 2);
+}
+
+#[test]
+fn onhit_passives_ignore_abilities() {
+    use AbilityName::Void;
+    use ComboStep::{Ability, Attack};
+    for (champion, name, passive, interval) in [
+        (ChampionId::Neeko, "Neeko", AbilityId::W(Void), 3),
+        (ChampionId::Diana, "Diana", AbilityId::P(Void), 3),
+        (ChampionId::MasterYi, "Master Yi", AbilityId::P(Void), 4),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &vec![Attack; interval]).unwrap();
+        let proc = ability_damage(&out, champion, passive);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+        let steps = combo_of(&out).steps;
+        assert!(proc > 0, "{champion:?}");
+        close_damage(steps[interval - 2], basic, 1);
+        close_damage(steps[interval - 1], basic + proc, 2);
+    }
+
+    // Neeko's Q is not an attack: two attacks after it don't proc Shapesplitter
+    let input = game("Neeko", &[]);
+    let q = Ability(AbilityId::Q(AbilityName::Min));
+    let out = with_combo(&input, &[q, Attack, Attack]).unwrap();
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    close_damage(combo_of(&out).steps[2], basic, 1);
+}
