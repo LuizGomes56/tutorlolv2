@@ -162,6 +162,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
             };
 
             let champion_id = current_player.champion_id;
+            let attack_cells = current_player.current_stats.attack_cells();
             let siml_index = ItemId::SIML
                 .iter()
                 .position(|&v| v == *siml_item)
@@ -201,7 +202,8 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                             items_meta,
                             runes_meta,
                             None,
-                        ),
+                        )
+                        .with_attack_cells(attack_cells),
                         data.enemy_damages(e).ctx,
                     )
                 })
@@ -221,7 +223,8 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                                 &siml_items_meta,
                                 runes_meta,
                                 Some(data.enemy_damages(e)),
-                            ),
+                            )
+                            .with_attack_cells(attack_cells),
                             data.enemy_damages(e).ctx,
                         )
                     })
@@ -333,7 +336,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                     )}>
                         <div class={classes!("box", "overflow-auto")}>
                             <table class={classes!("data-table")}>
-                                <TableHeader {champion_id} {items_meta} {runes_meta} />
+                                <TableHeader {attack_cells} {champion_id} {items_meta} {runes_meta} />
                                 <tbody>{ damages }</tbody>
                             </table>
                         </div>
@@ -387,6 +390,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                             </div>
                             <table class={classes!("data-table")}>
                                 <TableHeader
+                                    {attack_cells}
                                     {champion_id}
                                     items_meta={&siml_items_meta}
                                     {runes_meta}

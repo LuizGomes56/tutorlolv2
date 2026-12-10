@@ -564,10 +564,12 @@ impl PlayerStats {
     }
 
     /// Returns a new struct [`Stats`] with the same original values except the ones
-    /// that involve percent penetration, which are resolved and converted to the
-    /// `0..100` range used in this library
+    /// that involve percent penetration and critical strike chance, which are resolved
+    /// and converted to the `0..100` range used in this library. Riot's API reports
+    /// critical strike chance in `0..1`
     pub const fn base100(&self) -> Self {
         Self {
+            crit_chance: self.crit_chance * 100.0,
             armor_penetration_percent: (1.0 - self.armor_penetration_percent).clamp(0.0, 1.0)
                 * 100.0,
             magic_penetration_percent: (1.0 - self.magic_penetration_percent).clamp(0.0, 1.0)

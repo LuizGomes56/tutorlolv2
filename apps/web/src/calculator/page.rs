@@ -233,12 +233,14 @@ pub fn Calculator() -> Html {
                 items_meta,
                 runes_meta,
             } = data;
+            let attack_cells = current_player.current_stats.attack_cells();
 
             html! {
                 <>
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
+                                {attack_cells}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
                                 {runes_meta}
@@ -253,7 +255,8 @@ pub fn Calculator() -> Html {
                                             items_meta,
                                             runes_meta,
                                             None
-                                        );
+                                        )
+                                        .with_attack_cells(attack_cells);
 
                                         let enemy_id = enemy.champion_id;
 
@@ -297,6 +300,7 @@ pub fn Calculator() -> Html {
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
+                                {attack_cells}
                                 skip={1}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
@@ -313,7 +317,8 @@ pub fn Calculator() -> Html {
                                             items_meta,
                                             runes_meta,
                                             None
-                                        );
+                                        )
+                                        .with_attack_cells(attack_cells);
 
                                         html! {
                                             <tr>

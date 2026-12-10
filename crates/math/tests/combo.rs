@@ -30,13 +30,13 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
         team,
         position: "TOP",
         level: NonZeroU8::new(18).unwrap(),
-        items: Some(items),
-        scores: Some(RiotScoreboard {
+        items,
+        scores: RiotScoreboard {
             kills: 0,
             deaths: 0,
             assists: 0,
             creep_score: 0,
-        }),
+        },
     };
 
     let items = items

@@ -2,7 +2,7 @@ use crate::{
     components::image::{Image, ImageType},
     model::AbilityKind,
 };
-use math::{CastId, ChampionId, ItemId, RuneId, TypeMetadata};
+use math::{CastId, ChampionId, ItemId, RuneId, TypeMetadata, model::AttackCells};
 use std::rc::Rc;
 use yew::prelude::*;
 
@@ -13,6 +13,9 @@ pub struct TableHeaderProps {
     pub champion_id: ChampionId,
     pub items_meta: Rc<[TypeMetadata<ItemId>]>,
     pub runes_meta: Rc<[TypeMetadata<RuneId>]>,
+    /// Columns of the attacks that can't happen are hidden, see [`AttackCells`]
+    #[prop_or(AttackCells::ALL)]
+    pub attack_cells: AttackCells,
 }
 
 #[component]
@@ -22,6 +25,7 @@ pub fn TableHeader(props: &TableHeaderProps) -> Html {
         champion_id,
         ref items_meta,
         ref runes_meta,
+        attack_cells,
     } = *props;
 
     let abilities_meta = champion_id.abilities();
@@ -31,11 +35,17 @@ pub fn TableHeader(props: &TableHeaderProps) -> Html {
         3 + abilities_meta.len() - abilities_to_merge.len() + items_meta.len() + runes_meta.len(),
     );
 
-    headers.extend([
-        ImageType::BasicAttack,
-        ImageType::CritStrike,
-        ImageType::OnhitAttack,
-    ]);
+    headers.extend(
+        [
+            ImageType::BasicAttack,
+            ImageType::CritStrike,
+            ImageType::OnhitAttack,
+        ]
+        .into_iter()
+        .enumerate()
+        .filter(|&(i, _)| attack_cells.shows(i))
+        .map(|(_, header)| header),
+    );
 
     {
         let meta_len = abilities_meta.len();

@@ -127,10 +127,9 @@ pub struct RiotAllPlayers<'a> {
     /// `game_character_skin_displayname_Neeko_22` while disguised
     #[serde(borrow, default)]
     pub raw_skin_name: &'a str,
-    /// In Practice tool this field might be a map with an "error" key.
-    /// We ignore it, almost all the times this Option will have Some value,
-    /// use cold paths in None variants
-    pub items: Option<Box<[RiotItems]>>,
+    /// Empty when practice tool's Target Dummy reports an error map instead
+    #[serde(default, deserialize_with = "or_default")]
+    pub items: Box<[RiotItems]>,
     pub level: NonZeroU8,
     #[serde(borrow)]
     pub position: &'a str,
@@ -138,9 +137,9 @@ pub struct RiotAllPlayers<'a> {
     pub riot_id: &'a str,
     #[serde(borrow)]
     pub team: &'a str,
-    /// Can be an error map in practice tool sometimes. Almost always Some,
-    /// use cold paths in None variants
-    pub scores: Option<RiotScoreboard>,
+    /// Zeroed when practice tool's Target Dummy reports an error map instead
+    #[serde(default, deserialize_with = "or_default")]
+    pub scores: RiotScoreboard,
 }
 
 /// Field `game_time` is in seconds, and field `map_number` can
@@ -235,6 +234,26 @@ fn raw_skin_key(raw_skin_name: &str) -> Option<&str> {
     }
 }
 
+/// Practice tool's Target Dummy reports `{"error": "Unable to find player"}`
+/// in place of some fields. Anything that is not a `T` becomes its default
+fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OrError<T> {
+        Ok(T),
+        Error(serde::de::IgnoredAny),
+    }
+
+    Ok(match OrError::deserialize(deserializer)? {
+        OrError::Ok(value) => value,
+        OrError::Error(_) => T::default(),
+    })
+}
+
 /// Parses an internal key, retrying in lowercase because the game's casing
 /// is not consistent (`FiddleSticks`)
 fn parse_key(key: &str) -> Option<ChampionId> {
@@ -270,6 +289,13 @@ impl RiotAllPlayers<'_> {
             .or_else(|| skin_key.and_then(parse_key))
             // Unknown entity names used to mean a Neeko disguise
             .unwrap_or(ChampionId::Neeko)
+    }
+
+    /// Whether this entity is a champion. Practice tool's Target Dummy has
+    /// no champion name and a skin of its own
+    pub fn is_champion(&self) -> bool {
+        !self.champion_name.is_empty()
+            || raw_skin_key(self.raw_skin_name).is_some_and(|key| parse_key(key).is_some())
     }
 
     /// Whether this Gnar is in Mega form, in any client language

@@ -384,6 +384,51 @@ pub struct Attacks {
     pub onhit_damage: RangeDamage,
 }
 
+/// Which cells of [`Attacks`] can happen with a critical strike chance. A
+/// critical strike can't happen at `0%`, and a regular basic attack can't
+/// happen at (nearly) `100%`
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub struct AttackCells {
+    pub basic_attack: bool,
+    pub critical_strike: bool,
+}
+
+impl AttackCells {
+    /// Shows every cell, when the critical strike chance is not known
+    pub const ALL: Self = Self {
+        basic_attack: true,
+        critical_strike: true,
+    };
+
+    /// From this chance on, a regular basic attack is treated as impossible
+    pub const CERTAIN_CRIT_CHANCE: f32 = 99.0;
+
+    /// `crit_chance` is in `0..100`, see `PlayerStats::base100`
+    pub const fn new(crit_chance: f32) -> Self {
+        Self {
+            basic_attack: crit_chance < Self::CERTAIN_CRIT_CHANCE,
+            critical_strike: crit_chance > 0.0,
+        }
+    }
+
+    /// Whether the `i`-th cell of [`Attacks`] is shown, in the order
+    /// basic attack, critical strike and onhit
+    pub const fn shows(&self, i: usize) -> bool {
+        match i {
+            0 => self.basic_attack,
+            1 => self.critical_strike,
+            _ => true,
+        }
+    }
+}
+
+impl PlayerStats {
+    /// Cells of [`Attacks`] that can happen with this critical strike chance
+    pub const fn attack_cells(&self) -> AttackCells {
+        AttackCells::new(self.crit_chance)
+    }
+}
+
 /// Struct that holds the values that can reduce the enemie's armor or
 /// magic resistence benefits
 #[derive(

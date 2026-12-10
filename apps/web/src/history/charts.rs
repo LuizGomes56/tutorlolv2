@@ -76,7 +76,8 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
             s.magic_penetration_flat,
             penetration_percent(s.armor_penetration_percent),
             penetration_percent(s.magic_penetration_percent),
-            s.crit_chance,
+            // Riot's API reports it in `0..1`, see `PlayerStats::base100`
+            s.crit_chance * 100.0,
             s.crit_damage,
             host.scores.kills as f32,
             host.scores.deaths as f32,
@@ -411,7 +412,7 @@ mod tests {
         let (mut frame, _): (RiotRealtime<'_>, _) =
             bincode::borrow_decode_from_slice(bytes, crate::utils::BINCODE_CONFIG).unwrap();
         frame.active_player.champion_stats.armor_penetration_percent = 0.7;
-        frame.active_player.champion_stats.crit_chance = 25.;
+        frame.active_player.champion_stats.crit_chance = 0.25;
         let sample = extract(&frame, 0, 0);
         assert!((sample.values[9].unwrap() - 30.).abs() < 0.001);
         assert_eq!(sample.values[11], Some(25.));

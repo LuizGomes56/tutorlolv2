@@ -404,13 +404,13 @@ fn live_game() -> RiotRealtime<'static> {
         team,
         position: "TOP",
         level: NonZeroU8::new(18).unwrap(),
-        items: Some(Box::new([])),
-        scores: Some(RiotScoreboard {
+        items: Box::new([]),
+        scores: RiotScoreboard {
             kills: 0,
             deaths: 0,
             assists: 0,
             creep_score: 0,
-        }),
+        },
     };
     RiotRealtime {
         active_player: RiotActivePlayer {
@@ -587,7 +587,7 @@ fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
 #[test]
 fn candidate_pair_is_always_appended_without_duplicating_owned_effects() {
     let mut input = live_game();
-    input.all_players[0].items = Some(vec![RiotItems { item_id: 3115 }].into_boxed_slice());
+    input.all_players[0].items = vec![RiotItems { item_id: 3115 }].into_boxed_slice();
 
     let out = realtime(&input).unwrap();
     assert_eq!(out.items_meta[0].kind, ItemId::NashorsTooth);
@@ -612,12 +612,10 @@ fn every_row_has_one_extra_item_pair() {
         let mut input = live_game();
 
         if let Some(item) = owned {
-            input.all_players[0].items = Some(
-                vec![RiotItems {
-                    item_id: item.riot_id(),
-                }]
-                .into_boxed_slice(),
-            );
+            input.all_players[0].items = vec![RiotItems {
+                item_id: item.riot_id(),
+            }]
+            .into_boxed_slice();
         }
 
         let out = realtime(&input).unwrap();

@@ -174,15 +174,11 @@ pub fn realtime_with_combo<'a>(
     )
     .unwrap_or(current_player_cache.adaptive_type);
 
-    let owned_items = if let Some(ref items) = current_player.items {
-        items
-            .iter()
-            .filter_map(|item| ItemId::from_riot_id(item.item_id))
-            .collect::<Box<[_]>>()
-    } else {
-        core::hint::cold_path();
-        Default::default()
-    };
+    let owned_items = current_player
+        .items
+        .iter()
+        .filter_map(|item| ItemId::from_riot_id(item.item_id))
+        .collect::<Box<[_]>>();
 
     let current_player_items = get_damaging_items(&owned_items);
 
@@ -308,9 +304,16 @@ pub fn realtime_with_combo<'a>(
         basic_attack: current_player_champion_id.data().basic_attack,
     };
 
-    let mut enemy_idx = ::alloc::vec::Vec::with_capacity(all_players.len());
+    // Practice tool's Target Dummy is listed among the players, but it is not
+    // a champion
+    let players = all_players
+        .iter()
+        .filter(|player| player.is_champion())
+        .collect::<::alloc::vec::Vec<_>>();
 
-    let scoreboard = all_players
+    let mut enemy_idx = ::alloc::vec::Vec::with_capacity(players.len());
+
+    let scoreboard = players
         .iter()
         .enumerate()
         .map(|(i, player)| {
@@ -321,24 +324,12 @@ pub fn realtime_with_combo<'a>(
                 enemy_idx.push(i);
             }
 
-            let (assists, deaths, kills, creep_score) = if let Some(scores) = player.scores {
-                (
-                    scores.assists as _,
-                    scores.deaths,
-                    scores.kills,
-                    scores.creep_score,
-                )
-            } else {
-                core::hint::cold_path();
-                (0, 0, 0, 0)
-            };
-
             Scoreboard {
                 riot_id: player.riot_id,
-                assists,
-                deaths,
-                kills,
-                creep_score,
+                assists: player.scores.assists as _,
+                deaths: player.scores.deaths,
+                kills: player.scores.kills,
+                creep_score: player.scores.creep_score,
                 champion_id: e_champion_id,
                 position: player
                     .position
@@ -374,7 +365,7 @@ pub fn realtime_with_combo<'a>(
         .iter()
         .enumerate()
         .map(|(e, &i)| {
-            let player = &all_players[i];
+            let player = players[i];
             let sb = &scoreboard[i];
             let e_champion_id = sb.champion_id;
             let e_level = player.level;
@@ -392,15 +383,10 @@ pub fn realtime_with_combo<'a>(
                 .unwrap_or(e_champion_id.main_position());
 
             // Filter enemy items that we know about
-            let e_items = if let Some(e_items) = e_riot_items {
-                e_items
-                    .iter()
-                    .filter_map(|riot_item| ItemId::from_riot_id(riot_item.item_id))
-                    .collect::<Box<[_]>>()
-            } else {
-                core::hint::cold_path();
-                Default::default()
-            };
+            let e_items = e_riot_items
+                .iter()
+                .filter_map(|riot_item| ItemId::from_riot_id(riot_item.item_id))
+                .collect::<Box<[_]>>();
 
             // Works the same as the current player basic stats inference, but with less fields
             // since the other ones are unnecessary

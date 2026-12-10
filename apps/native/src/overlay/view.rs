@@ -187,6 +187,7 @@ impl OverlayView {
                     &[game.enemy_damages(enemy)],
                     game.current_player.champion_id,
                     game.current_player.adaptive_type,
+                    game.current_player.current_stats.attack_cells(),
                     &game.items_meta,
                     &game.runes_meta,
                 );

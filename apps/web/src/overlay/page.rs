@@ -150,6 +150,7 @@ pub fn Overlay() -> Html {
             } = data;
 
             let champion_id = current_player.champion_id;
+            let attack_cells = current_player.current_stats.attack_cells();
             let selected_index = if *enemy_index < enemies.len() {
                 *enemy_index
             } else {
@@ -168,7 +169,8 @@ pub fn Overlay() -> Html {
                             items_meta,
                             runes_meta,
                             None,
-                        );
+                        )
+                        .with_attack_cells(attack_cells);
 
                         let enemy_id = enemy.champion_id;
 
@@ -225,6 +227,7 @@ pub fn Overlay() -> Html {
                             <div class={classes!("overflow-auto", "w-fit", "origin-top-left")}>
                                 <table class={classes!("data-table", "overlay")}>
                                     <TableHeader
+                                        {attack_cells}
                                         {champion_id}
                                         {items_meta}
                                         {runes_meta}

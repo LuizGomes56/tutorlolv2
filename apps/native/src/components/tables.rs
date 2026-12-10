@@ -19,7 +19,7 @@ use gpui::{
 use math::{
     AbilityId, AbilityName, AdaptiveType, ChampionId, CtxVar, DamageType, EntityId, ItemId,
     MergeData, RuneId, TypeMetadata, ValueId,
-    model::{Attacks, Damages},
+    model::{AttackCells, Attacks, Damages},
 };
 use std::rc::Rc;
 
@@ -474,6 +474,7 @@ pub fn damage_columns(
     rows: &[Damages<'_>],
     champion_id: ChampionId,
     adaptive_type: AdaptiveType,
+    attack_cells: AttackCells,
     items_meta: &[TypeMetadata<ItemId>],
     runes_meta: &[TypeMetadata<RuneId>],
 ) -> Vec<Column> {
@@ -482,6 +483,7 @@ pub fn damage_columns(
         None,
         champion_id,
         adaptive_type,
+        attack_cells,
         items_meta,
         runes_meta,
     )
@@ -494,6 +496,7 @@ pub fn damage_columns_with_diff(
     bases: Option<&[Damages<'_>]>,
     champion_id: ChampionId,
     adaptive_type: AdaptiveType,
+    attack_cells: AttackCells,
     items_meta: &[TypeMetadata<ItemId>],
     runes_meta: &[TypeMetadata<RuneId>],
 ) -> Vec<Column> {
@@ -518,6 +521,15 @@ pub fn damage_columns_with_diff(
             column.cells.push(cell.cell(damages, adaptive_type, diff));
         }
     }
+
+    // Columns of the attacks that can't happen, see `AttackCells`
+    let mut i = 0;
+
+    columns.retain(|_| {
+        let shows = attack_cells.shows(i);
+        i += 1;
+        shows
+    });
 
     columns
 }

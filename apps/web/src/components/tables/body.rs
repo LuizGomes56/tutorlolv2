@@ -5,7 +5,7 @@ use crate::{
 use math::{
     AdaptiveType, ChampionId, Ctx, CtxVar, DamageType, EntityId, EntityKind, ItemId, RuneId,
     TypeMetadata, ValueId,
-    model::{Attacks, Damages, OutputEnemy},
+    model::{AttackCells, Attacks, Damages, OutputEnemy},
 };
 use yew::prelude::*;
 
@@ -123,6 +123,7 @@ pub struct DamageRenderer<'a> {
     pub items_meta: &'a [TypeMetadata<ItemId>],
     pub runes_meta: &'a [TypeMetadata<RuneId>],
     pub other: Option<Damages<'a>>,
+    pub attack_cells: AttackCells,
     pub cells: Vec<Cell>,
 }
 
@@ -148,7 +149,16 @@ impl<'a> DamageRenderer<'a> {
             items_meta,
             runes_meta,
             other,
+            attack_cells: AttackCells::ALL,
             cells: Vec::<Cell>::with_capacity(len),
+        }
+    }
+
+    /// Hides the attack cells that can't happen, see [`AttackCells`]
+    pub fn with_attack_cells(self, attack_cells: AttackCells) -> Self {
+        Self {
+            attack_cells,
+            ..self
         }
     }
 
@@ -366,6 +376,7 @@ impl<'a> DamageRenderer<'a> {
             damages,
             cells,
             adaptive_type,
+            attack_cells,
             ..
         } = self;
 
@@ -373,7 +384,9 @@ impl<'a> DamageRenderer<'a> {
 
         cells
             .into_iter()
-            .map(|cell| cell.render(&damages.ctx, adaptive_type))
+            .enumerate()
+            .filter(|&(i, _)| attack_cells.shows(i))
+            .map(|(_, cell)| cell.render(&damages.ctx, adaptive_type))
             .collect::<Html>()
     }
 }

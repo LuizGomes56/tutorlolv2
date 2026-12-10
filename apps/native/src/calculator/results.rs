@@ -90,6 +90,7 @@ impl DamageTables {
             &enemy_rows,
             player.champion_id,
             player.adaptive_type,
+            player.current_stats.attack_cells(),
             &game.items_meta,
             &game.runes_meta,
         );
@@ -136,6 +137,7 @@ impl DamageTables {
             &monster_rows,
             player.champion_id,
             player.adaptive_type,
+            player.current_stats.attack_cells(),
             &game.items_meta,
             &game.runes_meta,
         );

@@ -73,7 +73,6 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
 
     if let Some(host) = host {
         let s = &active.champion_stats;
-        let scores = host.scores.unwrap_or_default();
 
         let raw = [
             active.level.get() as f32,
@@ -87,20 +86,17 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
             s.magic_penetration_flat,
             penetration_percent(s.armor_penetration_percent),
             penetration_percent(s.magic_penetration_percent),
-            s.crit_chance,
+            // Riot's API reports it in `0..1`, see `PlayerStats::base100`
+            s.crit_chance * 100.0,
             s.crit_damage,
-            scores.kills as f32,
-            scores.deaths as f32,
-            scores.assists as f32,
-            scores.creep_score as f32,
+            host.scores.kills as f32,
+            host.scores.deaths as f32,
+            host.scores.assists as f32,
+            host.scores.creep_score as f32,
             host.items
-                .as_ref()
-                .map(|items| {
-                    items.iter()
-                        .filter(|i| math::ItemId::from_riot_id(i.item_id).is_some())
-                        .count() as f32
-                })
-                .unwrap_or_default(),
+                .iter()
+                .filter(|i| math::ItemId::from_riot_id(i.item_id).is_some())
+                .count() as f32,
             frame.game_data.game_time,
         ];
 
@@ -479,7 +475,7 @@ mod tests {
         let (mut frame, _): (RiotRealtime<'_>, _) =
             bincode::borrow_decode_from_slice(bytes, BINCODE_CONFIG).unwrap();
         frame.active_player.champion_stats.armor_penetration_percent = 0.7;
-        frame.active_player.champion_stats.crit_chance = 25.;
+        frame.active_player.champion_stats.crit_chance = 0.25;
         let sample = extract(&frame, 0, 0);
         assert!((sample.values[9].unwrap() - 30.).abs() < 0.001);
         assert_eq!(sample.values[11], Some(25.));

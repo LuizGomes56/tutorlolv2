@@ -13,17 +13,17 @@ fn player(
         champion_name,
         raw_champion_name,
         raw_skin_name,
-        items: Some(Box::new([])),
+        items: Box::new([]),
         level: NonZeroU8::new(18).unwrap(),
         position: "MIDDLE",
         riot_id: "self",
         team: "ORDER",
-        scores: Some(RiotScoreboard {
+        scores: RiotScoreboard {
             kills: 0,
             deaths: 0,
             assists: 0,
             creep_score: 0,
-        }),
+        },
     }
 }
 
