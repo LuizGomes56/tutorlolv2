@@ -628,6 +628,10 @@ impl<'a> Terms<'a> {
                 }
             }
 
+            if Self::damage_label(template) {
+                continue;
+            }
+
             if let Some(critical) = Self::flat_critical(template)
                 && let Some(count) = self.critical_share(critical)
             {
@@ -864,6 +868,25 @@ impl<'a> Terms<'a> {
         }
 
         Nodes(nodes)
+    }
+
+    /// `{{as|physical damage}}` naming the damage type of the value it follows, as
+    /// Lucian's P `{{as|{{pp|…}} AD {{as|physical damage}}}}` or Aphelios's R
+    /// `{{as|{{pp|…}} {{as|'''bonus''' physical damage}}}}`. It is not a value
+    pub(crate) fn damage_label(template: &Template) -> bool {
+        if template.name != "as" || template.positional(1).is_some() {
+            return false;
+        }
+
+        let Some(text) = template.positional(0).map(|inner| inner.plain()) else {
+            return false;
+        };
+
+        let text = text.replace("'''", "");
+        let text = text.trim();
+        let text = text.strip_prefix("bonus ").unwrap_or(text);
+
+        matches!(text, "physical damage" | "magic damage" | "true damage")
     }
 
     /// `{{as|15|magic damage}}`, a number colored by the damage type it deals, as
