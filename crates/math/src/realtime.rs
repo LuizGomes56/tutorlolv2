@@ -174,11 +174,15 @@ pub fn realtime_with_combo<'a>(
     )
     .unwrap_or(current_player_cache.adaptive_type);
 
-    let owned_items = current_player
-        .items
-        .iter()
-        .filter_map(|item| ItemId::from_riot_id(item.item_id))
-        .collect::<Box<[_]>>();
+    let owned_items = if let Some(ref items) = current_player.items {
+        items
+            .iter()
+            .filter_map(|item| ItemId::from_riot_id(item.item_id))
+            .collect::<Box<[_]>>()
+    } else {
+        core::hint::cold_path();
+        Default::default()
+    };
 
     let current_player_items = get_damaging_items(&owned_items);
 
@@ -317,12 +321,24 @@ pub fn realtime_with_combo<'a>(
                 enemy_idx.push(i);
             }
 
+            let (assists, deaths, kills, creep_score) = if let Some(scores) = player.scores {
+                (
+                    scores.assists as _,
+                    scores.deaths,
+                    scores.kills,
+                    scores.creep_score,
+                )
+            } else {
+                core::hint::cold_path();
+                (0, 0, 0, 0)
+            };
+
             Scoreboard {
                 riot_id: player.riot_id,
-                assists: player.scores.assists as _,
-                deaths: player.scores.deaths,
-                kills: player.scores.kills,
-                creep_score: player.scores.creep_score,
+                assists,
+                deaths,
+                kills,
+                creep_score,
                 champion_id: e_champion_id,
                 position: player
                     .position
@@ -376,10 +392,15 @@ pub fn realtime_with_combo<'a>(
                 .unwrap_or(e_champion_id.main_position());
 
             // Filter enemy items that we know about
-            let e_items = e_riot_items
-                .iter()
-                .filter_map(|riot_item| ItemId::from_riot_id(riot_item.item_id))
-                .collect::<Box<[_]>>();
+            let e_items = if let Some(e_items) = e_riot_items {
+                e_items
+                    .iter()
+                    .filter_map(|riot_item| ItemId::from_riot_id(riot_item.item_id))
+                    .collect::<Box<[_]>>()
+            } else {
+                core::hint::cold_path();
+                Default::default()
+            };
 
             // Works the same as the current player basic stats inference, but with less fields
             // since the other ones are unnecessary

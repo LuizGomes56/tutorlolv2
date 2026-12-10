@@ -73,6 +73,7 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
 
     if let Some(host) = host {
         let s = &active.champion_stats;
+        let scores = host.scores.unwrap_or_default();
 
         let raw = [
             active.level.get() as f32,
@@ -88,14 +89,18 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
             penetration_percent(s.magic_penetration_percent),
             s.crit_chance,
             s.crit_damage,
-            host.scores.kills as f32,
-            host.scores.deaths as f32,
-            host.scores.assists as f32,
-            host.scores.creep_score as f32,
+            scores.kills as f32,
+            scores.deaths as f32,
+            scores.assists as f32,
+            scores.creep_score as f32,
             host.items
-                .iter()
-                .filter(|i| math::ItemId::from_riot_id(i.item_id).is_some())
-                .count() as f32,
+                .as_ref()
+                .map(|items| {
+                    items.iter()
+                        .filter(|i| math::ItemId::from_riot_id(i.item_id).is_some())
+                        .count() as f32
+                })
+                .unwrap_or_default(),
             frame.game_data.game_time,
         ];
 

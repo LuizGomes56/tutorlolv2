@@ -84,7 +84,9 @@ pub struct RiotActivePlayer<'a> {
 /// ARAM mode ([`crate::GameMap::Aram`]), this many
 /// assistences is achieved. However, having more than 255
 /// assistences will truncate in the returned [`Scoreboard`] struct
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize,
+)]
 #[serde(rename_all = "camelCase")]
 #[derive(Serialize)]
 pub struct RiotScoreboard {
@@ -125,7 +127,10 @@ pub struct RiotAllPlayers<'a> {
     /// `game_character_skin_displayname_Neeko_22` while disguised
     #[serde(borrow, default)]
     pub raw_skin_name: &'a str,
-    pub items: Box<[RiotItems]>,
+    /// In Practice tool this field might be a map with an "error" key.
+    /// We ignore it, almost all the times this Option will have Some value,
+    /// use cold paths in None variants
+    pub items: Option<Box<[RiotItems]>>,
     pub level: NonZeroU8,
     #[serde(borrow)]
     pub position: &'a str,
@@ -133,7 +138,9 @@ pub struct RiotAllPlayers<'a> {
     pub riot_id: &'a str,
     #[serde(borrow)]
     pub team: &'a str,
-    pub scores: RiotScoreboard,
+    /// Can be an error map in practice tool sometimes. Almost always Some,
+    /// use cold paths in None variants
+    pub scores: Option<RiotScoreboard>,
 }
 
 /// Field `game_time` is in seconds, and field `map_number` can

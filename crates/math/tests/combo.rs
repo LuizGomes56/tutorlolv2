@@ -30,13 +30,13 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
         team,
         position: "TOP",
         level: NonZeroU8::new(18).unwrap(),
-        items,
-        scores: RiotScoreboard {
+        items: Some(items),
+        scores: Some(RiotScoreboard {
             kills: 0,
             deaths: 0,
             assists: 0,
             creep_score: 0,
-        },
+        }),
     };
 
     let items = items
@@ -419,7 +419,6 @@ fn consuming_components_removes_their_stats_from_the_purchase() {
     assert!(stats(true) < stats(false), "{:?}", ItemId::SIML[k]);
 }
 
-
 /// Table entries are independently truncated to integers, whereas a combat
 /// event is summed as f32 and truncated once. Allow one point per component.
 fn close_damage(actual: i32, expected: i32, tolerance: i32) {
@@ -452,14 +451,16 @@ fn attrs_round_trip_every_bit_pattern() {
             _ => AttackRole::EmpowersAttack,
         };
         assert_eq!(attrs.role(), expected_role);
-        assert_eq!(Attrs::new(attrs.trigger(), attrs.is_area(), attrs.role()), attrs);
+        assert_eq!(
+            Attrs::new(attrs.trigger(), attrs.is_area(), attrs.role()),
+            attrs
+        );
 
         let json = serde_json::to_string(&attrs).unwrap();
         assert_eq!(serde_json::from_str::<Attrs>(&json).unwrap(), attrs);
         let config = bincode::config::standard();
         let encoded = bincode::encode_to_vec(attrs, config).unwrap();
-        let (decoded, used): (Attrs, usize) =
-            bincode::decode_from_slice(&encoded, config).unwrap();
+        let (decoded, used): (Attrs, usize) = bincode::decode_from_slice(&encoded, config).unwrap();
         assert_eq!(decoded, attrs);
         assert_eq!(used, encoded.len());
     }
@@ -497,7 +498,10 @@ fn empowered_attacks_normalize_without_overwriting_crit() {
         (&[q, q, q][..], &[q, Attack, q, Attack, q, Attack][..]),
         (&[q, e][..], &[q, Attack, e][..]),
         (&[q, Crit, q, Attack][..], &[q, Crit, q, Attack][..]),
-        (&[q, Crit, ComboStep::OnhitMin][..], &[q, Crit, ComboStep::OnhitMin][..]),
+        (
+            &[q, Crit, ComboStep::OnhitMin][..],
+            &[q, Crit, ComboStep::OnhitMin][..],
+        ),
         (
             &[q, Crit, ComboStep::OnhitMin, ComboStep::OnhitMin][..],
             &[Attack, q, Crit, ComboStep::OnhitMin, ComboStep::OnhitMin][..],
@@ -674,9 +678,24 @@ fn attack_only_periodic_abilities_proc_at_their_own_intervals() {
     use ComboStep::{Attack, Crit};
     for (champion, name, ability, interval) in [
         (ChampionId::Gnar, "Gnar", AbilityId::W(AbilityName::Void), 3),
-        (ChampionId::Vayne, "Vayne", AbilityId::W(AbilityName::Void), 3),
-        (ChampionId::TwistedFate, "Twisted Fate", AbilityId::E(AbilityName::Void), 4),
-        (ChampionId::Kennen, "Kennen", AbilityId::W(AbilityName::_1), 5),
+        (
+            ChampionId::Vayne,
+            "Vayne",
+            AbilityId::W(AbilityName::Void),
+            3,
+        ),
+        (
+            ChampionId::TwistedFate,
+            "Twisted Fate",
+            AbilityId::E(AbilityName::Void),
+            4,
+        ),
+        (
+            ChampionId::Kennen,
+            "Kennen",
+            AbilityId::W(AbilityName::_1),
+            5,
+        ),
     ] {
         let input = game(name, &[]);
         let combo = (0..interval * 2)
@@ -702,9 +721,24 @@ fn attack_only_periodic_abilities_proc_at_their_own_intervals() {
 fn guinsoo_advances_onhit_passives_but_not_attack_passives() {
     use ComboStep::Attack;
     for (champion, name, ability, proc_attacks) in [
-        (ChampionId::Gnar, "Gnar", AbilityId::W(AbilityName::Void), &[3, 5, 7, 9][..]),
-        (ChampionId::TwistedFate, "Twisted Fate", AbilityId::E(AbilityName::Void), &[3, 6, 9][..]),
-        (ChampionId::Kennen, "Kennen", AbilityId::W(AbilityName::_1), &[5][..]),
+        (
+            ChampionId::Gnar,
+            "Gnar",
+            AbilityId::W(AbilityName::Void),
+            &[3, 5, 7, 9][..],
+        ),
+        (
+            ChampionId::TwistedFate,
+            "Twisted Fate",
+            AbilityId::E(AbilityName::Void),
+            &[3, 6, 9][..],
+        ),
+        (
+            ChampionId::Kennen,
+            "Kennen",
+            AbilityId::W(AbilityName::_1),
+            &[5][..],
+        ),
     ] {
         let input = game(name, &[ItemId::GuinsoosRageblade]);
         let out = with_combo(&input, &[Attack; 9]).unwrap();
@@ -731,7 +765,10 @@ fn automatic_procs_cannot_be_manually_duplicated() {
     let kraken = Item(ItemId::KrakenSlayer);
     let base = with_combo(&input, &[Attack; 3]).unwrap();
     let explicit = with_combo(&input, &[Attack, Attack, Attack, w, kraken, OnhitMax]).unwrap();
-    assert_eq!(&*explicit.combo, &[Attack, Attack, Attack, w, kraken, OnhitMax]);
+    assert_eq!(
+        &*explicit.combo,
+        &[Attack, Attack, Attack, w, kraken, OnhitMax]
+    );
 
     let a = combo_of(&base);
     let b = combo_of(&explicit);

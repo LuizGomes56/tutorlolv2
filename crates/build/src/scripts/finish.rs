@@ -80,7 +80,11 @@ pub fn eval_items_or_runes(arms: &str, tag: Tag) -> String {
             ctx: &types::Ctx,
             attack_type: types::AttackType
         ) -> [f32; 2] {{
-            match {ltag}_id {{{arms}}}
+            #[allow(unreachable_patterns)]
+            match {ltag}_id {{
+                {arms}
+                _ => [0.0; 2],
+            }}
         }}",
         ltag = tag.enum_name().trim_end_matches("Id").to_lowercase(),
         enum_name = tag.enum_name()

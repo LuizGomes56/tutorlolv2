@@ -157,6 +157,11 @@ pub trait ItemOrRuneExt:
         ]
         .concat();
 
+        // Entities that deal no damage fall into the `_` arm of `*_const_eval`
+        if !deals_damage.contains(&true) {
+            return String::new();
+        }
+
         let functions = self.functions();
 
         let get_arms = |range: Range<_>| {
