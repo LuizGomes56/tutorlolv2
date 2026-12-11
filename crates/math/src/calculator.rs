@@ -426,6 +426,12 @@ impl PlayerStats {
                         formulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level)
                 }
                 RuneId::Health => self.max_health += rules::shards::HEALTH,
+                // Shards are never exceptions: a shard taken twice is listed twice
+                RuneId::AdaptiveForce => *adaptive_force += rules::shards::ADAPTIVE_FORCE,
+                RuneId::AttackSpeed => self.attack_speed += rules::shards::ATTACK_SPEED,
+                RuneId::HealthScaling => {
+                    self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL * level.get() as f32
+                }
                 _ => {}
             }
 
@@ -600,16 +606,6 @@ impl PlayerStats {
 
                         *adaptive_force +=
                             runes::gathering_storm::ADAPTIVE_FORCE_COEFFICIENT * m * (m - 1.0)
-                    }
-                    RuneId::AdaptiveForce => {
-                        *adaptive_force += rules::shards::ADAPTIVE_FORCE * stacks as f32
-                    }
-                    RuneId::AttackSpeed => {
-                        self.attack_speed += rules::shards::ATTACK_SPEED * stacks as f32
-                    }
-                    RuneId::HealthScaling => {
-                        self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL
-                            * (level.get() as u32 * stacks) as f32
                     }
                     _ => {}
                 }

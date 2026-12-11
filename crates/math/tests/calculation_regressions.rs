@@ -726,21 +726,17 @@ fn mega_gnar_uses_melee_rune_stat_scaling() {
 }
 
 #[test]
-fn health_scaling_shard_stacks_when_taken_twice() {
-    let mut input = game(&[], &[RuneId::HealthScaling], &[]);
-    input.active_player.data.level = NonZeroU8::new(18).unwrap();
-    let once = [ValueException::pack_rune_id(RuneId::HealthScaling, 1)];
-    input.active_player.rune_exceptions = &once;
-    let single = calculator(input);
-    let twice = [ValueException::pack_rune_id(RuneId::HealthScaling, 2)];
-    input.active_player.rune_exceptions = &twice;
-    let double = calculator(input);
-    // Each shard grants 10 health per level.
-    close(
-        double.current_player.current_stats.max_health
-            - single.current_player.current_stats.max_health,
-        180.0,
-    );
+fn shards_count_once_per_listed_copy() {
+    let health = |runes: &'static [RuneId]| {
+        let input = game(&[], runes, &[]);
+        calculator(input).current_player.current_stats.max_health
+    };
+    let none = health(&[]);
+
+    // 10 health per level at level 18, for each copy, without any exception
+    close(health(&[RuneId::HealthScaling]) - none, 180.0);
+    close(health(&[RuneId::HealthScaling; 2]) - none, 360.0);
+    close(health(&[RuneId::HealthScaling; 5]) - none, 900.0);
 }
 
 #[test]
@@ -1586,4 +1582,86 @@ fn camille_q_recast_splits_the_whole_attack_into_true_damage_by_level() {
     // Capped at level 16
     close(camille_qmax(&ctx(16.0)), total);
     close(camille_qmax(&ctx(18.0)), total);
+}
+
+#[test]
+fn rock_solid_reduces_attacks_by_15_up_to_a_fifth() {
+    // Explicit stats keep the armor equal, so Warden's Mail only adds Rock Solid.
+    // A high armor makes the hit small enough for the 20% cap
+    for armor in [30.0, 3000.0] {
+        let enemy = |items: &'static [ItemId]| InputMinData {
+            champion_id: ChampionId::Aatrox,
+            level: NonZeroU8::new(18).unwrap(),
+            items,
+            stats: Some(EnemyStats {
+                armor,
+                current_health: 3000.0,
+                magic_resist: 30.0,
+                max_health: 3000.0,
+            }),
+            ..Default::default()
+        };
+        let plain = [enemy(&[])];
+        let warden = [enemy(&[ItemId::WardensMail])];
+
+        let plain = calculator(game(&[], &[], &plain));
+        let warden = calculator(game(&[], &[], &warden));
+
+        let before = plain.enemy_damages(0).attacks;
+        let after = warden.enemy_damages(0).attacks;
+
+        for (before, after) in [
+            (before.basic_attack, after.basic_attack),
+            (before.critical_strike, after.critical_strike),
+        ] {
+            let d = before as f32;
+            let expected = (d - 15.0).max(d * 0.8);
+
+            assert!(
+                (after as f32 - expected).abs() <= 1.0,
+                "{armor}: {before} -> {after}"
+            );
+        }
+    }
+}
+
+#[test]
+fn steelcaps_and_randuin_reduce_attacks() {
+    let enemy = |items: &'static [ItemId]| InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        items,
+        stats: Some(EnemyStats {
+            armor: 30.0,
+            current_health: 3000.0,
+            magic_resist: 30.0,
+            max_health: 3000.0,
+        }),
+        ..Default::default()
+    };
+    let attacks = |items: &'static [ItemId]| {
+        let enemies = [enemy(items)];
+        calculator(game(&[], &[], &enemies))
+            .enemy_damages(0)
+            .attacks
+    };
+    let near = |actual: i32, expected: f32| {
+        assert!(
+            (actual as f32 - expected).abs() <= 1.0,
+            "{actual} != {expected}"
+        )
+    };
+
+    let plain = attacks(&[]);
+    let steelcaps = attacks(&[ItemId::PlatedSteelcaps]);
+    let randuin = attacks(&[ItemId::RanduinsOmen]);
+    let both = attacks(&[ItemId::PlatedSteelcaps, ItemId::RanduinsOmen]);
+    let (attack, crit) = (plain.basic_attack as f32, plain.critical_strike as f32);
+
+    near(steelcaps.basic_attack, attack * 0.9);
+    near(steelcaps.critical_strike, crit * 0.9);
+    // Randuin's Omen only reduces critical strikes
+    near(randuin.basic_attack, attack);
+    near(randuin.critical_strike, crit * 0.7);
+    near(both.critical_strike, crit * 0.9 * 0.7);
 }

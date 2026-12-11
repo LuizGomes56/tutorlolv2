@@ -1539,8 +1539,12 @@ impl Attacks {
     /// the multipliers of `ctx`. A critical strike multiplies the whole attack
     pub fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, basic_attack: Closure) -> Self {
         let basic_attack = basic_attack(ctx);
-        let critical_strike = (basic_attack * ctx.crit_damage() / 100.0) as i32;
-        let basic_attack = basic_attack as i32;
+
+        // The target's items reduce each hit as a whole, after the crit multiplier
+        let critical_strike =
+            ctx.attack_taken(basic_attack * ctx.crit_damage() / 100.0, true) as i32;
+
+        let basic_attack = ctx.attack_taken(basic_attack, false) as i32;
 
         onhit_damage.minimum_damage += basic_attack;
         onhit_damage.maximum_damage += critical_strike;

@@ -573,8 +573,14 @@ impl ComboSource<'_> {
             // When crit chance is near 100%, it is sound to consider that this arm
             // should be replaced with [`ComboStep::Crit`], but I'll leave it for the
             // UI to hide the Basic Attack selector instead
-            ComboStep::Attack => (attack(), true, true, true),
-            ComboStep::Crit => (attack() * ctx.crit_damage() / 100.0, true, true, true),
+            // The target's items reduce each hit as a whole, after the crit multiplier
+            ComboStep::Attack => (ctx.attack_taken(attack(), false), true, true, true),
+            ComboStep::Crit => (
+                ctx.attack_taken(attack() * ctx.crit_damage() / 100.0, true),
+                true,
+                true,
+                true,
+            ),
             // The implied attack deals the every-hit part
             ComboStep::OnhitMin => (0.0, false, false, false),
             ComboStep::OnhitMax => {

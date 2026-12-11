@@ -495,6 +495,10 @@ impl Ctx {
     /// Items with Rock Solid passive give up to 20% damage reduction
     pub const ROCKSOLID_PROTECTION: f32 = 0.8;
 
+    /// Rock Solid reduces each basic attack by this much, up to
+    /// [`Self::ROCKSOLID_PROTECTION`]
+    pub const ROCKSOLID_FLAT_REDUCTION: f32 = 15.0;
+
     const fn select(&self, flag: u8, value: f32) -> f32 {
         if self.flags.contains(flag) {
             value
@@ -524,6 +528,29 @@ impl Ctx {
 
     pub const fn rocksolid_effect(&self) -> f32 {
         self.select(CtxFlags::ROCKSOLID, Self::ROCKSOLID_PROTECTION)
+    }
+
+    /// Post-mitigation damage of one basic attack, or a critical strike if `crit`,
+    /// after the target's items: Plated Steelcaps on every attack, Randuin's Omen
+    /// on critical strikes, then Rock Solid. Rock Solid reduces by
+    /// [`Self::ROCKSOLID_FLAT_REDUCTION`], but by no more than 20%, after the other
+    /// modifiers and once per cast instance, so `damage` is the whole attack
+    pub const fn attack_taken(&self, damage: f32, crit: bool) -> f32 {
+        let mut damage = damage * self.steelcaps_effect();
+
+        if crit {
+            damage *= self.randuin_effect();
+        }
+
+        match self.flags.contains(CtxFlags::ROCKSOLID) {
+            // Only Warden's Mail has Rock Solid, rarely built and lost once it
+            // upgrades into Frozen Heart or Randuin's Omen
+            true => {
+                core::hint::cold_path();
+                (damage - Self::ROCKSOLID_FLAT_REDUCTION).max(damage * Self::ROCKSOLID_PROTECTION)
+            }
+            false => damage,
+        }
     }
 
     /// Every multiplier of physical damage on this row: the enemy's armor, items,

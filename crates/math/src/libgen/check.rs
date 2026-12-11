@@ -48,6 +48,14 @@ const _: () = {
         ),
         "Ctx::ROCKSOLID_PROTECTION differs from Warden's Mail in the wiki"
     );
+
+    assert!(
+        same(
+            Ctx::ROCKSOLID_FLAT_REDUCTION,
+            wardens_mail::ROCK_SOLID_FLAT_REDUCTION
+        ),
+        "Ctx::ROCKSOLID_FLAT_REDUCTION differs from Warden's Mail in the wiki"
+    );
 };
 
 /// Stats that [`types::GameMap`] grants can't read the wiki from its crate either
