@@ -97,6 +97,7 @@ async fn game_fetch(
 
 #[component]
 pub fn Calculator() -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let player = use_reducer(Player::default);
     let enemies = use_reducer(Enemies::default);
     let dragons = use_reducer(Dragons::default);
@@ -238,14 +239,20 @@ pub fn Calculator() -> Html {
                 items_meta,
                 runes_meta,
             } = data;
-            let attack_cells = current_player.current_stats.attack_cells();
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                player.abilities,
+            )
+            .with_hidden(hidden_columns.hidden);
 
             html! {
                 <>
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
-                                {attack_cells}
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
                                 {runes_meta}
@@ -261,7 +268,7 @@ pub fn Calculator() -> Html {
                                             runes_meta,
                                             None
                                         )
-                                        .with_attack_cells(attack_cells);
+                                        .with_columns(column_filter);
 
                                         let enemy_id = enemy.champion_id;
 
@@ -305,7 +312,9 @@ pub fn Calculator() -> Html {
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
-                                {attack_cells}
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
                                 skip={1}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
@@ -323,7 +332,7 @@ pub fn Calculator() -> Html {
                                             runes_meta,
                                             None
                                         )
-                                        .with_attack_cells(attack_cells);
+                                        .with_columns(column_filter);
 
                                         html! {
                                             <tr>

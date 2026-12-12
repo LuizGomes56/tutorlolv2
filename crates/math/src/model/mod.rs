@@ -11,6 +11,7 @@
 use {
     crate::{
         ChampionId, ItemId, RuneId,
+        bitset::{BitSetArray, sizeof_bitset},
         libgen::{L_MSTR, L_TWRD, items},
     },
     alloc::boxed::Box,
@@ -444,48 +445,207 @@ pub struct Attacks {
     pub onhit_damage: RangeDamage,
 }
 
-/// Which cells of [`Attacks`] can happen with a critical strike chance. A
-/// critical strike can't happen at `0%`, and a regular basic attack can't
-/// happen at (nearly) `100%`
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub struct AttackCells {
-    pub basic_attack: bool,
-    pub critical_strike: bool,
+/// One column of a damage table. The user hides columns by what they are, not
+/// by position, since positions shift with the champion, items and runes
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
+)]
+pub enum Column {
+    BasicAttack,
+    CriticalStrike,
+    Onhit,
+    /// A merged cell is the column of its first ability, see `merge_data`
+    Ability(AbilityId),
+    Item(ItemId),
+    Rune(RuneId),
 }
 
-impl AttackCells {
-    /// Shows every cell, when the critical strike chance is not known
-    pub const ALL: Self = Self {
-        basic_attack: true,
-        critical_strike: true,
-    };
+impl Column {
+    const ATTACKS: u32 = 3;
+    const NAMES: u32 = <AbilityName as strum::VariantNames>::VARIANTS.len() as u32;
+    const ITEMS: u32 = Self::ATTACKS + 5 * Self::NAMES;
+    const RUNES: u32 = Self::ITEMS + ItemId::COUNT as u32;
 
+    /// Number of columns, see [`Self::index`]
+    pub const COUNT: usize = Self::RUNES as usize + RuneId::COUNT;
+
+    /// Position of this column in a [`ColumnSet`]. Positions are not stable
+    /// between patches, as a new item shifts the others: never save them
+    pub const fn index(self) -> u32 {
+        match self {
+            Self::BasicAttack => 0,
+            Self::CriticalStrike => 1,
+            Self::Onhit => 2,
+            Self::Ability(ability_id) => {
+                let (key, name) = match ability_id {
+                    AbilityId::P(name) => (0, name),
+                    AbilityId::Q(name) => (1, name),
+                    AbilityId::W(name) => (2, name),
+                    AbilityId::E(name) => (3, name),
+                    AbilityId::R(name) => (4, name),
+                };
+
+                Self::ATTACKS + key * Self::NAMES + name as u32
+            }
+            Self::Item(item_id) => Self::ITEMS + item_id as u32,
+            Self::Rune(rune_id) => Self::RUNES + rune_id as u32,
+        }
+    }
+
+    /// The column at `index`, see [`Self::index`]
+    pub const fn from_index(index: u32) -> Option<Self> {
+        Some(match index {
+            0 => Self::BasicAttack,
+            1 => Self::CriticalStrike,
+            2 => Self::Onhit,
+            _ if index < Self::ITEMS => {
+                let offset = index - Self::ATTACKS;
+                let Some(name) = AbilityName::from_repr((offset % Self::NAMES) as u8) else {
+                    return None;
+                };
+
+                Self::Ability(match offset / Self::NAMES {
+                    0 => AbilityId::P(name),
+                    1 => AbilityId::Q(name),
+                    2 => AbilityId::W(name),
+                    3 => AbilityId::E(name),
+                    _ => AbilityId::R(name),
+                })
+            }
+            _ if index < Self::RUNES => match ItemId::from_repr((index - Self::ITEMS) as u16) {
+                Some(item_id) => Self::Item(item_id),
+                None => return None,
+            },
+            _ if index as usize >= Self::COUNT => return None,
+            _ => match RuneId::from_repr((index - Self::RUNES) as u8) {
+                Some(rune_id) => Self::Rune(rune_id),
+                None => return None,
+            },
+        })
+    }
+}
+
+/// A set of [`Column`]s that does not allocate. It is saved as its columns, as a
+/// `BTreeSet<Column>` would be, so a new patch reorders nothing that was saved
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct ColumnSet(BitSetArray<{ sizeof_bitset(Column::COUNT) }>);
+
+impl ColumnSet {
+    pub const EMPTY: Self = Self(BitSetArray::EMPTY);
+
+    /// Whether `column` was not in the set already
+    pub const fn insert(&mut self, column: Column) -> bool {
+        self.0.insert_const(column.index())
+    }
+
+    pub const fn contains(&self, column: Column) -> bool {
+        self.0.contains_const(column.index())
+    }
+
+    pub const fn len(&self) -> usize {
+        self.0.count_const() as usize
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty_const()
+    }
+
+    /// The columns of the set, in the order of [`Column`]
+    pub fn iter(&self) -> impl Iterator<Item = Column> + '_ {
+        self.0.iter_const().filter_map(Column::from_index)
+    }
+}
+
+impl FromIterator<Column> for ColumnSet {
+    fn from_iter<I: IntoIterator<Item = Column>>(iter: I) -> Self {
+        let mut set = Self::EMPTY;
+
+        iter.into_iter().for_each(|column| {
+            set.insert(column);
+        });
+
+        set
+    }
+}
+
+impl Encode for ColumnSet {
+    fn encode<E: bincode::enc::Encoder>(
+        &self,
+        encoder: &mut E,
+    ) -> Result<(), bincode::error::EncodeError> {
+        (self.len() as u64).encode(encoder)?;
+
+        self.iter().try_for_each(|column| column.encode(encoder))
+    }
+}
+
+impl<Context> Decode<Context> for ColumnSet {
+    fn decode<D: bincode::de::Decoder<Context = Context>>(
+        decoder: &mut D,
+    ) -> Result<Self, bincode::error::DecodeError> {
+        let len = u64::decode(decoder)?;
+        let mut set = Self::EMPTY;
+
+        for _ in 0..len {
+            set.insert(Column::decode(decoder)?);
+        }
+
+        Ok(set)
+    }
+}
+
+bincode::impl_borrow_decode!(ColumnSet);
+
+/// Which columns of a damage table are shown: the ones the user hid are not,
+/// and neither are the ones that can't happen. A critical strike can't happen
+/// at `0%` crit chance, a regular basic attack can't at (nearly) `100%`, and an
+/// ability can't at level `0`
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ColumnFilter {
+    /// Critical strike chance in `0..100`, see `PlayerStats::base100`. `None`
+    /// when it is not known, which shows both attacks
+    pub crit_chance: Option<f32>,
+    /// `None` when they are not known, which shows every ability
+    pub ability_levels: Option<AbilityLevels>,
+    /// Columns the user hid
+    pub hidden: ColumnSet,
+}
+
+impl ColumnFilter {
     /// From this chance on, a regular basic attack is treated as impossible
     pub const CERTAIN_CRIT_CHANCE: f32 = 99.0;
 
-    /// `crit_chance` is in `0..100`, see `PlayerStats::base100`
-    pub const fn new(crit_chance: f32) -> Self {
+    pub const fn new(crit_chance: f32, ability_levels: AbilityLevels) -> Self {
         Self {
-            basic_attack: crit_chance < Self::CERTAIN_CRIT_CHANCE,
-            critical_strike: crit_chance > 0.0,
+            crit_chance: Some(crit_chance),
+            ability_levels: Some(ability_levels),
+            hidden: ColumnSet::EMPTY,
         }
     }
 
-    /// Whether the `i`-th cell of [`Attacks`] is shown, in the order
-    /// basic attack, critical strike and onhit
-    pub const fn shows(&self, i: usize) -> bool {
-        match i {
-            0 => self.basic_attack,
-            1 => self.critical_strike,
+    pub const fn with_hidden(mut self, hidden: ColumnSet) -> Self {
+        self.hidden = hidden;
+        self
+    }
+
+    /// Whether `column` can happen, regardless of what the user hid
+    pub const fn can_happen(&self, column: Column) -> bool {
+        match (column, self.crit_chance, self.ability_levels) {
+            (Column::BasicAttack, Some(crit_chance), _) => crit_chance < Self::CERTAIN_CRIT_CHANCE,
+            (Column::CriticalStrike, Some(crit_chance), _) => crit_chance > 0.0,
+            (Column::Ability(ability_id), _, Some(levels)) => match ability_id {
+                AbilityId::P(_) => true,
+                AbilityId::Q(_) => levels.q > 0,
+                AbilityId::W(_) => levels.w > 0,
+                AbilityId::E(_) => levels.e > 0,
+                AbilityId::R(_) => levels.r > 0,
+            },
             _ => true,
         }
     }
-}
 
-impl PlayerStats {
-    /// Cells of [`Attacks`] that can happen with this critical strike chance
-    pub const fn attack_cells(&self) -> AttackCells {
-        AttackCells::new(self.crit_chance)
+    pub const fn shows(&self, column: Column) -> bool {
+        self.can_happen(column) && !self.hidden.contains(column)
     }
 }
 

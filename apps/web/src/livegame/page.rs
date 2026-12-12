@@ -107,6 +107,7 @@ pub struct LivegameViewProps {
 
 #[component]
 pub fn LivegameView(props: &LivegameViewProps) -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let stack = use_reducer(Stack::default);
     let stack_push = Stack::use_push(&stack);
     use_combo_sync(&stack, &props.combo);
@@ -177,7 +178,11 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
             };
 
             let champion_id = current_player.champion_id;
-            let attack_cells = current_player.current_stats.attack_cells();
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                ability_levels,
+            )
+            .with_hidden(hidden_columns.hidden);
             // A new game may not have the selected candidate
             let siml_index = siml_item
                 .and_then(|item| data.siml_items.iter().position(|&v| v == item))
@@ -223,7 +228,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                             runes_meta,
                             None,
                         )
-                        .with_attack_cells(attack_cells),
+                        .with_columns(column_filter),
                         data.enemy_damages(e).ctx,
                     )
                 })
@@ -244,7 +249,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                                 runes_meta,
                                 Some(data.enemy_damages(e)),
                             )
-                            .with_attack_cells(attack_cells),
+                            .with_columns(column_filter),
                             data.enemy_damages(e).ctx,
                         )
                     })
@@ -339,7 +344,9 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                     </div>
                     <table class={classes!("data-table")}>
                         <TableHeader
-                            {attack_cells}
+                            columns={column_filter}
+                            on_hide={hidden_columns.hide.clone()}
+                            on_show_all={hidden_columns.show_all.clone()}
                             {champion_id}
                             items_meta={&siml_items_meta}
                             {runes_meta}
@@ -380,7 +387,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                     )}>
                         <div class={classes!("box", "overflow-auto")}>
                             <table class={classes!("data-table")}>
-                                <TableHeader {attack_cells} {champion_id} {items_meta} {runes_meta} />
+                                <TableHeader columns={column_filter} on_hide={hidden_columns.hide.clone()} on_show_all={hidden_columns.show_all.clone()} {champion_id} {items_meta} {runes_meta} />
                                 <tbody>{ damages }</tbody>
                             </table>
                         </div>

@@ -5,7 +5,7 @@ use crate::{
 use math::{
     AdaptiveType, ChampionId, Ctx, CtxVar, DamageType, EntityId, EntityKind, ItemId, RuneId,
     TypeMetadata, ValueId,
-    model::{AttackCells, Attacks, Damages, OutputEnemy},
+    model::{Attacks, Column, ColumnFilter, Damages, OutputEnemy},
 };
 use yew::prelude::*;
 
@@ -35,6 +35,7 @@ impl Victim for Enemy {
 }
 
 pub struct Cell {
+    column: Column,
     damage_type: DamageType,
     min_dmg: i32,
     max_dmg: Option<i32>,
@@ -83,6 +84,7 @@ impl Cell {
             idents,
             docs,
             diff,
+            ..
         } = self;
 
         let data_idents = hover::encode_idents(idents, ctx);
@@ -123,7 +125,7 @@ pub struct DamageRenderer<'a> {
     pub items_meta: &'a [TypeMetadata<ItemId>],
     pub runes_meta: &'a [TypeMetadata<RuneId>],
     pub other: Option<Damages<'a>>,
-    pub attack_cells: AttackCells,
+    pub columns: ColumnFilter,
     pub cells: Vec<Cell>,
 }
 
@@ -149,17 +151,14 @@ impl<'a> DamageRenderer<'a> {
             items_meta,
             runes_meta,
             other,
-            attack_cells: AttackCells::ALL,
+            columns: ColumnFilter::default(),
             cells: Vec::<Cell>::with_capacity(len),
         }
     }
 
-    /// Hides the attack cells that can't happen, see [`AttackCells`]
-    pub fn with_attack_cells(self, attack_cells: AttackCells) -> Self {
-        Self {
-            attack_cells,
-            ..self
-        }
+    /// Hides the columns that can't happen or that the user hid, see [`ColumnFilter`]
+    pub fn with_columns(self, columns: ColumnFilter) -> Self {
+        Self { columns, ..self }
     }
 
     pub const BASE_CELLS: usize = 3;
@@ -205,6 +204,7 @@ impl<'a> DamageRenderer<'a> {
 
         let data = [
             Cell {
+                column: Column::BasicAttack,
                 damage_type: DamageType::Physical,
                 min_dmg: basic_attack,
                 max_dmg: None,
@@ -213,6 +213,7 @@ impl<'a> DamageRenderer<'a> {
                 diff: other.map(|o| (basic_attack - o.attacks.basic_attack, None)),
             },
             Cell {
+                column: Column::CriticalStrike,
                 damage_type: DamageType::Physical,
                 min_dmg: critical_strike,
                 max_dmg: None,
@@ -221,6 +222,7 @@ impl<'a> DamageRenderer<'a> {
                 diff: other.map(|o| (critical_strike - o.attacks.critical_strike, None)),
             },
             Cell {
+                column: Column::Onhit,
                 damage_type: DamageType::Mixed,
                 min_dmg: onhit_damage.minimum_damage,
                 max_dmg: Some(onhit_damage.maximum_damage),
@@ -299,6 +301,7 @@ impl<'a> DamageRenderer<'a> {
             let idents = ability_idents[i];
 
             cells.push(Cell {
+                column: Column::Ability(meta.kind),
                 damage_type: meta.damage_type,
                 min_dmg: damages[i],
                 max_dmg: None,
@@ -339,6 +342,11 @@ impl<'a> DamageRenderer<'a> {
             let id = meta.kind;
 
             cells.push(Cell {
+                column: match id.entity() {
+                    EntityId::Item(item) => Column::Item(item),
+                    EntityId::Rune(rune) => Column::Rune(rune),
+                    EntityId::Champion(_) => unreachable!(),
+                },
                 damage_type: meta.damage_type,
                 min_dmg,
                 max_dmg: Some(max_dmg),
@@ -376,7 +384,7 @@ impl<'a> DamageRenderer<'a> {
             damages,
             cells,
             adaptive_type,
-            attack_cells,
+            columns,
             ..
         } = self;
 
@@ -384,9 +392,8 @@ impl<'a> DamageRenderer<'a> {
 
         cells
             .into_iter()
-            .enumerate()
-            .filter(|&(i, _)| attack_cells.shows(i))
-            .map(|(_, cell)| cell.render(&damages.ctx, adaptive_type))
+            .filter(|cell| columns.shows(cell.column))
+            .map(|cell| cell.render(&damages.ctx, adaptive_type))
             .collect::<Html>()
     }
 }
@@ -435,6 +442,7 @@ mod adaptive_color_tests {
                 DamageType::Unspecified,
             ] {
                 let cell = Cell {
+                    column: Column::BasicAttack,
                     damage_type,
                     min_dmg: 100,
                     max_dmg: None,

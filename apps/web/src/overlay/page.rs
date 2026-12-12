@@ -51,6 +51,7 @@ impl yew::Reducible for Panel {
 
 #[component]
 pub fn Overlay() -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let game_data = use_state(|| Err::<Game, _>(Loading.into()));
     let enemy_index = use_state(|| 0);
     let enemy_count = use_state(|| 0);
@@ -154,7 +155,11 @@ pub fn Overlay() -> Html {
             } = data;
 
             let champion_id = current_player.champion_id;
-            let attack_cells = current_player.current_stats.attack_cells();
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                data.ability_levels,
+            )
+            .with_hidden(hidden_columns.hidden);
             let selected_index = if *enemy_index < enemies.len() {
                 *enemy_index
             } else {
@@ -174,7 +179,7 @@ pub fn Overlay() -> Html {
                             runes_meta,
                             None,
                         )
-                        .with_attack_cells(attack_cells);
+                        .with_columns(column_filter);
 
                         let enemy_id = enemy.champion_id;
 
@@ -231,7 +236,9 @@ pub fn Overlay() -> Html {
                             <div class={classes!("overflow-auto", "w-fit", "origin-top-left")}>
                                 <table class={classes!("data-table", "overlay")}>
                                     <TableHeader
-                                        {attack_cells}
+                                        columns={column_filter}
+                                        on_hide={hidden_columns.hide.clone()}
+                                        on_show_all={hidden_columns.show_all.clone()}
                                         {champion_id}
                                         {items_meta}
                                         {runes_meta}

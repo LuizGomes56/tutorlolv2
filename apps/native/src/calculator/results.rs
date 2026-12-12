@@ -7,20 +7,25 @@
 //! reuses the previous frame's layout and paint until [`DamageTables::set_game`] notifies it.
 use crate::{
     components::{
-        box_shadow, docs,
+        box_shadow,
+        columns::HiddenColumns,
+        docs,
         hover_docs::{self, HoverDocsExt},
         image::{Entry, image, monster_image},
-        tables::{Cell, Column, ROW_HEIGHT, damage_columns, empty_table, table, turret_columns},
+        tables::{
+            Cell, Column, ROW_HEIGHT, damage_columns, empty_table, show_all_cell, table,
+            turret_columns,
+        },
     },
     theme,
 };
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, EventEmitter, IntoElement, ParentElement, Pixels,
-    Render, StyleRefinement, Styled, Window, div, prelude::*, px, rgb,
+    Render, StyleRefinement, Styled, Subscription, Window, div, prelude::*, px, rgb,
 };
 use math::{
     CtxVar, L_MSTR,
-    model::{Damages, OutputGame},
+    model::{AbilityLevels, ColumnFilter, Damages, OutputGame},
 };
 use std::rc::Rc;
 
@@ -33,17 +38,34 @@ const MONSTER_PLACEHOLDER_ROWS: usize = 7;
 /// A click on an enemy's portrait, which selects it in the enemy panel.
 pub struct SelectEnemy(pub usize);
 
-#[derive(Default)]
 pub struct DamageTables {
     /// The last successful result. `None` shows the placeholders.
     game: Option<Rc<OutputGame>>,
+    /// The player's ability levels of that result: a level `0` ability has no column
+    abilities: AbilityLevels,
+    /// Hiding a column redraws the tables, see [`HiddenColumns`]
+    _columns: Subscription,
 }
 
 impl EventEmitter<SelectEnemy> for DamageTables {}
 
 impl DamageTables {
-    pub fn set_game(&mut self, game: Option<Rc<OutputGame>>, cx: &mut Context<Self>) {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            game: None,
+            abilities: AbilityLevels::default(),
+            _columns: cx.observe_global::<HiddenColumns>(|_, cx| cx.notify()),
+        }
+    }
+
+    pub fn set_game(
+        &mut self,
+        game: Option<Rc<OutputGame>>,
+        abilities: AbilityLevels,
+        cx: &mut Context<Self>,
+    ) {
         self.game = game;
+        self.abilities = abilities;
         cx.notify();
     }
 
@@ -82,6 +104,11 @@ impl DamageTables {
 
         let player = &game.current_player;
         let damages = &game.damages;
+        let filter = HiddenColumns::filter(
+            ColumnFilter::new(player.current_stats.crit_chance, self.abilities),
+            cx,
+        );
+        let hidden = HiddenColumns::count(cx);
         let enemy_rows = (0..game.enemies.len())
             .map(|i| damages.row(L_MSTR + i))
             .collect::<Vec<Damages<'_>>>();
@@ -90,7 +117,7 @@ impl DamageTables {
             &enemy_rows,
             player.champion_id,
             player.adaptive_type,
-            player.current_stats.attack_cells(),
+            &filter,
             &game.items_meta,
             &game.runes_meta,
         );
@@ -121,7 +148,7 @@ impl DamageTables {
         enemy_columns.insert(
             0,
             Column {
-                header: Cell::empty(),
+                header: show_all_cell(hidden),
                 cells: portraits,
             },
         );
@@ -137,7 +164,7 @@ impl DamageTables {
             &monster_rows,
             player.champion_id,
             player.adaptive_type,
-            player.current_stats.attack_cells(),
+            &filter,
             &game.items_meta,
             &game.runes_meta,
         );
@@ -148,7 +175,7 @@ impl DamageTables {
         monster_columns.insert(
             0,
             Column {
-                header: Cell::empty(),
+                header: show_all_cell(hidden),
                 cells: monster_groups
                     .iter()
                     .map(|group| {

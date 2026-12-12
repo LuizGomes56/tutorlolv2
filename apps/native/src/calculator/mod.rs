@@ -101,7 +101,7 @@ impl Calculator {
 
         let player_selector = cx.new(|cx| Selector::banner(player.data.champion_id, cx));
         let enemy_selector = cx.new(|cx| Selector::banner(enemies[0].champion_id, cx));
-        let tables = cx.new(|_| DamageTables::default());
+        let tables = cx.new(DamageTables::new);
         let stack = cx.new(|_| StackPanel::new(true));
 
         let subscriptions = [
@@ -194,12 +194,13 @@ impl Calculator {
         };
 
         self.game = game.clone();
+        let abilities = self.player.abilities;
         self.stack.update(cx, |stack, cx| {
             stack.set_game(game.clone().map(|game| game as Rc<dyn StackGame>), cx)
         });
 
         self.tables
-            .update(cx, |tables, cx| tables.set_game(game, cx));
+            .update(cx, |tables, cx| tables.set_game(game, abilities, cx));
 
         cx.notify();
     }
