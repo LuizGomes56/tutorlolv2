@@ -2,10 +2,19 @@ use super::*;
 
 impl Generator for Zeri {
     fn generate(&mut self) -> MayFail {
+        // Critical strikes with Infinity Edge, whose critical damage raises them by
+        // a constant ratio. Read through `InfinityEdge`, 1 when it is owned, see
+        // `Ctx::infinity_edge`
+        let q_ie_crit = self.value("Total Infinity Edge Damage", Key::Q)?;
+        let w_ie_crit = self.value("Infinity Edge Damage", Key::W)?;
+
         self.take_nth("Innate", 0, P(Min))?
             .take_nth("Innate", 2, P(Max))?
             .damage_type(P(Max), Magic)
             .take("Total Critical Strike Damage", Q(_1))?
+            .edit(Q(_1), |crit| {
+                f![(crit) + ((q_ie_crit) - (crit)) * InfinityEdge]
+            })
             .role(Q(_1), AttackRole::IsAttack)
             .take("Physical Damage per Hit", Q(Min))?
             .role(Q(Min), AttackRole::IsAttack)
@@ -13,9 +22,11 @@ impl Generator for Zeri {
             .role(Q(Max), AttackRole::IsAttack)
             .take("Physical Damage", W(Void))?
             .take("Critical Strike Damage", W(_1))?
-            .take("Infinity Edge Damage", W(_2))?
-            .take("Total Infinity Edge Damage", Q(_2))?
-            .role(Q(_2), AttackRole::IsAttack)
+            // The label names no damage type
+            .damage_type(W(_1), Physical)
+            .edit(W(_1), |crit| {
+                f![(crit) + ((w_ie_crit) - (crit)) * InfinityEdge]
+            })
             .take("Burst Fire Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .damage_type(R(Void), Magic)

@@ -1171,3 +1171,29 @@ fn infinity_edge_raises_garen_critical_spins() {
     assert!((without - 1.3).abs() < 0.02, "{without}");
     assert!((with - 1.39).abs() < 0.02, "{with}");
 }
+
+#[test]
+fn infinity_edge_raises_zeri_critical_strikes() {
+    use AbilityName::{_1, Max, Void};
+
+    // The critical strike over the plain one, without and with Infinity Edge
+    let ratios = |items: &[ItemId]| {
+        let input = game("Zeri", items);
+        let out = with_combo(&input, &[]).unwrap();
+        let damage = |id| ability_damage(&out, ChampionId::Zeri, id) as f32;
+
+        (
+            damage(AbilityId::Q(_1)) / damage(AbilityId::Q(Max)),
+            damage(AbilityId::W(_1)) / damage(AbilityId::W(Void)),
+        )
+    };
+
+    let (q, w) = ratios(&[]);
+    let (q_ie, w_ie) = ratios(&[ItemId::InfinityEdge]);
+
+    assert!((q - 2.0).abs() < 0.03 && (w - 1.5).abs() < 0.03, "{q} {w}");
+    assert!(
+        (q_ie - 2.3).abs() < 0.03 && (w_ie - 1.65).abs() < 0.03,
+        "{q_ie} {w_ie}"
+    );
+}

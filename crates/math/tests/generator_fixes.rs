@@ -99,8 +99,6 @@ fn damage_variants_of_the_wiki_are_generated() {
         (ChampionId::Gwen, AbilityId::Q(_5Max)),
         (ChampionId::Garen, AbilityId::E(_2)),
         (ChampionId::Garen, AbilityId::E(_3)),
-        (ChampionId::Zeri, AbilityId::Q(_2)),
-        (ChampionId::Zeri, AbilityId::W(_2)),
         (ChampionId::Locke, AbilityId::Q(_1)),
         (ChampionId::Locke, AbilityId::Q(_3)),
         (ChampionId::Yunara, AbilityId::Q(_1)),
@@ -129,7 +127,6 @@ fn damage_variants_of_the_wiki_are_generated() {
     );
     more(ChampionId::Garen, AbilityId::E(_2), AbilityId::E(Min));
     more(ChampionId::Garen, AbilityId::E(_3), AbilityId::E(_1));
-    more(ChampionId::Zeri, AbilityId::Q(_2), AbilityId::Q(_1));
     more(ChampionId::Locke, AbilityId::Q(_3), AbilityId::Q(_1));
     more(ChampionId::Pantheon, AbilityId::W(_2), AbilityId::W(_1));
 }
