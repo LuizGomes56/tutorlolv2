@@ -6,8 +6,11 @@ use math::{ChampionId, realtime::realtime, riot::RiotRealtime};
 /// Read at runtime: the fixture is missing, so the tests are ignored until it's
 /// restored at `tests/fixtures/practice_tool.json`
 fn fixture() -> Vec<u8> {
-    std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/practice_tool.json"))
-        .expect("tests/fixtures/practice_tool.json")
+    std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/practice_tool.json"
+    ))
+    .expect("tests/fixtures/practice_tool.json")
 }
 
 #[test]

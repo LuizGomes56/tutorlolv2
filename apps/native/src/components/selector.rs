@@ -7,11 +7,11 @@ use crate::{
     },
     theme,
 };
-use std::rc::Rc;
 use gpui::{
     Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, anchored, deferred, div, prelude::*, px, rems, rgb, uniform_list,
 };
+use std::rc::Rc;
 
 /// `py-0.5` around a `h-6` image.
 const OPTION_HEIGHT: f32 = 28.0;

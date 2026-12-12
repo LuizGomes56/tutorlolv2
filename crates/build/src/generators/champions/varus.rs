@@ -2,7 +2,13 @@ use super::*;
 
 impl Generator for Varus {
     fn generate(&mut self) -> MayFail {
-        self.take("Minimum Physical Damage", Q(Min))?
+        // The most Blight stacks a target holds, which his abilities detonate
+        let [blight_stacks] = self
+            .description(Key::W, "Passive")?
+            .capture(regex!(r"stacking up to (\d+) times"))?;
+
+        self.constant("BLIGHT_MAX_STACKS", blight_stacks)?
+            .take("Minimum Physical Damage", Q(Min))?
             .take("Minimum Reduced Damage", Q(_1Min))?
             .take("Maximum Physical Damage", Q(Max))?
             .take("Maximum Reduced Damage", Q(_1Max))?

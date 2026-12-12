@@ -126,6 +126,14 @@ pub enum Trigger {
     /// that count as attacks. An additional on-hit application is not a new
     /// attack. For example, Kennen's W passive.
     NthAttack(u8),
+    /// The next N basic attacks after the ability is listed, as Shen's Q. In a
+    /// combo, listing the ability empowers them; the listed step itself deals no
+    /// damage
+    NextAttacks(u8),
+    /// On-hit damage over time that later hits only refresh, as Teemo's poison:
+    /// it counts once, on the first on-hit application. Listing it adds one
+    /// more application
+    FirstHit,
     /// Every on-hit application of a critical strike, as the 170% critical
     /// damage of Viego's Blade of the Ruined King. On a critical strike it takes
     /// the place of the `EveryHit` ability of the same key
@@ -137,8 +145,9 @@ pub enum Trigger {
 }
 
 impl Trigger {
-    /// Packs a trigger into five bits. Periodic intervals must be in 2..=10,
-    /// or 2..=8 for `NthAttack`; one-hit effects use `EveryHit` instead.
+    /// Packs a trigger into five bits. Periodic intervals must be in 2..=8, and
+    /// `NextAttacks` in 2..=4; one-hit effects use `EveryHit` or the
+    /// `EmpowersAttack` role instead.
     pub const fn bits(self) -> u8 {
         match self {
             Self::Direct => 0,
@@ -147,9 +156,11 @@ impl Trigger {
             Self::Energized => 3,
             Self::Charged => 4,
 
-            Self::NthHit(n @ 2..=10) => n + 3,
-            Self::NthOnhit(n @ 2..=10) => n + 12,
-            Self::NthAttack(n @ 2..=8) => n + 21,
+            Self::NthHit(n @ 2..=8) => n + 3,
+            Self::NthOnhit(n @ 2..=8) => n + 10,
+            Self::NthAttack(n @ 2..=8) => n + 17,
+            Self::NextAttacks(n @ 2..=4) => n + 24,
+            Self::FirstHit => 29,
             Self::EveryCrit => 30,
             Self::WhileActive => 31,
 
@@ -166,9 +177,11 @@ impl Trigger {
             3 => Self::Energized,
             4 => Self::Charged,
 
-            n @ 5..=13 => Self::NthHit(n - 3),
-            n @ 14..=22 => Self::NthOnhit(n - 12),
-            n @ 23..=29 => Self::NthAttack(n - 21),
+            n @ 5..=11 => Self::NthHit(n - 3),
+            n @ 12..=18 => Self::NthOnhit(n - 10),
+            n @ 19..=25 => Self::NthAttack(n - 17),
+            n @ 26..=28 => Self::NextAttacks(n - 24),
+            29 => Self::FirstHit,
             30 => Self::EveryCrit,
             31 => Self::WhileActive,
 
@@ -189,6 +202,14 @@ impl Trigger {
     /// [`Self::WhileActive`]
     pub const fn is_toggle(self) -> bool {
         matches!(self, Self::WhileActive)
+    }
+
+    /// The attacks listing the effect empowers, see [`Self::NextAttacks`]
+    pub const fn empowered_attacks(self) -> u8 {
+        match self {
+            Self::NextAttacks(n) => n,
+            _ => 0,
+        }
     }
 }
 
@@ -383,9 +404,13 @@ impl Attrs {
     }
 
     /// A manually listed proc implies an attack. Automatically evaluated
-    /// periodic effects never insert an attack by themselves.
+    /// periodic effects never insert an attack by themselves, and neither does a
+    /// listed application of damage over time or an empowerment of the next attacks
     pub const fn implies_attack(self) -> bool {
-        !matches!(self.trigger(), Trigger::Direct) && !self.trigger().is_periodic()
+        !matches!(
+            self.trigger(),
+            Trigger::Direct | Trigger::FirstHit | Trigger::NextAttacks(_)
+        ) && !self.trigger().is_periodic()
     }
 
     /// Guinsoo's Rageblade's Seething Strike applies it twice on every third

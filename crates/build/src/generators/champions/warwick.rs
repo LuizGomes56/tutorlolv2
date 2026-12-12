@@ -6,6 +6,7 @@ impl Generator for Warwick {
             .take("Magic Damage", Q(Void))?
             .take("Total Magic Damage", R(Void))?
             .role(Q(Void), AttackRole::AppliesOnhit)
+            .trigger(P(Void), Trigger::EveryHit)
             .combos([
                 &[Ability(Q(Void)), Attack, Ability(R(Void))],
                 &[

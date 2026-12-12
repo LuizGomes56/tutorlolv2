@@ -12,6 +12,7 @@ impl Generator for KogMaw {
             .map_change(E(Void), "AP ratio")?
             .take("Minimum Magic Damage", R(Min))?
             .take("Maximum Magic Damage", R(Max))?
+            .trigger(W(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(E(Void)),

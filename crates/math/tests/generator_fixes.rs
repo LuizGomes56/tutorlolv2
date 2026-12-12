@@ -69,7 +69,7 @@ fn on_hit_passives_apply_on_every_attack() {
     for (champion_id, passive) in [
         (ChampionId::Gwen, AbilityId::P(Void)),
         (ChampionId::Locke, AbilityId::P(Void)),
-        (ChampionId::Teemo, AbilityId::E(Void)),
+        (ChampionId::Warwick, AbilityId::P(Void)),
         (ChampionId::Varus, AbilityId::W(Void)),
         (ChampionId::Yunara, AbilityId::Q(Void)),
         (ChampionId::Kassadin, AbilityId::W(AbilityName::_1)),

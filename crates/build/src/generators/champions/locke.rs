@@ -16,6 +16,7 @@ impl Generator for Locke {
             .take("Blink Magic Damage", E(_1))?
             .take("Magic Damage", R(Void))?
             .damage_type(R(Void), Magic)
+            .role(E(Min), AttackRole::EmpowersAttack)
             .end()
     }
 }

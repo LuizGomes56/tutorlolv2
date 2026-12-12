@@ -11,6 +11,8 @@ impl Generator for Sion {
             .take("Minimum Physical Damage", R(Min))?
             .take("Maximum Physical Damage", R(Max))?
             .comment(P(Void), "Glory in Death bonus damage on-hit")
+            // After his death
+            .trigger(P(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(R(Max)),

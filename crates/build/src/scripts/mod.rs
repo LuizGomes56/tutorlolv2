@@ -1,12 +1,12 @@
 pub mod batch;
 pub mod champions;
 pub mod finish;
+pub mod gold_value;
 pub mod items;
 pub mod monsters;
 pub mod parentheses;
 pub mod rules;
 pub mod runes;
 pub mod simplify;
-pub mod gold_value;
 pub mod spells;
 pub mod utils;

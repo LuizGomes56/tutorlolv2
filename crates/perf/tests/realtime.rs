@@ -51,10 +51,7 @@ fn seeded_live_workloads_have_exact_teams_and_roundtrip_ids() {
         for game in &corpus.games {
             let result = realtime(game).unwrap();
             assert_eq!(result.enemies.len(), enemies);
-            assert_eq!(
-                result.damages.rows(),
-                enemies * result.rows_per_enemy()
-            );
+            assert_eq!(result.damages.rows(), enemies * result.rows_per_enemy());
             assert_eq!(result.scoreboard.len(), enemies + 5);
             assert_eq!(result.current_player.riot_id, game.active_player.riot_id);
             assert!(

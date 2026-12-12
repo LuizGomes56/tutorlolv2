@@ -6,6 +6,12 @@ impl Generator for Fizz {
             .take("Active Magic Damage", W(Void))?
             .take("Active On-Hit Magic Damage", W(_1))?
             .take("Total Passive Magic Damage", W(_2))?
+            // Each hit renews the rend, which counts once; one of its ticks can be
+            // listed on its own
+            .trigger(W(_2), Trigger::FirstHit)
+            .take("Passive Magic Damage per Tick", W(_3))?
+            // Its active's on-hit damage, for a while
+            .trigger(W(_1), Trigger::WhileActive)
             .take_in("Trickster", "Magic Damage", E(Void))?
             .take("Chomper Damage", R(_1))?
             .take("Guppy Damage", R(Min))?

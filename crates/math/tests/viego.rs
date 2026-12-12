@@ -7,9 +7,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    AbilityId, AbilityName, ChampionId, ItemId, L_MSTR,
-    calculator::calculator_with_combo,
-    model::*,
+    AbilityId, AbilityName, ChampionId, ItemId, L_MSTR, calculator::calculator_with_combo, model::*,
 };
 
 const ATTACK_DAMAGE: f32 = 62.0;

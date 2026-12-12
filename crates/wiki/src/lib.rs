@@ -6,9 +6,11 @@ use {
 
 #[cfg(feature = "avif")]
 pub mod avif;
+pub mod bundle;
 pub mod champions;
 pub mod client;
 pub mod formula;
+pub mod gold_value;
 pub mod items;
 pub mod lock;
 pub mod map_changes;
@@ -19,9 +21,7 @@ pub mod riot;
 pub mod rules;
 pub mod runes;
 pub mod scraper;
-pub mod gold_value;
 pub mod spells;
-pub mod bundle;
 pub mod stats;
 pub mod version;
 pub mod wikitext;

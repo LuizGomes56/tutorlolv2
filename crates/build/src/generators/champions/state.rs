@@ -733,6 +733,34 @@ impl ChampionGenerator {
         }
     }
 
+    /// The basic attacks the description under `heading` of `key` empowers, written
+    /// "next 3 basic attacks" or "next three basic attacks", as Shen's Q
+    pub fn empowered_attacks(&self, key: Key, heading: &str) -> MayFail<u8> {
+        const WORDS: [&str; 5] = ["one", "two", "three", "four", "five"];
+
+        let text = self.description(key, heading)?;
+        let count = regex!(r"next (\w+) basic attacks")
+            .captures(text)
+            .and_then(|captures| {
+                let count = &captures[1];
+
+                count.parse().ok().or_else(|| {
+                    WORDS
+                        .iter()
+                        .position(|word| *word == count)
+                        .map(|index| index as u8 + 1)
+                })
+            });
+
+        count.ok_or_else(|| {
+            format!(
+                "[{}] {key:?}: no empowered attacks in {heading:?}",
+                self.champion_id()
+            )
+            .into()
+        })
+    }
+
     /// Text of the description under `heading` of the ability named `ability`, for
     /// keys whose pages repeat a heading, as the `Active` of Skarner's two Q pages
     pub fn description_in(&self, key: Key, ability: &str, heading: &str) -> MayFail<&str> {

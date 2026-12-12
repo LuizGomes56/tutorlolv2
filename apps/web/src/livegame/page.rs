@@ -331,29 +331,31 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
             };
 
             // Without candidates there is nothing to simulate
-            let siml_box = selected_item.map(|item| html! {
-                <div class={classes!("box", "overflow-auto")}>
-                    <div class={classes!("h-fit", "p-4")}>
-                        <Selector<ItemId>
-                            value={item}
-                            array={data.siml_items.clone()}
-                            callback={siml_item_callback.clone()}
-                            img_class={classes!("w-10", "h-10")}
-                            input_class={classes!("text-xl", "font-medium")}
-                        />
+            let siml_box = selected_item.map(|item| {
+                html! {
+                    <div class={classes!("box", "overflow-auto")}>
+                        <div class={classes!("h-fit", "p-4")}>
+                            <Selector<ItemId>
+                                value={item}
+                                array={data.siml_items.clone()}
+                                callback={siml_item_callback.clone()}
+                                img_class={classes!("w-10", "h-10")}
+                                input_class={classes!("text-xl", "font-medium")}
+                            />
+                        </div>
+                        <table class={classes!("data-table")}>
+                            <TableHeader
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
+                                {champion_id}
+                                items_meta={&siml_items_meta}
+                                {runes_meta}
+                            />
+                            <tbody>{ siml_damages(siml_index) }</tbody>
+                        </table>
                     </div>
-                    <table class={classes!("data-table")}>
-                        <TableHeader
-                            columns={column_filter}
-                            on_hide={hidden_columns.hide.clone()}
-                            on_show_all={hidden_columns.show_all.clone()}
-                            {champion_id}
-                            items_meta={&siml_items_meta}
-                            {runes_meta}
-                        />
-                        <tbody>{ siml_damages(siml_index) }</tbody>
-                    </table>
-                </div>
+                }
             });
 
             html! {

@@ -93,9 +93,16 @@ fn aram_uses_the_main_position() {
 #[test]
 fn gold_efficiency_values_stats_against_the_price() {
     // The wiki prices each stat by a basic item, which is then worth its price
-    for item in [ItemId::LongSword, ItemId::AmplifyingTome, ItemId::RubyCrystal] {
+    for item in [
+        ItemId::LongSword,
+        ItemId::AmplifyingTome,
+        ItemId::RubyCrystal,
+    ] {
         let efficiency = item.gold_efficiency();
-        assert!((0.99..=1.01).contains(&efficiency), "{item:?}: {efficiency}");
+        assert!(
+            (0.99..=1.01).contains(&efficiency),
+            "{item:?}: {efficiency}"
+        );
     }
 
     // Some items' stats are worth more than their price
@@ -114,7 +121,11 @@ fn the_item_ranking_is_sorted_by_score() {
     let ranking = out.item_ranking(0);
 
     assert_eq!(ranking.len(), out.siml_items.len());
-    assert!(ranking.windows(2).all(|pair| pair[0].damage >= pair[1].damage));
+    assert!(
+        ranking
+            .windows(2)
+            .all(|pair| pair[0].damage >= pair[1].damage)
+    );
     assert!(ranking.iter().all(|rank| rank.score == 0));
 }
 

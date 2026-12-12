@@ -175,6 +175,9 @@ fn affine_level_lower_bounds_round_trip_outside_numeric_table_blocks() {
         assert_eq!(render(&source).unwrap(), source.replace("ctx.", ""));
     }
     // Any lower bound, as a damage with a minimum
-    assert_eq!(render("(ctx.level - 1).max(2)").unwrap(), "(level - 1).max(2)");
+    assert_eq!(
+        render("(ctx.level - 1).max(2)").unwrap(),
+        "(level - 1).max(2)"
+    );
     assert!(render("axis.max(0.0)").is_err());
 }

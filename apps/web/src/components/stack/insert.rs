@@ -131,12 +131,13 @@ pub fn StackInsert(props: &StackInsertProps) -> Html {
         section("Abilities", buttons)
     });
 
-    let items = use_memo(
-        (callback.clone(), items_meta.clone()),
-        |(callback, items_meta)| {
-            section("Items", {
-                // Every-hit items apply on each attack, see `StackValue::is_listable`
-                items_meta.iter().enumerate().filter(|(i, metadata)| {
+    let items =
+        use_memo(
+            (callback.clone(), items_meta.clone()),
+            |(callback, items_meta)| {
+                section("Items", {
+                    // Every-hit items apply on each attack, see `StackValue::is_listable`
+                    items_meta.iter().enumerate().filter(|(i, metadata)| {
                     StackValue::Item(i * 2, metadata.kind).is_listable()
                 }).map({
                     let callback = callback.clone();
@@ -162,28 +163,30 @@ pub fn StackInsert(props: &StackInsertProps) -> Html {
                         }
                     }
                 })
-            })
-        },
-    );
+                })
+            },
+        );
 
     let runes = use_memo(
         (callback.clone(), runes_meta.clone()),
         |(callback, runes_meta)| {
             section(
                 "Runes",
-                runes_meta.iter().enumerate().filter(|(i, metadata)| {
-                    StackValue::Rune(i * 2, metadata.kind).is_listable()
-                }).map(|(i, metadata)| {
-                    let id = metadata.kind;
+                runes_meta
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, metadata)| StackValue::Rune(i * 2, metadata.kind).is_listable())
+                    .map(|(i, metadata)| {
+                        let id = metadata.kind;
 
-                    let onclick = {
-                        let callback = callback.clone();
+                        let onclick = {
+                            let callback = callback.clone();
 
-                        Callback::from(move |_| callback.emit(StackValue::Rune(i * 2, id)))
-                    };
+                            Callback::from(move |_| callback.emit(StackValue::Rune(i * 2, id)))
+                        };
 
-                    button(onclick, ImageType::from(id), false)
-                }),
+                        button(onclick, ImageType::from(id), false)
+                    }),
             )
         },
     );

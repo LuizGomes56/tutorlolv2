@@ -87,7 +87,7 @@ impl MonsterCap {
                     "AP" => "ability_power",
                     _ => "stacks",
                 };
-                
+
                 let divisor = match &scaling[2] {
                     "%" => " / 100",
                     _ => "",
@@ -120,7 +120,7 @@ impl MonsterCap {
                         heading,
                         extras: &page.extras,
                     };
-                    
+
                     description.read(text, &mut caps);
                 }
             }
@@ -161,7 +161,7 @@ impl MonsterCap {
                         heading: source,
                         extras: &[],
                     };
-                    
+
                     description.read(&text, &mut found);
 
                     for cap in found {
@@ -385,7 +385,7 @@ impl Description<'_> {
             .collect::<Vec<_>>();
 
         let range = regex!(r"\s+for\s+\d+$").replace(value, "");
-      
+
         numbers.extend(
             range
                 .split(" to ")

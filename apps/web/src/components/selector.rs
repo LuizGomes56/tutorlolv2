@@ -4,9 +4,9 @@ use crate::{
     utils::{EnumCast, hooks::use_clickout, search::contains_ascii_case_insensitive},
 };
 use math::CastId;
+use std::rc::Rc;
 use strum::VariantArray;
 use web_sys::HtmlInputElement;
-use std::rc::Rc;
 use yew::prelude::*;
 
 #[derive(PartialEq, Properties)]

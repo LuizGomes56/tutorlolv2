@@ -2,17 +2,8 @@ use super::*;
 
 impl Generator for Udyr {
     fn generate(&mut self) -> MayFail {
-        // The total is of the attacks the stance empowers
-        let stance = self.description(Key::Q, "Active - Stance")?;
-        let attacks = regex!(r"empowering his next (\w+) basic attacks")
-            .captures(stance)
-            .and_then(|captures| {
-                ["one", "two", "three", "four"]
-                    .iter()
-                    .position(|word| *word == &captures[1])
-            })
-            .map(|index| index as f64 + 1.0)
-            .ok_or("[Udyr] Q: no empowered attack count")?;
+        // The attacks the stance empowers, of which the total is
+        let attacks = self.empowered_attacks(Key::Q, "Active - Stance")?;
 
         // "{{fd|1.5}}% per 100 bonus AD", by the position of its numbers
         let (mode, numbers) = self.map_numbers(Key::Q, "Bonus AD ratio")?;
@@ -28,7 +19,7 @@ impl Generator for Udyr {
                 Q(Max),
                 mode,
                 &[EnemyMaxHealth, BonusAd],
-                attacks * per_100 / 100.0,
+                f64::from(attacks) * per_100 / 100.0,
             )?
             .take("Magic Damage per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?;
@@ -48,6 +39,10 @@ impl Generator for Udyr {
             .damage_type(Q(Void), Physical)
             .damage_type(Q(Min), Physical)
             .damage_type(Q(Max), Physical)
+            // The stance empowers its next attacks, and its on-hit damage lasts a
+            // while
+            .trigger(Q(Min), Trigger::NextAttacks(attacks))
+            .trigger(Q(Void), Trigger::WhileActive)
             .end()
     }
 }

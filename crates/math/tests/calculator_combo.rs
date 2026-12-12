@@ -13,13 +13,13 @@ use math::{
 
 /// Enemies of every input, against which the combo is evaluated
 fn enemies() -> &'static [InputMinData<'static, EnemyStats>] {
-    Box::leak(Box::new(
-        [ChampionId::Garen, ChampionId::Ahri].map(|champion_id| InputMinData {
+    Box::leak(Box::new([ChampionId::Garen, ChampionId::Ahri].map(
+        |champion_id| InputMinData {
             champion_id,
             level: NonZeroU8::new(18).unwrap(),
             ..Default::default()
-        }),
-    ))
+        },
+    )))
 }
 
 fn input(champion_id: ChampionId, items: &'static [ItemId]) -> InputGame<'static> {
@@ -48,7 +48,10 @@ fn input(champion_id: ChampionId, items: &'static [ItemId]) -> InputGame<'static
 fn an_empty_combo_matches_the_calculator() {
     let input = input(ChampionId::Gnar, &[]);
 
-    assert_eq!(calculator_with_combo(input, &[]).unwrap(), calculator(input));
+    assert_eq!(
+        calculator_with_combo(input, &[]).unwrap(),
+        calculator(input)
+    );
 }
 
 #[test]
@@ -70,17 +73,17 @@ fn every_row_has_the_combo_and_its_total() {
         assert_eq!(combo.steps.len(), 3);
         assert!((combo.steps[0] - basic).abs() <= 1, "row {r}");
         assert!((combo.steps[2] - (basic + hyper)).abs() <= 2, "row {r}");
-        assert!((combo.total - combo.steps.iter().sum::<i32>()).abs() <= 3, "row {r}");
+        assert!(
+            (combo.total - combo.steps.iter().sum::<i32>()).abs() <= 3,
+            "row {r}"
+        );
     }
 }
 
 #[test]
 fn invalid_combos_are_rejected() {
     use ComboStep::Item;
-    let error = calculator_with_combo(
-        input(ChampionId::Gnar, &[]),
-        &[Item(ItemId::NashorsTooth)],
-    );
+    let error = calculator_with_combo(input(ChampionId::Gnar, &[]), &[Item(ItemId::NashorsTooth)]);
 
     assert!(matches!(error, Err(ComboError::NotOwned(_))));
 }

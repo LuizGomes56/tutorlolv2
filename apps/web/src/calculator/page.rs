@@ -22,7 +22,9 @@ use {
     },
     math::{
         GameMap, L_TWRD,
-        model::{ComboStep, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy},
+        model::{
+            ComboStep, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy,
+        },
     },
     std::{cell::RefCell, rc::Rc},
     yew::{platform::spawn_local, prelude::*},

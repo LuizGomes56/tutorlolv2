@@ -115,20 +115,23 @@ impl Stack {
         items_meta: &[TypeMetadata<ItemId>],
         runes_meta: &[TypeMetadata<RuneId>],
     ) -> Self {
-        let valid = |entry: &TrayEntry<StackValue>| entry.value.is_listable() && match entry.value {
-            StackValue::Item(slot, item_id) => {
-                items_meta.get(slot / 2).is_some_and(|m| m.kind == item_id)
-                    && (slot % 2 == 0 || item_id.deals_max_damage())
-            }
-            StackValue::Rune(slot, rune_id) => {
-                runes_meta.get(slot / 2).is_some_and(|m| m.kind == rune_id)
-                    && (slot % 2 == 0 || rune_id.deals_max_damage())
-            }
-            StackValue::Ability { slot, ability_id } => {
-                champion_id == self.champion_id
-                    && champion_id.index_of_ability(ability_id) == Some(slot)
-            }
-            _ => true,
+        let valid = |entry: &TrayEntry<StackValue>| {
+            entry.value.is_listable()
+                && match entry.value {
+                    StackValue::Item(slot, item_id) => {
+                        items_meta.get(slot / 2).is_some_and(|m| m.kind == item_id)
+                            && (slot % 2 == 0 || item_id.deals_max_damage())
+                    }
+                    StackValue::Rune(slot, rune_id) => {
+                        runes_meta.get(slot / 2).is_some_and(|m| m.kind == rune_id)
+                            && (slot % 2 == 0 || rune_id.deals_max_damage())
+                    }
+                    StackValue::Ability { slot, ability_id } => {
+                        champion_id == self.champion_id
+                            && champion_id.index_of_ability(ability_id) == Some(slot)
+                    }
+                    _ => true,
+                }
         };
 
         if champion_id == self.champion_id && self.iter().all(|entry| valid(&entry)) {

@@ -2,11 +2,13 @@ use super::*;
 
 impl Generator for XinZhao {
     fn generate(&mut self) -> MayFail {
+        let q_attacks = self.empowered_attacks(Key::Q, "Active")?;
+
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "Determination third stack bonus damage")
             .trigger(P(Void), Trigger::NthHit(3))
             .take("Bonus Physical Damage", Q(Min))?
-            .role(Q(Min), AttackRole::EmpowersAttack)
+            .trigger(Q(Min), Trigger::NextAttacks(q_attacks))
             .take("Total Bonus Physical Damage", Q(Max))?
             .take("Slash Total Physical Damage", W(Min))?
             .take("Total Physical Damage", W(Max))?
@@ -17,7 +19,7 @@ impl Generator for XinZhao {
                 &[
                     Ability(R(Void)),
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Attack,
@@ -28,7 +30,7 @@ impl Generator for XinZhao {
                 &[
                     Ability(E(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Attack,
@@ -39,7 +41,7 @@ impl Generator for XinZhao {
                 ],
                 &[
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Attack,
@@ -53,14 +55,14 @@ impl Generator for XinZhao {
                     Attack,
                     Ability(W(Max)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Attack,
                 ],
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Attack,
