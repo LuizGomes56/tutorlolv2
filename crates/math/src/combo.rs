@@ -126,6 +126,9 @@ pub struct FightState {
     pub stacks: f32,
     /// A counter a hook may keep beside `stacks`, as Kalista's spears
     pub counter: u8,
+    /// The target is marked: the next attack strikes again, see
+    /// [`ChampionId::marked_strike`]
+    pub marked: bool,
 }
 
 /// Cumulative event counts for periodic effects, starting at zero for each row.
@@ -196,6 +199,16 @@ impl ChampionId {
         }
     }
 
+    /// The ability a basic attack against a marked target deals as a second
+    /// strike, which applies on-hit effects again, as Viego's Blade of the
+    /// Ruined King. Abilities mark the target in [`Self::after_step`]
+    pub const fn marked_strike(self) -> Option<AbilityId> {
+        match self {
+            Self::Viego => Some(AbilityId::Q(AbilityName::_2)),
+            _ => None,
+        }
+    }
+
     /// Changes the fight after `step` dealt its damage. Hand-written for the
     /// champions whose `ctx.stacks` count something in the current fight, see
     /// D17 of the combo spec. `damage` is what the step dealt, and `onhit` is
@@ -232,6 +245,11 @@ impl ChampionId {
             // stored, so it pops with all of it, and nothing after it is stored
             (ChampionId::Zed, Ability(AbilityId::R(_)))
             | (ChampionId::Yone, Ability(AbilityId::E(_))) => fight.counter = 1,
+            // His damaging abilities mark the target, see `Self::marked_strike`
+            (
+                ChampionId::Viego,
+                Ability(AbilityId::Q(AbilityName::_1) | AbilityId::W(_) | AbilityId::R(_)),
+            ) if damage > 0.0 => fight.marked = true,
             (ChampionId::Zed | ChampionId::Yone, _) if fight.counter == 0 => fight.stacks += damage,
             _ => {}
         }
@@ -265,7 +283,7 @@ impl ComboSource<'_> {
     fn kind(&self, step: ComboStep) -> Result<StepKind, ComboError> {
         let proc = |attributes: Attrs| match attributes.trigger() {
             trigger if trigger.is_periodic() => Ok(StepKind::Automatic),
-            Trigger::EveryHit => Err(ComboError::EveryHitListed(step)),
+            Trigger::EveryHit | Trigger::EveryCrit => Err(ComboError::EveryHitListed(step)),
             _ if attributes.implies_attack() => Ok(StepKind::Proc),
             _ => Ok(StepKind::Standalone),
         };
@@ -492,9 +510,21 @@ impl ComboSource<'_> {
 
         let count = |attributes: Attrs| before.procs(after, attributes.trigger());
         let (sum, physical) = self.sum_entries(ctx, modifiers, extras, count);
-        let (abilities, abilities_physical) = self.sum_abilities(ctx, modifiers, count);
+        let (abilities, abilities_physical) =
+            self.sum_abilities(ctx, modifiers, |_, attributes| count(attributes));
 
         (sum + abilities, physical || abilities_physical)
+    }
+
+    /// Keys with an `EveryCrit` ability, as bits by `Key`: their `EveryHit`
+    /// ability doesn't apply on critical strikes, see [`Trigger::EveryCrit`]
+    fn crit_keys(&self) -> u8 {
+        self.data
+            .abilities
+            .metadata
+            .iter()
+            .filter(|metadata| matches!(metadata.attributes.trigger(), Trigger::EveryCrit))
+            .fold(0, |keys, metadata| keys | 1 << metadata.kind.as_key() as u8)
     }
 
     /// Damage and whether any contribution is physical, for each available
@@ -504,7 +534,7 @@ impl ComboSource<'_> {
         &self,
         ctx: &Ctx,
         modifiers: &Modifiers,
-        count: impl Fn(Attrs) -> u32,
+        count: impl Fn(AbilityId, Attrs) -> u32,
     ) -> (f32, bool) {
         let mut sum = 0.0;
         let mut physical = false;
@@ -516,7 +546,7 @@ impl ComboSource<'_> {
             .iter()
             .zip(self.data.abilities.closures)
         {
-            let n = count(metadata.attributes);
+            let n = count(metadata.kind, metadata.attributes);
 
             if n == 0 || !self.ability_available(metadata.kind, ctx) {
                 continue;
@@ -699,7 +729,10 @@ impl ComboSource<'_> {
         let mut fight = FightState {
             stacks: ctx.stacks,
             counter: 0,
+            marked: false,
         };
+        let crit_keys = self.crit_keys();
+        let marked_strike = self.champion_id.marked_strike();
 
         let mut health = state.current_stats.current_health;
         let mut total = 0.0;
@@ -798,7 +831,38 @@ impl ComboSource<'_> {
                 && is_attack
                 && (counters.attacks + 1).is_multiple_of(SEETHING_STRIKE_ATTACKS);
 
-            let onhits = if onhit { 1 + seething_strike as u32 } else { 0 };
+            let crit = matches!(attack_step, ComboStep::Crit);
+
+            // An attack against a marked target strikes again, applying on-hit
+            // effects again. The strike critically strikes with the attack
+            let second_strike = match marked_strike {
+                Some(id) if is_attack && fight.marked && self.ability_available(id, &ctx) => {
+                    fight.marked = false;
+
+                    let (strike, strike_physical, _, _) = self.step_damage(
+                        ComboStep::Ability(id),
+                        &ctx,
+                        &modifiers,
+                        (extra_item, consumed),
+                    );
+
+                    damage += match crit {
+                        true => strike * ctx.crit_damage() / 100.0,
+                        false => strike,
+                    };
+
+                    physical |= strike_physical && strike > 0.0;
+
+                    true
+                }
+                _ => false,
+            };
+
+            let onhits = match onhit {
+                true => 1 + seething_strike as u32 + second_strike as u32,
+                false => 0,
+            };
+
             let before = counters;
 
             counters.advance(is_attack, onhits, ability_hits);
@@ -808,9 +872,18 @@ impl ComboSource<'_> {
                 let (entries, entries_physical) =
                     self.sum_entries(&ctx, &modifiers, (extra_item, consumed), every_hit);
 
-                // Champion on-hit passives, as Viego's Blade of the Ruined King
+                // Champion on-hit passives, as Viego's Blade of the Ruined King,
+                // with their critical variant on a critical strike
                 let (abilities, abilities_physical) =
-                    self.sum_abilities(&ctx, &modifiers, every_hit);
+                    self.sum_abilities(&ctx, &modifiers, |id, attributes| {
+                        let has_crit = crit_keys & 1 << id.as_key() as u8 != 0;
+
+                        match attributes.trigger() {
+                            Trigger::EveryHit if !(crit && has_crit) => onhits,
+                            Trigger::EveryCrit if crit => onhits,
+                            _ => 0,
+                        }
+                    });
 
                 damage += entries + abilities;
                 physical |= entries_physical || abilities_physical;

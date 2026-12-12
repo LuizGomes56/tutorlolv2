@@ -475,7 +475,11 @@ fn attrs_round_trip_every_bit_pattern() {
         assert_eq!(used, encoded.len());
     }
 
-    // `NthAttack(10)` gave its code to `WhileActive`
+    // `NthAttack(9)` and `NthAttack(10)` gave their codes to `EveryCrit` and `WhileActive`
+    assert_eq!(Trigger::EveryCrit.bits(), 30);
+    assert_eq!(Trigger::from_bits(30), Trigger::EveryCrit);
+    let crit = Attrs::new(Trigger::EveryCrit, false, AttackRole::Standalone);
+    assert!(!crit.onhit_min() && !crit.onhit_max() && !Trigger::EveryCrit.is_periodic());
     assert_eq!(Trigger::WhileActive.bits(), 31);
     assert_eq!(Trigger::from_bits(31), Trigger::WhileActive);
     assert!(Trigger::WhileActive.is_toggle() && !Trigger::WhileActive.is_periodic());
@@ -487,7 +491,7 @@ fn attrs_round_trip_every_bit_pattern() {
             (Trigger::NthAttack(n), n + 21),
         ];
 
-        for (trigger, bits) in triggers.into_iter().filter(|&(_, bits)| bits < 31) {
+        for (trigger, bits) in triggers.into_iter().filter(|&(_, bits)| bits < 30) {
             assert_eq!(trigger.bits(), bits);
             assert_eq!(Trigger::from_bits(bits), trigger);
             assert!(trigger.is_periodic());
@@ -935,13 +939,13 @@ fn toggled_abilities_apply_on_hit_until_listed_again() {
 
 #[test]
 fn viego_heartbreaker_applies_his_onhit_passive_to_the_struck_champion() {
-    use AbilityName::{Max, Min, Void};
+    use AbilityName::{Max, Min};
     use ComboStep::{Ability, Attack};
     let input = game("Viego", &[]);
     let struck = AbilityId::R(Max);
     let others = AbilityId::R(Min);
     let out = with_combo(&input, &[Ability(struck), Ability(others)]).unwrap();
-    let passive = ability_damage(&out, ChampionId::Viego, AbilityId::Q(Void));
+    let passive = ability_damage(&out, ChampionId::Viego, AbilityId::Q(Min));
     let r_struck = ability_damage(&out, ChampionId::Viego, struck);
     let r_others = ability_damage(&out, ChampionId::Viego, others);
     let basic = out.enemy_damages(0).attacks.basic_attack;

@@ -1216,6 +1216,12 @@ impl Parser<'_> {
             self.expect(TokenKind::LParen, "expected `(`")?;
 
             let argument = self.parse_expression(0)?;
+
+            // rustfmt ends an argument broken over lines with a comma
+            if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Comma)) {
+                self.bump();
+            }
+
             let close = self.expect(TokenKind::RParen, "expected `)`")?;
 
             // `.max(0.0)` keeps its own shorter encoding

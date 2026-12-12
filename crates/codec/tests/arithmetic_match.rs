@@ -108,4 +108,8 @@ fn max_of_two_expressions_round_trips() {
 
         assert_eq!(plain(&bytes).unwrap(), source.replace("ctx.", ""));
     }
+
+    // rustfmt breaks a long argument over lines, ending it with a comma
+    let bytes = pack("(0.04 * ctx.level)\n    .max(\n        10 + 2 * ctx.level,\n    )").unwrap();
+    assert!(plain(&bytes).unwrap().contains(".max("));
 }

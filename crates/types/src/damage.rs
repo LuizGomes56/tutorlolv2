@@ -126,6 +126,10 @@ pub enum Trigger {
     /// that count as attacks. An additional on-hit application is not a new
     /// attack. For example, Kennen's W passive.
     NthAttack(u8),
+    /// Every on-hit application of a critical strike, as the 170% critical
+    /// damage of Viego's Blade of the Ruined King. On a critical strike it takes
+    /// the place of the `EveryHit` ability of the same key
+    EveryCrit,
     /// Every on-hit application while the ability is active, as Master Yi's
     /// Wuju Style. In a combo, listing the ability turns it on and listing it
     /// again turns it off; the listed step itself deals no damage.
@@ -134,7 +138,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Packs a trigger into five bits. Periodic intervals must be in 2..=10,
-    /// or 2..=9 for `NthAttack`; one-hit effects use `EveryHit` instead.
+    /// or 2..=8 for `NthAttack`; one-hit effects use `EveryHit` instead.
     pub const fn bits(self) -> u8 {
         match self {
             Self::Direct => 0,
@@ -145,7 +149,8 @@ impl Trigger {
 
             Self::NthHit(n @ 2..=10) => n + 3,
             Self::NthOnhit(n @ 2..=10) => n + 12,
-            Self::NthAttack(n @ 2..=9) => n + 21,
+            Self::NthAttack(n @ 2..=8) => n + 21,
+            Self::EveryCrit => 30,
             Self::WhileActive => 31,
 
             _ => panic!("Invalid attack interval"),
@@ -163,7 +168,8 @@ impl Trigger {
 
             n @ 5..=13 => Self::NthHit(n - 3),
             n @ 14..=22 => Self::NthOnhit(n - 12),
-            n @ 23..=30 => Self::NthAttack(n - 21),
+            n @ 23..=29 => Self::NthAttack(n - 21),
+            30 => Self::EveryCrit,
             31 => Self::WhileActive,
 
             _ => Self::Direct,
@@ -369,9 +375,11 @@ impl Attrs {
         matches!(self.trigger(), Trigger::EveryHit)
     }
 
-    /// Counts in the maximum on-hit damage: it applies on some basic attack
+    /// Counts in the maximum on-hit damage: it applies on some basic attack.
+    /// The on-hit columns are of attacks that don't critically strike, so a
+    /// critical variant counts in neither
     pub const fn onhit_max(self) -> bool {
-        !matches!(self.trigger(), Trigger::Direct)
+        !matches!(self.trigger(), Trigger::Direct | Trigger::EveryCrit)
     }
 
     /// A manually listed proc implies an attack. Automatically evaluated

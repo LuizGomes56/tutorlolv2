@@ -41,7 +41,10 @@ impl ComboStep {
             _ => return true,
         };
 
-        !matches!(attributes.trigger(), types::Trigger::EveryHit)
+        !matches!(
+            attributes.trigger(),
+            types::Trigger::EveryHit | types::Trigger::EveryCrit
+        )
     }
 
     /// The steps of `steps` that may be listed, at most
