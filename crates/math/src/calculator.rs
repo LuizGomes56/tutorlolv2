@@ -111,7 +111,16 @@ impl InferStats<'_> {
         stats.max_mana += bonus_stats.max_mana;
         stats.current_mana += bonus_stats.current_mana;
 
+        // Sett's resource is Grit, not mana: mana items give him none, so Awe
+        // converts nothing. His Grit is set once his health is complete, below
+        if matches!(champion_id, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = 0.0;
+            stats.current_mana = 0.0;
+        }
+
         let (map_armor, map_magic_resist) = game_map.bonus_resists(attack_type, level.get());
+
         stats.armor += map_armor;
         stats.magic_resist += map_magic_resist;
 
@@ -286,6 +295,14 @@ impl InferStats<'_> {
         };
 
         let missing_health = stats.missing_health_ratio();
+
+        // Sett's Grit caps at a share of his maximum health. As other champions'
+        // mana, it is taken as full
+        if matches!(champion_id, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = champions::sett::GRIT_MAX_HEALTH_RATIO * stats.max_health;
+            stats.current_mana = stats.max_mana;
+        }
 
         // Sinister Pact depends on the flat missing health, so it waits for the
         // maximum health to be complete

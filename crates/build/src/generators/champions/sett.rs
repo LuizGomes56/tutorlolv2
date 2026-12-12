@@ -13,7 +13,14 @@ impl Generator for Sett {
             return Err("[Sett] W: no number in \"Damage base Grit ratio\"".into());
         };
 
-        self.take("Innate - Heavy Hands", P(Void))?
+        // Grit, his resource, caps at a share of his maximum health. The calculator
+        // takes it as his mana, see `PlayerStats` in `calculator`
+        let [grit_cap] = self
+            .description(Key::W, "Passive")?
+            .capture(regex!(r"up to a cap of (\d+)% of his maximum health"))?;
+
+        self.constant("GRIT_MAX_HEALTH_RATIO", grit_cap / 100.0)?
+            .take("Innate - Heavy Hands", P(Void))?
             // The bonus of Knuckle Down's attacks, without the attack itself
             .take("Physical Damage Per Hit", Q(Min))?
             .edit(Q(Min), |q| f![q - AttackDamage])
@@ -36,6 +43,22 @@ impl Generator for Sett {
             .damage_type(W(Void), Physical)
             .damage_type(W(_1Min), Physical)
             .damage_type(W(_1Max), Physical)
+            // Enemies in the line in the middle take true damage instead
+            .derive(W(_2), W(Void), |w| w)?
+            .derive(W(_2Min), W(_1Min), |w| w)?
+            .derive(W(_2Max), W(_1Max), |w| w)?
+            .damage_type(W(_2), True)
+            .damage_type(W(_2Min), True)
+            .damage_type(W(_2Max), True)
+            .comment(W(_2), "Haymaker true damage in the center line")
+            .comment(
+                W(_2Min),
+                "Haymaker true damage in the center line, without Grit",
+            )
+            .comment(
+                W(_2Max),
+                "Haymaker true damage in the center line, at full Grit",
+            )
             .damage_type(R(Min), Physical)
             .damage_type(R(Max), Physical)
             .combos([

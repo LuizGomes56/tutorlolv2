@@ -106,6 +106,7 @@ fn damage_variants_of_the_wiki_are_generated() {
         (ChampionId::Pantheon, AbilityId::W(_1)),
         (ChampionId::Pantheon, AbilityId::W(_2)),
         (ChampionId::Renekton, AbilityId::W(Void)),
+        (ChampionId::Sett, AbilityId::W(_2)),
     ] {
         let damage = damages(champion_id, id, &[]).0;
         assert!(damage > 0, "{champion_id:?} {id:?} deals {damage}");
@@ -129,4 +130,41 @@ fn damage_variants_of_the_wiki_are_generated() {
     more(ChampionId::Garen, AbilityId::E(_3), AbilityId::E(_1));
     more(ChampionId::Locke, AbilityId::Q(_3), AbilityId::Q(_1));
     more(ChampionId::Pantheon, AbilityId::W(_2), AbilityId::W(_1));
+}
+
+#[test]
+fn sett_haymaker_center_is_true_damage() {
+    use AbilityName::{_2, Void};
+    let edge = damages(ChampionId::Sett, AbilityId::W(Void), &[]).0;
+    let center = damages(ChampionId::Sett, AbilityId::W(_2), &[]).0;
+
+    // The same damage, that the target's armor doesn't reduce
+    assert!(center > edge, "{center} <= {edge}");
+}
+
+#[test]
+fn sett_grit_follows_his_health_not_mana_items() {
+    use math::{ItemId, libgen::champions::sett::GRIT_MAX_HEALTH_RATIO};
+
+    let stats = |items: &'static [ItemId]| {
+        let mut game = input(ChampionId::Sett);
+        game.active_player.data.items = items;
+        calculator_with_combo(game, &[])
+            .unwrap()
+            .current_player
+            .current_stats
+    };
+
+    // Grit caps at a share of his health, and is taken as full
+    for items in [&[][..], &[ItemId::WarmogsArmor], &[ItemId::Manamune]] {
+        let stats = stats(items);
+        let cap = GRIT_MAX_HEALTH_RATIO * stats.max_health;
+
+        assert!((stats.max_mana - cap).abs() < 1.0, "{items:?}: {stats:?}");
+        assert_eq!(stats.current_mana, stats.max_mana);
+    }
+
+    // Mana items add no Grit, and health items raise it
+    assert_eq!(stats(&[ItemId::Manamune]).max_mana, stats(&[]).max_mana);
+    assert!(stats(&[ItemId::WarmogsArmor]).max_mana > stats(&[]).max_mana);
 }

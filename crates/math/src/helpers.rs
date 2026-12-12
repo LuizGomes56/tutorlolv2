@@ -1149,6 +1149,14 @@ impl SelfState {
     ) -> Self {
         let current = self.current_stats;
         let mut stats = current.with_purchase_stats(item, consumed, fire, earth, game_map);
+
+        // Mana items give Sett, whose resource is Grit, no mana for Awe to convert
+        if matches!(champion, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = current.max_mana;
+            stats.current_mana = current.current_mana;
+        }
+
         let data = champion.data();
 
         // Item attack speed is a percent bonus, while live attack_speed is attacks/sec.
@@ -1384,6 +1392,15 @@ impl SelfState {
                 }
                 _ => {}
             }
+        }
+
+        // Sett's resource is Grit, which mana doesn't raise. Its cap grows with
+        // his maximum health, and the Grit he holds stays as observed
+        if matches!(champion, ChampionId::Sett) {
+            core::hint::cold_path();
+
+            stats.max_mana +=
+                champions::sett::GRIT_MAX_HEALTH_RATIO * (stats.max_health - current.max_health);
         }
 
         let bonus_stats = stats.bonus_stats(self.base_stats);
