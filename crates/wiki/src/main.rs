@@ -5,7 +5,7 @@ use std::{
 };
 use wiki::{
     HTTP_CLIENT, MayFail, bundle, champions, gold_value, items, lock, lol_version, map_changes,
-    monsters, rules, runes, scraper, spells, stats, version, wikitext,
+    monsters, rules, runes, spells, stats, version, wikitext,
 };
 
 #[derive(Parser, Debug)]
@@ -76,7 +76,7 @@ pub enum Bundle {
     Extract { bundle: PathBuf },
     /// Shows a bundle's game version and file count
     Info { bundle: PathBuf },
-    /// Packs an archived cache, as `cache/16.23.1`, whole into
+    /// Packs an archived cache, as `cache/16.23.1`, without its ranked matches into
     /// `bundles/{version}.tar.zst`, so that it can leave this machine
     Archive { version: String },
 }
@@ -169,14 +169,6 @@ pub enum Wiki {
     RunesParse,
     #[clap(alias = "rc")]
     RunesConcat,
-    #[clap(alias = "s")]
-    Scraper,
-    #[clap(alias = "sd")]
-    ScraperDownload,
-    #[clap(alias = "sp")]
-    ScraperParse,
-    #[clap(alias = "sc")]
-    ScraperConcat,
     #[clap(alias = "l")]
     Lock,
     /// Checks the generators against the lock file of the latest archived version
@@ -225,11 +217,12 @@ async fn main() -> MayFail {
             }
 
             // Recommendations need a Riot API key. Without one, the ones of the last
-            // run are kept. Offline, the bundle's matches are parsed
+            // run are kept. Bundles hold no matches, only their recommendations, which
+            // the offline update keeps
             match wiki::env_var("RIOT_API_KEY") {
-                _ if offline.is_some() => stats::parse()
-                    .and_then(|()| scraper::concat())
-                    .map_err(|e| format!("[stats] Error: {e:?}"))?,
+                _ if offline.is_some() => {
+                    println!("[stats] Offline, keeping the bundled recommendations")
+                }
                 Ok(_) => stats::StatsConfig::default()
                     .run()
                     .await
@@ -309,10 +302,6 @@ async fn main() -> MayFail {
             Wiki::RunesDownload => runes::download().await,
             Wiki::RunesParse => runes::parse(),
             Wiki::RunesConcat => runes::concat(),
-            Wiki::Scraper => scraper::run().await,
-            Wiki::ScraperDownload => scraper::download().await,
-            Wiki::ScraperParse => scraper::parse(),
-            Wiki::ScraperConcat => scraper::concat(),
             Wiki::Lock => lock::write(),
             Wiki::LockCheck => lock::check(),
         }

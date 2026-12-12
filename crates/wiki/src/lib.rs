@@ -20,7 +20,6 @@ pub mod render;
 pub mod riot;
 pub mod rules;
 pub mod runes;
-pub mod scraper;
 pub mod spells;
 pub mod stats;
 pub mod version;
@@ -30,7 +29,6 @@ pub mod wikitext;
 pub const ZERO: &str = "0";
 pub const DDRAGON_ENDPOINT: &str = "https://ddragon.leagueoflegends.com";
 pub const CANISBACK_ENDPOINT: &str = "https://ddragon.canisback.com/img";
-pub const MOBALYTICS_ENDPOINT: &str = "https://mobalytics.gg/lol/champions";
 pub const LOL_LANGUAGE: &str = "en_US";
 
 pub use version::lol_version;

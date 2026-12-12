@@ -44,7 +44,7 @@ impl ChampionParser {
     }
 
     pub fn recommendations(&self, root: &std::path::Path) -> MayFail<String> {
-        let path = root.join("cache/app/scraper/data.json");
+        let path = root.join("cache/app/recommendations.json");
 
         let json = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
@@ -57,7 +57,7 @@ impl ChampionParser {
     }
 }
 
-pub type Recommendations = BTreeMap<String, BTreeMap<String, [BTreeSet<String>; 2]>>;
+pub type Recommendations = BTreeMap<String, BTreeMap<types::Position, [BTreeSet<String>; 2]>>;
 
 pub fn eval_abilities(arms: &str, recommendations: &str) -> String {
     format!(
@@ -101,32 +101,7 @@ pub fn recommendations_code<'a>(
     let mut tables = [String::new(), String::new()];
 
     for champion in champions {
-        let mut roles = BTreeMap::new();
-
-        if let Some(data) = json.get(champion) {
-            for (role, recommendations) in data {
-                let position = match role.to_ascii_lowercase().as_str() {
-                    "top" | "0" => Position::Top,
-                    "jungle" | "1" => Position::Jungle,
-                    "mid" | "middle" | "2" => Position::Middle,
-                    "adc" | "bottom" | "3" => Position::Bottom,
-                    "support" | "4" => Position::Support,
-                    _ => {
-                        return Err(format!(
-                            "Unknown recommendation position {role:?} for {champion}"
-                        )
-                        .into());
-                    }
-                };
-
-                if roles.insert(position, recommendations).is_some() {
-                    return Err(format!(
-                        "Duplicate recommendation position {position} for {champion}"
-                    )
-                    .into());
-                }
-            }
-        }
+        let roles = json.get(champion);
 
         for (i, enum_name) in [Tag::Items.enum_name(), Tag::Runes.enum_name()]
             .into_iter()
@@ -136,7 +111,7 @@ pub fn recommendations_code<'a>(
 
             for position in Position::VARIANTS {
                 let elements = roles
-                    .get(position)
+                    .and_then(|roles| roles.get(position))
                     .map(|recs| {
                         recs[i]
                             .iter()

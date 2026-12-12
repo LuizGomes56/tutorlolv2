@@ -172,13 +172,13 @@ ChampionFactory::run_all()?;
 ItemFactory::run_all()?;
 ```
 
-Also, this module scrapes from the internet the usual combos for every champion, and their recommended items/runes for each position (top, mid, jungle, adc, support). Check folder `cache/app/scraper/data.json`
+Also, this module computes the recommended items/runes of every champion for each position (top, mid, jungle, adc, support) from Riot's match data. Check `cache/app/recommendations.json`
 
-### Example of scraped data
+### Example of recommendations
 
 ```jsonc
 "Aurora": {
-  "jungle": [
+  "Jungle": [
     [
       "LiandrysTorment", "Malignance",
       "VoidStaff", "Cryptbloom",

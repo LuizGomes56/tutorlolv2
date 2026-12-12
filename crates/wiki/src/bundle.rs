@@ -1,6 +1,7 @@
 //! Offline update bundles: every file the update downloads from the internet to
-//! build the app (the wiki, Riot's CDN data and ranked matches), packed in one `tar.zst` archive
-//! with a [`Manifest`]. Images are left out: the app compiles without them and
+//! build the app (the wiki and Riot's CDN data), packed in one `tar.zst` archive
+//! with a [`Manifest`]. Ranked matches hold player data, so they are never bundled:
+//! only the recommendations computed from them, see [`RECOMMENDATIONS`]. Images are left out: the app compiles without them and
 //! they are most of the size. Everything else the update does (parsing, the build) only
 //! reads these files, so a machine without network access, or a CI job, can run
 //! it from the bundle alone, see [`create`] and [`extract`].
@@ -31,9 +32,12 @@ pub const MANIFEST: &str = "bundle.json";
 /// level costs minutes for little gain
 const LEVEL: i32 = 9;
 
-/// Ranked matches, kept apart from the recorded downloads: they are a pool shared
-/// by every patch, so the whole folder is bundled, without its parsed output
-const STATS: &str = "cache/stats";
+/// Recommendations computed from ranked matches, bundled in place of the matches,
+/// which hold player data. The offline update keeps them instead of parsing matches
+pub const RECOMMENDATIONS: &str = crate::stats::OUTPUT;
+
+/// Ranked matches and ladders in an archived cache, left out of its bundle
+const STATS: &str = "stats";
 
 /// Files downloaded since [`start_recording`], `None` while not recording
 static RECORDED: Mutex<Option<BTreeSet<PathBuf>>> = Mutex::new(None);
@@ -130,20 +134,8 @@ fn walk(root: &Path, dir: &Path, keep: &dyn Fn(&Path) -> bool, out: &mut Vec<Pat
     Ok(())
 }
 
-/// Files of `cache/stats` that come from Riot's API: its JSON but the parsed
-/// recommendations (backups are left out)
-fn stats_files(root: &Path) -> MayFail<Vec<PathBuf>> {
-    let output = crate::stats::output();
-    let keep = |path: &Path| path.extension().is_some_and(|ext| ext == "json") && path != output;
-    let mut files = Vec::new();
-
-    walk(root, Path::new(STATS), &keep, &mut files)?;
-
-    Ok(files)
-}
-
-/// Packs the archived cache `cache/{version}` whole, generated files included, into
-/// `bundles/cache-{version}.tar.zst`. Extracting it restores the folder. Returns
+/// Packs the archived cache `cache/{version}`, generated files included but not its
+/// ranked matches, into `bundles/{version}.tar.zst`. Extracting it restores the folder. Returns
 /// where it was saved
 pub fn archive(version: &str) -> MayFail<PathBuf> {
     if !crate::version::is_version(version) {
@@ -159,7 +151,9 @@ pub fn archive(version: &str) -> MayFail<PathBuf> {
 
     let mut files = Vec::new();
 
-    walk(root, &dir, &|_| true, &mut files)?;
+    let stats = dir.join(STATS);
+
+    walk(root, &dir, &|path| !path.starts_with(&stats), &mut files)?;
 
     let out = Path::new(DIR).join(format!("{version}.tar.zst"));
 
@@ -175,21 +169,13 @@ pub fn archive(version: &str) -> MayFail<PathBuf> {
 }
 
 /// Downloads everything the update needs, and only parses what a later download
-/// depends on (the wiki's pages name the ones to download next). Ranked matches
-/// are only downloaded with `RIOT_API_KEY`; the ones already cached are bundled
+/// depends on (the wiki's pages name the ones to download next)
 pub async fn download() -> MayFail {
     crate::version::check().await?;
     crate::run().await?;
 
     // Images are not needed to build the app, so they stay out of bundles
-    HTTP_CLIENT.update_riot_cache().await?;
-
-    match crate::env_var("RIOT_API_KEY") {
-        Ok(_) => crate::stats::StatsConfig::default().download().await?,
-        Err(e) => println!("[bundle] Ranked matches not downloaded, bundling the cached ones: {e}"),
-    }
-
-    Ok(())
+    HTTP_CLIENT.update_riot_cache().await
 }
 
 /// Runs [`download`] and packs what it downloaded into `out`, by default
@@ -219,7 +205,12 @@ pub async fn create(out: Option<PathBuf>) -> MayFail<PathBuf> {
         );
     }
 
-    files.extend(stats_files(root)?);
+    match root.join(RECOMMENDATIONS).is_file() {
+        true => {
+            files.insert(PathBuf::from(RECOMMENDATIONS));
+        }
+        false => println!("[bundle] No {RECOMMENDATIONS}, the bundle has no recommendations"),
+    }
 
     let version = crate::lol_version().to_string();
     let out = out.unwrap_or_else(|| Path::new(DIR).join(format!("{version}.tar.zst")));

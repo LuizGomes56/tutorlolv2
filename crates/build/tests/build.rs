@@ -339,7 +339,7 @@ fn recommendation_rows(source: &str) -> Vec<Vec<Vec<String>>> {
 fn recommendations_follow_champion_and_position_order_with_empty_defaults() {
     use build::scripts::finish::{Recommendations, recommendations_code};
     let data: Recommendations =
-        serde_json::from_str(r#"{"Zed":{"adc":[["RangedItem"],[]],"top":[["MeleeItem"],[]]}}"#)
+        serde_json::from_str(r#"{"Zed":{"Bottom":[["RangedItem"],[]],"Top":[["MeleeItem"],[]]}}"#)
             .unwrap();
     let code = recommendations_code(["Ahri", "Zed"].into_iter(), &data).unwrap();
     let rows = recommendation_rows(&code);
@@ -364,7 +364,7 @@ fn recommendations_reject_malformed_optional_files() {
         data: Default::default(),
     };
     assert!(parser.recommendations(&dir.0).is_ok());
-    wiki::write(dir.0.join("cache/app/scraper/data.json"), "{").unwrap();
+    wiki::write(dir.0.join("cache/app/recommendations.json"), "{").unwrap();
     assert!(parser.recommendations(&dir.0).is_err());
 }
 
@@ -453,11 +453,11 @@ fn missing_recommendations_watch_the_existing_parent_then_the_file() {
     std::fs::create_dir_all(dir.0.join("cache/app")).unwrap();
     let context = build::BuildContext::new(&dir.0, "out", false).unwrap();
     assert!(context.inputs().contains(&dir.0.join("cache/app")));
-    wiki::write(dir.0.join("cache/app/scraper/data.json"), "{}").unwrap();
+    wiki::write(dir.0.join("cache/app/recommendations.json"), "{}").unwrap();
     assert!(
         context
             .inputs()
-            .contains(&dir.0.join("cache/app/scraper/data.json"))
+            .contains(&dir.0.join("cache/app/recommendations.json"))
     );
 }
 

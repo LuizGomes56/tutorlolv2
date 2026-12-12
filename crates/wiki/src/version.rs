@@ -31,7 +31,7 @@ pub fn is_version(name: &str) -> bool {
 /// Moves every entry of `cache` into `cache/{version}`, except previously
 /// archived versions. `stats` is copied instead of moved, since `update` does
 /// not rebuild it and it is only refreshed by calling `stats` manually. The
-/// merged recommendations in `app/scraper/data.json` are archived with `app`
+/// recommendations in `app/recommendations.json` are archived with `app`
 /// and copied back to the active cache, since `update` does not regenerate them.
 /// The lock file is copied as well, so the generators can be checked against it
 /// with `wiki lock-check` after the update
@@ -72,7 +72,7 @@ pub fn archive(cache: impl AsRef<Path>, version: &str, lock_file: impl AsRef<Pat
     }
 
     // Preserve the manually refreshed input without retaining stale generated app data.
-    let recommendations = Path::new("app/scraper/data.json");
+    let recommendations = Path::new("app/recommendations.json");
     let archived_recommendations = target.join(recommendations);
 
     if archived_recommendations.try_exists()? {
