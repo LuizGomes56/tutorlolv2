@@ -1533,10 +1533,10 @@ fn corki_basic_attacks_add_bonus_true_damage() {
     // Hextech Munitions is 20% AD of true damage, which no resistance reduces
     let expected = ad * damage.ctx.physical_multiplier() + 0.2 * ad * damage.ctx.true_multiplier();
 
-    assert_eq!(damage.attacks.basic_attack, expected as i32);
+    assert_eq!(damage.attacks.basic_attack, math::helpers::round(expected));
     assert_eq!(
         damage.attacks.critical_strike,
-        (expected * damage.ctx.crit_damage() / 100.0) as i32
+        math::helpers::round(expected * damage.ctx.crit_damage() / 100.0)
     );
 }
 

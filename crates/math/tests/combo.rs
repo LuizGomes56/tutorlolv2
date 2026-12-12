@@ -100,7 +100,8 @@ fn test_bork_damage() {
         let expected = (h + ad / s) * (1.0 - modifier);
 
         assert_eq!(
-            row.total, expected as i32,
+            row.total,
+            math::helpers::round(expected),
             "Total doesn't match formula at i = {i}"
         );
 

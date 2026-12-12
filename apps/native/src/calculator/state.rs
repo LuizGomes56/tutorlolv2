@@ -270,7 +270,8 @@ impl StatField {
     pub fn format(self, value: f32) -> String {
         match self {
             Self::AttackSpeed => format!("{value:.2}"),
-            _ => (value as i32).to_string(),
+            // The game rounds, see `math::helpers::round`
+            _ => math::helpers::round(value).to_string(),
         }
     }
 }

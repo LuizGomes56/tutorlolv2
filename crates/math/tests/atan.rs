@@ -19,3 +19,25 @@ fn nasus_starts_without_stacks_and_grows() {
     assert!((0.0..5.0).contains(&early), "{early}");
     assert!(early < mid && mid < late, "{early} {mid} {late}");
 }
+
+#[test]
+fn round_matches_the_game() {
+    use math::helpers::round;
+
+    // Neeko at level 2 shows 50 attack damage, from about 49.6
+    assert_eq!(round(49.6), 50);
+    assert_eq!(round(49.4), 49);
+    assert_eq!(round(2.5), 3);
+    assert_eq!(round(-2.5), -3);
+    assert_eq!(round(-0.4), 0);
+    // A `+ 0.5` implementation would round this up
+    assert_eq!(round(0.499_999_97), 0);
+    assert_eq!(round(f32::MAX), i32::MAX);
+    assert_eq!(round(f32::NAN), 0);
+
+    // Agrees with `std` everywhere it fits
+    for i in -100_000..100_000 {
+        let x = i as f32 / 64.0 + 0.003;
+        assert_eq!(round(x), x.round() as i32, "{x}");
+    }
+}

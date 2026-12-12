@@ -1542,9 +1542,9 @@ impl Attacks {
 
         // The target's items reduce each hit as a whole, after the crit multiplier
         let critical_strike =
-            ctx.attack_taken(basic_attack * ctx.crit_damage() / 100.0, true) as i32;
+            round(ctx.attack_taken(basic_attack * ctx.crit_damage() / 100.0, true));
 
-        let basic_attack = ctx.attack_taken(basic_attack, false) as i32;
+        let basic_attack = round(ctx.attack_taken(basic_attack, false));
 
         onhit_damage.minimum_damage += basic_attack;
         onhit_damage.maximum_damage += critical_strike;
@@ -1753,7 +1753,7 @@ impl DamageTable {
 
             while j < 2 {
                 let closure = unsafe { closures.get_unchecked((meta_index << 1) + j) };
-                let damage = (modifier * closure(ctx)) as i32;
+                let damage = round(modifier * closure(ctx));
 
                 onhit.inc_attr(attributes, damage);
                 result[out_index] = damage;
@@ -1795,7 +1795,7 @@ impl DamageTable {
 
             let closure = unsafe { closures.get_unchecked(i) };
             let modifier = modifiers.ability_id_mod(kind, damage_type);
-            let damage = (modifier * closure(ctx)) as i32;
+            let damage = round(modifier * closure(ctx));
 
             onhit.inc_attr(attributes, damage);
             out[i] = damage;
@@ -1847,6 +1847,24 @@ pub const fn get_tower_damages(
     }
 
     unsafe { tower_damages.assume_init() }
+}
+
+/// Rounds to the nearest integer, halves away from zero, as the game shows its
+/// numbers. Values are computed as [`f32`] and only rounded into the output.
+/// `const` and without `std`, unlike `f32::round`. Saturates like `as i32`, and
+/// is exact: no `+ 0.5` that could round 0.49999997 up
+pub const fn round(value: f32) -> i32 {
+    let truncated = value as i32;
+    // Exact below 2^24, and above it every `f32` is already an integer
+    let fraction = value - truncated as f32;
+
+    if fraction >= 0.5 {
+        truncated.saturating_add(1)
+    } else if fraction <= -0.5 {
+        truncated.saturating_sub(1)
+    } else {
+        truncated
+    }
 }
 
 /// Arctangent without `std`, which `f32::atan` needs. A minimax polynomial on

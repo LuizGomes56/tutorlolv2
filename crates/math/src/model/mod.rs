@@ -407,7 +407,7 @@ impl RangeDamage {
     /// effect to both, any other basic attack trigger to the maximum only. See
     /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
     pub const fn inc_attr(&mut self, attr: Attrs, damage: i32) {
-        // Saturates like the `as i32` casts of the damages it adds
+        // Saturates like `helpers::round`, which rounds the damages it adds
         if attr.onhit_min() {
             self.minimum_damage = self.minimum_damage.saturating_add(damage);
         }

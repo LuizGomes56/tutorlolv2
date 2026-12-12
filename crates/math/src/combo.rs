@@ -10,6 +10,7 @@
 use {
     crate::{
         ChampionId, ItemId, RuneId,
+        helpers::round,
         libgen::{Closure, items},
         model::*,
     },
@@ -751,7 +752,7 @@ impl ComboSource<'_> {
 
                 bonus = damage;
                 bonus_physical = physical && damage > 0.0;
-                out[i] = bonus as i32;
+                out[i] = round(bonus);
                 i += 1;
                 attack_step = next;
             }
@@ -809,7 +810,7 @@ impl ComboSource<'_> {
 
             // The bonus column and attack column are separate for display,
             // but the state, total, kill step and Carve see a single event.
-            out[i] = damage as i32;
+            out[i] = round(damage);
 
             let damage = bonus + damage;
 
@@ -846,8 +847,8 @@ impl ComboSource<'_> {
 
         let n = steps.len();
 
-        out[n] = total as i32;
-        out[n + 1] = health as i32;
+        out[n] = round(total);
+        out[n + 1] = round(health);
         out[n + 2] = kill_step;
     }
 }

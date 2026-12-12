@@ -302,7 +302,7 @@ impl Build for Champion {
             write!(
                 rust,
                 "let modifier = (modifiers.damages.global_mod * ({damage_mod})) * {ability_mod};
-                let damage = (modifier * {function}(ctx)) as i32;"
+                let damage = crate::helpers::round(modifier * {function}(ctx));"
             )?;
 
             // Saturates like `RangeDamage::inc_attr`

@@ -516,7 +516,7 @@ pub fn realtime_with_candidates<'a>(
                     let pair = &mut row.items[n_items..n_items + 2];
 
                     for (slot, closure) in pair.iter_mut().zip(*closures) {
-                        *slot = (modifier * closure(&ctx)) as i32;
+                        *slot = crate::helpers::round(modifier * closure(&ctx));
                     }
 
                     let [a, b] = [pair[0], pair[1]];
