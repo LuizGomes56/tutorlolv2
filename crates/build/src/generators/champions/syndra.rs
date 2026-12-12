@@ -7,9 +7,12 @@ impl Generator for Syndra {
             .take("Magic Damage", W(Min))?
             .take("Total Mixed Damage", W(Max))?;
 
+        // The total holds both parts: each takes its own resistance
+        let magic = self.damage(W(Min))?;
         let bonus = self.damage(W(Void))?;
 
-        self.edit(W(Max), |w| f![w * MagicMultiplier + bonus * TrueMultiplier])
+        self.set(W(Max), f![magic * MagicMultiplier + bonus * TrueMultiplier])
+            .damage_type(W(Max), Mixed)
             .take("Magic Damage", E(Void))?
             .take("Magic Damage per Sphere", R(Void))?
             .take("Maximum Magic Damage", R(Max))?

@@ -7,8 +7,6 @@ impl Generator for Twitch {
             .take_nth("Deadly Venom", 2, P(_1Min))?
             .take_nth("Deadly Venom", 3, P(_1Max))?
             .take("Base Physical Damage", E(Void))?
-            .take("Maximum Mixed Damage", E(Max))?
-            .take("Minimum Mixed Damage", E(Min))?
             .take("Physical Damage Per Stack", E(_1))?
             .map_change(E(_1), "Bonus AD ratio per stack")?;
 
@@ -36,17 +34,23 @@ impl Generator for Twitch {
                 per_tick.times(stacks * ticks),
             )?;
 
-        // Contaminate's damages of 1 and 6 stacks
-        for subject in ["Bonus AD ratio per stack", "AP ratio per stack"] {
-            let (mode, per_stack) = self.map_value(Key::E, subject)?;
-            let stat = match subject {
-                "AP ratio per stack" => AbilityPower,
-                _ => BonusAd,
-            };
+        // Contaminate's damages of 1 and of every stack: physical by stack and
+        // magic by AP per stack, each against its own resistance
+        let base = self.damage(E(Void))?;
+        let per_stack = self.damage(E(_1))?;
+        let magic = self.value("Active", Key::E)?;
+        let magic = self.map_changed(Key::E, "AP ratio per stack", magic)?;
 
-            self.map_ratio(E(Min), mode, &[stat], per_stack.clone())?
-                .map_ratio(E(Max), mode, &[stat], per_stack.times(stacks))?;
-        }
+        self.derive(E(Min), E(Void), |_| {
+            f![(base + per_stack) * PhysicalMultiplier + magic * MagicMultiplier]
+        })?
+        .derive(E(Max), E(Void), |_| {
+            f![(base + stacks * per_stack) * PhysicalMultiplier + stacks * magic * MagicMultiplier]
+        })?
+        .damage_type(E(Min), Mixed)
+        .damage_type(E(Max), Mixed)
+        .comment(E(Min), "Mixed Damage with 1 stack")
+        .comment(E(Max), "Mixed Damage with every stack");
 
         self.combos([
             &[Attack, Attack, Ability(E(Void)), Attack, Attack],

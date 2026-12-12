@@ -32,6 +32,7 @@ impl Generator for Evelynn {
 
         // The dart, its spikes and the bonus hits of its mark
         self.set(Q(Max), f![dart + spikes * spike + bonus_hits * bonus])
+            .role(E(_1), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(W(Void)),

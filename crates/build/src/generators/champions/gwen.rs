@@ -2,10 +2,17 @@ use super::*;
 
 impl Generator for Gwen {
     fn generate(&mut self) -> MayFail {
-        let center = |q: Formula| f![(q) * 0.5 * MagicMultiplier + (q) * 0.5 * TrueMultiplier];
+        // The center of a snip converts a share of its damage to true damage
+        let [share] = self
+            .description(Key::Q, "Active")?
+            .capture(regex!(r"converts (\d+)% of the damage to true damage"))?;
+
+        let share = share / 100.0;
+        let center = |q| f![(q) * (1 - share) * MagicMultiplier + (q) * share * TrueMultiplier];
 
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "A Thousand Cuts on-hit magic damage")
+            .trigger(P(Void), Trigger::EveryHit)
             .take("Minimum Center Damage", Q(Min))?
             .take("Maximum Center Damage", Q(Max))?
             .take("Center Damage per Snip", Q(_1))?

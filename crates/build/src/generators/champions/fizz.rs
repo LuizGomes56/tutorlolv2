@@ -11,6 +11,7 @@ impl Generator for Fizz {
             .take("Guppy Damage", R(Min))?
             .take("Gigalodon Damage", R(Max))?
             .damage_type(Q(Void), Magic)
+            .role(Q(Void), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(Q(Void)),

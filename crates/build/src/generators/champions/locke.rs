@@ -2,20 +2,13 @@ use super::*;
 
 impl Generator for Locke {
     fn generate(&mut self) -> MayFail {
-        // Increased by up to a percent against low health targets
-        let [increase] = self
-            .description(Key::P, "Innate")?
-            .capture(regex!(r"increased by 0 to ([\d.]+),"))?;
+        // Increased by a percent that grows with the target's missing health
+        let increase = self.value_nth("Innate", 1, Key::P)?;
 
-        let maximum = 1.0 + increase / 100.0;
-
-        self.take_nth("Innate", 0, P(Min))?
-            .comment(P(Min), "Silver Stake on-hit damage")
-            .derive(P(Max), P(Min), |p| f![maximum * (p)])?
-            .comment(
-                P(Max),
-                "Silver Stake on-hit damage against low health targets",
-            )
+        self.take_nth("Innate", 0, P(Void))?
+            .edit(P(Void), |p| f![p * (1 + increase / 100)])
+            .trigger(P(Void), Trigger::EveryHit)
+            .comment(P(Void), "Silver Stake on-hit damage")
             .take("Magic Damage per Nail", Q(Min))?
             .take("Maximum Total Magic Damage", Q(Max))?
             .take("Dash Magic Damage", E(Min))?

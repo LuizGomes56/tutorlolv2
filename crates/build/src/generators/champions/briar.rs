@@ -14,6 +14,7 @@ impl Generator for Briar {
             .take("Bonus Magic Damage", E(_1))?
             .take("Total Magic Damage", E(_2))?
             .take("Magic Damage", R(Void))?
+            .role(Q(Void), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(R(Void)),

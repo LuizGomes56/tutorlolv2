@@ -11,16 +11,21 @@ impl Generator for Aphelios {
         // first two
         let infernum_share = self.value_nth("description", 3, Key::P)?;
 
+        // The most Chakrams Crescendum holds
+        let [chakrams] = self
+            .description_in(Key::P, "Crescendum", "description2")?
+            .capture(regex!(r"catches, up to (\d+),"))?;
+
         self.take_in("Calibrum", "description2", P(_1))?
             .comment(P(_1), "Calibrum mark bonus damage per mark consumed")
             .take_nth("description", 2, P(_4))?
             .edit(P(_4), |p| f![(p) * (infernum_share) / 100])
             .comment(P(_4), "Infernum secondary bolts, per target")
-            // Crescendum's bonus grows with the Chakrams caught, up to 20. It deals
+            // Crescendum's bonus grows with the Chakrams caught. It deals
             // nothing at 0 Chakrams, so the minimum is 1
             .take_nth("description3", 0, P(_5Min))?
             .derive(P(_5Max), P(_5Min), |p| {
-                p.replace_var(Stacks, &Formula::Const(20.0))
+                p.replace_var(Stacks, &Formula::Const(chakrams))
             })?
             .edit(P(_5Min), |p| p.replace_var(Stacks, &Formula::Const(1.0)))
             .comment(P(_5Min), "Crescendum bonus damage with 1 Chakram")

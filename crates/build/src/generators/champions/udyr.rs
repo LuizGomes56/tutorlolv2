@@ -2,6 +2,18 @@ use super::*;
 
 impl Generator for Udyr {
     fn generate(&mut self) -> MayFail {
+        // The total is of the attacks the stance empowers
+        let stance = self.description(Key::Q, "Active - Stance")?;
+        let attacks = regex!(r"empowering his next (\w+) basic attacks")
+            .captures(stance)
+            .and_then(|captures| {
+                ["one", "two", "three", "four"]
+                    .iter()
+                    .position(|word| *word == &captures[1])
+            })
+            .map(|index| index as f64 + 1.0)
+            .ok_or("[Udyr] Q: no empowered attack count")?;
+
         // "{{fd|1.5}}% per 100 bonus AD", by the position of its numbers
         let (mode, numbers) = self.map_numbers(Key::Q, "Bonus AD ratio")?;
         let [per_100, ..] = numbers[..] else {
@@ -16,7 +28,7 @@ impl Generator for Udyr {
                 Q(Max),
                 mode,
                 &[EnemyMaxHealth, BonusAd],
-                2.0 * per_100 / 100.0,
+                attacks * per_100 / 100.0,
             )?
             .take("Magic Damage per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?;

@@ -3,6 +3,7 @@ use super::*;
 impl Generator for Yunara {
     fn generate(&mut self) -> MayFail {
         self.take("Passive Bonus Magic Damage", Q(Void))?
+            .trigger(Q(Void), Trigger::EveryHit)
             .take("Initial Magic Damage", W(Void))?
             .take("Linger Magic Damage per Tick", W(_1))?
             .take("Total Expanded Damage", W(_2))?
@@ -34,7 +35,6 @@ impl Generator for Yunara {
                 ],
                 &[
                     Attack,
-                    Ability(Q(Void)),
                     Attack,
                     Attack,
                     Attack,
@@ -48,7 +48,6 @@ impl Generator for Yunara {
                     Attack,
                     Attack,
                     Attack,
-                    Ability(Q(Void)),
                     Attack,
                     Attack,
                     Attack,

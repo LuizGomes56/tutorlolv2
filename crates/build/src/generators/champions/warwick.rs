@@ -5,6 +5,7 @@ impl Generator for Warwick {
         self.take_nth("Innate", 0, P(Void))?
             .take("Magic Damage", Q(Void))?
             .take("Total Magic Damage", R(Void))?
+            .role(Q(Void), AttackRole::AppliesOnhit)
             .combos([
                 &[Ability(Q(Void)), Attack, Ability(R(Void))],
                 &[

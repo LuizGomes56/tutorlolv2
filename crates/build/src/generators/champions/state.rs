@@ -181,10 +181,28 @@ impl ChampionGenerator {
             );
         }
 
+        // A label that names one damage type wins over the page's `damagetype`,
+        // which some pages get wrong, as Varus's E, a magic page of physical damage
+        let words = effect.label.split_whitespace().collect::<Vec<_>>();
+        let named = [
+            ("Physical", DamageType::Physical),
+            ("Magic", DamageType::Magic),
+            ("True", DamageType::True),
+        ]
+        .into_iter()
+        .filter(|(word, _)| words.contains(word))
+        .map(|(_, damage_type)| damage_type)
+        .collect::<Vec<_>>();
+
+        let damage_type = match named[..] {
+            [damage_type] if !words.contains(&"Mixed") => damage_type,
+            _ => model.damage_type,
+        };
+
         let damage = Damage {
             formula: effect.formula.clone(),
             name: model.name.clone(),
-            damage_type: model.damage_type,
+            damage_type,
             comment: effect.label.clone(),
             // Area and on-hit come from the wiki; generators set triggers and roles
             // the wiki does not mark
@@ -192,6 +210,7 @@ impl ChampionGenerator {
         };
 
         self.damages.insert(id, damage);
+
         Ok(self)
     }
 
@@ -638,6 +657,7 @@ impl ChampionGenerator {
 
         damage.formula = f(damage.formula);
         self.damages.insert(new, damage);
+
         Ok(self)
     }
 
@@ -758,6 +778,7 @@ impl ChampionGenerator {
 
     pub fn constant(&mut self, name: &str, value: impl Into<Constant>) -> MayFail<&mut Self> {
         self.inner.constant(name, value)?;
+
         Ok(self)
     }
 
@@ -801,6 +822,7 @@ impl ChampionGenerator {
         let Champion {
             abilities, docs, ..
         } = &mut self.inner;
+
         docs.retain(|id, _| abilities.contains_key(id));
 
         Ok(())

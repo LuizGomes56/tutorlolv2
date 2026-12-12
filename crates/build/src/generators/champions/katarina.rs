@@ -13,6 +13,8 @@ impl Generator for Katarina {
             .take("Maximum Physical Damage", R(_1Max))?
             .damage_type(R(_1Min), Physical)
             .damage_type(R(_1Max), Physical)
+            .role(P(Void), AttackRole::AppliesOnhit)
+            .role(E(Void), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(Q(Void)),

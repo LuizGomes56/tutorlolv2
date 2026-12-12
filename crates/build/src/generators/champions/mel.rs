@@ -20,6 +20,9 @@ impl Generator for Mel {
             // The first explosion, written in the description
             .take_nth("Active", 0, Q(Min))?
             .comment(Q(Min), "Initial Explosion Magic Damage")
+            // Rebuttal's reflected bolts: the first, and all of them
+            .take("Initial Bolt Magic Damage", W(Min))?
+            .take("Maximum Total Magic Damage", W(Max))?
             .take("Orb Magic Damage", E(Void))?
             .take_nth("Field Magic Damage per Second", 1, E(_1))?
             .take("Magic Damage", R(Void))?
