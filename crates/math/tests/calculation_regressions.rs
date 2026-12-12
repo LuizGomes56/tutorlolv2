@@ -30,6 +30,7 @@ fn purchase_and_context_helpers_are_const_callable() {
         },
         level: NonZeroU8::MIN,
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     const PURCHASE: SelfState = STATE.simulated_purchase(
         ItemId::SapphireCrystal,
@@ -564,6 +565,7 @@ fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
         current_stats: player.current_stats,
         base_stats: player.base_stats,
         adaptive_type: player.adaptive_type,
+        infinity_edge: false,
         ability_levels: out.ability_levels,
         level: player.level,
         stacks: 0.0,
@@ -758,6 +760,7 @@ fn owned_warmog_amplifies_health_converted_from_new_mana() {
         },
         level: NonZeroU8::new(18).unwrap(),
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     for owned in [
         &[ItemId::WarmogsArmor, ItemId::Fimbulwinter][..],
@@ -1164,6 +1167,7 @@ fn map_attack_speed_purchase_matches_inferred_build() {
             current_stats: player.current_stats,
             base_stats: player.base_stats,
             adaptive_type: player.adaptive_type,
+            infinity_edge: false,
             ability_levels: game(&[], &[], &[]).active_player.abilities,
             level: player.level,
             stacks: 0.0,
@@ -1287,6 +1291,7 @@ fn simulated_critical_damage_adds_unscaled() {
         base_stats: BasicStats::default(),
         level: NonZeroU8::MIN,
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     let purchase = state.simulated_purchase(
         ItemId::InfinityEdge,

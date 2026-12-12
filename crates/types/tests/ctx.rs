@@ -18,7 +18,7 @@ fn flags_select_the_protections_and_the_adaptive_multiplier() {
         enemy_armor: 100.0,
         enemy_magic_resist: 50.0,
         flags: CtxFlags::target(true, false, true, false)
-            .union(CtxFlags::attacker(AdaptiveType::Magic)),
+            .union(CtxFlags::attacker(AdaptiveType::Magic, false)),
         ..Default::default()
     };
 
@@ -95,7 +95,7 @@ fn attacker_and_target_parts_rebuild_the_context() {
             r: 2,
         },
         flags: CtxFlags::target(true, true, false, true)
-            .union(CtxFlags::attacker(AdaptiveType::Magic)),
+            .union(CtxFlags::attacker(AdaptiveType::Magic, false)),
         ..Default::default()
     };
     let rebuilt = Ctx::new(&ctx.attacker(), &ctx.target());
@@ -117,7 +117,7 @@ fn attacker_and_target_parts_rebuild_the_context() {
     // Each part only keeps its own flags
     assert_eq!(
         ctx.attacker().flags,
-        CtxFlags::attacker(AdaptiveType::Magic)
+        CtxFlags::attacker(AdaptiveType::Magic, false)
     );
     assert_eq!(
         ctx.target().flags,

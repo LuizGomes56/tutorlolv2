@@ -46,7 +46,7 @@ const CTX: Ctx = Ctx {
         e: 5,
         r: 3,
     },
-    flags: CtxFlags::attacker(AdaptiveType::Magic),
+    flags: CtxFlags::attacker(AdaptiveType::Magic, false),
     map: MapMode::Default,
     bonus_attack_speed_ratio: AttackSpeedRatio::new(0.75),
 };

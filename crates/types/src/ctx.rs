@@ -327,6 +327,7 @@ create_eval_struct!(
         w_level,
         bonus_attack_speed_ratio,
         true_multiplier,
+        infinity_edge,
     }
 );
 
@@ -373,6 +374,17 @@ impl Default for DamageMultipliers {
 )]
 pub struct CtxFlags(u8);
 
+/// Bits of [`CtxFlags`], 6 of 8 used:
+///
+/// | Bit | Flag | Side |
+/// |---|---|---|
+/// | 0 | [`CtxFlags::STEELCAPS`] | target |
+/// | 1 | [`CtxFlags::RANDUIN`] | target |
+/// | 2 | [`CtxFlags::ROCKSOLID`] | target |
+/// | 3 | [`CtxFlags::NEGATIVE_RESISTS`] | target |
+/// | 4 | [`CtxFlags::MAGIC_ADAPTIVE`] | attacker |
+/// | 5 | [`CtxFlags::INFINITY_EDGE`] | attacker |
+/// | 6, 7 | free | |
 impl CtxFlags {
     /// The enemy owns Plated Steelcaps or Armored Advance
     pub const STEELCAPS: u8 = 1 << 0;
@@ -384,17 +396,21 @@ impl CtxFlags {
     pub const NEGATIVE_RESISTS: u8 = 1 << 3;
     /// Adaptive damage is magic rather than physical
     pub const MAGIC_ADAPTIVE: u8 = 1 << 4;
+    /// The attacker owns Infinity Edge, see [`Ctx::infinity_edge`]
+    pub const INFINITY_EDGE: u8 = 1 << 5;
 
     const fn bit(set: bool, flag: u8) -> u8 {
         if set { flag } else { 0 }
     }
 
     /// Bits of the attacker's state
-    pub const fn attacker(adaptive_type: AdaptiveType) -> Self {
-        Self(Self::bit(
-            matches!(adaptive_type, AdaptiveType::Magic),
-            Self::MAGIC_ADAPTIVE,
-        ))
+    pub const fn attacker(adaptive_type: AdaptiveType, infinity_edge: bool) -> Self {
+        Self(
+            Self::bit(
+                matches!(adaptive_type, AdaptiveType::Magic),
+                Self::MAGIC_ADAPTIVE,
+            ) | Self::bit(infinity_edge, Self::INFINITY_EDGE),
+        )
     }
 
     /// Bits of the target
@@ -413,7 +429,7 @@ impl CtxFlags {
     }
 
     /// Bits that come from the attacker's state
-    pub const ATTACKER: Self = Self(Self::MAGIC_ADAPTIVE);
+    pub const ATTACKER: Self = Self(Self::MAGIC_ADAPTIVE | Self::INFINITY_EDGE);
     /// Bits that come from the target
     pub const TARGET: Self =
         Self(Self::STEELCAPS | Self::RANDUIN | Self::ROCKSOLID | Self::NEGATIVE_RESISTS);
@@ -498,6 +514,12 @@ impl Ctx {
     /// Rock Solid reduces each basic attack by this much, up to
     /// [`Self::ROCKSOLID_PROTECTION`]
     pub const ROCKSOLID_FLAT_REDUCTION: f32 = 15.0;
+
+    /// `1.0` when the attacker owns Infinity Edge, else `0.0`, for the formulas
+    /// whose critical strikes it increases, as Garen's E
+    pub const fn infinity_edge(&self) -> f32 {
+        self.flags.contains(CtxFlags::INFINITY_EDGE) as u8 as f32
+    }
 
     const fn select(&self, flag: u8, value: f32) -> f32 {
         if self.flags.contains(flag) {

@@ -241,6 +241,7 @@ pub fn realtime_with_candidates<'a>(
         ability_levels,
         level,
         stacks: current_player_champion_id.avg_stacks(game_time),
+        infinity_edge: owned_items.contains(&ItemId::InfinityEdge),
     };
 
     let owned_runes = general_runes

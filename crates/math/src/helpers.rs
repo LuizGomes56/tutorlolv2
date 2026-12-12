@@ -1075,6 +1075,7 @@ impl SelfState {
                 },
             level,
             adaptive_type,
+            infinity_edge,
             ..
         } = *self;
 
@@ -1105,7 +1106,7 @@ impl SelfState {
             attack_damage,
             stacks,
             bonus_move_speed,
-            flags: CtxFlags::attacker(adaptive_type),
+            flags: CtxFlags::attacker(adaptive_type, infinity_edge),
             map: game_map.mode(),
         }
     }
@@ -1398,6 +1399,7 @@ impl SelfState {
                 .bonus_attack_speed_ratio(stats.attack_speed),
             current_stats: stats,
             adaptive_type,
+            infinity_edge: self.infinity_edge || matches!(item, ItemId::InfinityEdge),
             ..*self
         }
     }

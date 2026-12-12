@@ -48,6 +48,7 @@ fn calculator_batch_matches_legacy_enemy_and_monster_rows() {
             },
             base_stats,
             adaptive_type: champion.adaptive_type,
+            infinity_edge: false,
         };
         let eval_data = DamageEvalData {
             abilities: StaticDamageKind {

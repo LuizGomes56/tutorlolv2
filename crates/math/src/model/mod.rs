@@ -279,6 +279,10 @@ pub struct SelfState {
     pub base_stats: BasicStats,
     pub level: NonZeroU8,
     pub adaptive_type: AdaptiveType,
+    /// Owns Infinity Edge, which some abilities' critical strikes read, see
+    /// [`types::Ctx::infinity_edge`]
+    #[serde(default)]
+    pub infinity_edge: bool,
 }
 
 /// Holds the intermediary data of some enemy champion, including fields

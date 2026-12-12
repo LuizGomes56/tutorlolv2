@@ -832,6 +832,7 @@ pub fn calculator_with_combo(
         adaptive_type,
         ability_levels,
         level,
+        infinity_edge: current_player_raw_items.contains(&ItemId::InfinityEdge),
     };
 
     let attack_type = current_player_champion_id.effective_attack_type(is_mega_gnar);

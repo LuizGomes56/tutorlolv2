@@ -1152,3 +1152,22 @@ fn abilities_apply_onhit_effects_once_per_strike() {
         );
     }
 }
+
+#[test]
+fn infinity_edge_raises_garen_critical_spins() {
+    use AbilityName::{_1, Min};
+
+    // The critical spin over the plain one, without and with Infinity Edge
+    let ratio = |items: &[ItemId]| {
+        let input = game("Garen", items);
+        let out = with_combo(&input, &[]).unwrap();
+        let crit = ability_damage(&out, ChampionId::Garen, AbilityId::E(_1)) as f32;
+        crit / ability_damage(&out, ChampionId::Garen, AbilityId::E(Min)) as f32
+    };
+
+    let without = ratio(&[]);
+    let with = ratio(&[ItemId::InfinityEdge]);
+
+    assert!((without - 1.3).abs() < 0.02, "{without}");
+    assert!((with - 1.39).abs() < 0.02, "{with}");
+}
