@@ -491,7 +491,23 @@ impl ComboSource<'_> {
         }
 
         let count = |attributes: Attrs| before.procs(after, attributes.trigger());
-        let (mut sum, mut physical) = self.sum_entries(ctx, modifiers, extras, count);
+        let (sum, physical) = self.sum_entries(ctx, modifiers, extras, count);
+        let (abilities, abilities_physical) = self.sum_abilities(ctx, modifiers, count);
+
+        (sum + abilities, physical || abilities_physical)
+    }
+
+    /// Damage and whether any contribution is physical, for each available
+    /// ability. The callback returns its number of applications, as
+    /// [`Self::sum_entries`]
+    fn sum_abilities(
+        &self,
+        ctx: &Ctx,
+        modifiers: &Modifiers,
+        count: impl Fn(Attrs) -> u32,
+    ) -> (f32, bool) {
+        let mut sum = 0.0;
+        let mut physical = false;
 
         for (metadata, closure) in self
             .data
@@ -788,13 +804,16 @@ impl ComboSource<'_> {
             counters.advance(is_attack, onhits, ability_hits);
 
             if onhits != 0 {
-                let (every_hit, every_hit_physical) =
-                    self.sum_entries(&ctx, &modifiers, (extra_item, consumed), |attributes| {
-                        (attributes.onhit_min() as u32) * onhits
-                    });
+                let every_hit = |attributes: Attrs| (attributes.onhit_min() as u32) * onhits;
+                let (entries, entries_physical) =
+                    self.sum_entries(&ctx, &modifiers, (extra_item, consumed), every_hit);
 
-                damage += every_hit;
-                physical |= every_hit_physical;
+                // Champion on-hit passives, as Viego's Blade of the Ruined King
+                let (abilities, abilities_physical) =
+                    self.sum_abilities(&ctx, &modifiers, every_hit);
+
+                damage += entries + abilities;
+                physical |= entries_physical || abilities_physical;
 
                 let (toggled, toggled_physical) = self.active_damage(&ctx, &modifiers, active);
 

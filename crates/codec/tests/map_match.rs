@@ -116,7 +116,6 @@ fn malformed_numeric_tables_remain_errors() {
         "axis",
         "{ let axis: f32 = ctx.level; if axis < 6 { arbitrary(ctx) } else { 50 } }",
         "{ let axis: f32 = ctx.level; if axis < ctx.level { 20 } else { 50 } }",
-        "{ let axis: f32 = ctx.level; if axis < 6 { (axis - 1).max(2) } else { 50 } }",
         "{ let axis: f32 = ctx.level; if axis < 6 { 20 } else { 50 }",
     ] {
         assert!(render(source).is_err(), "{source}");
@@ -175,6 +174,7 @@ fn affine_level_lower_bounds_round_trip_outside_numeric_table_blocks() {
     ] {
         assert_eq!(render(&source).unwrap(), source.replace("ctx.", ""));
     }
-    assert!(render("(ctx.level - 1).max(2)").is_err());
+    // Any lower bound, as a damage with a minimum
+    assert_eq!(render("(ctx.level - 1).max(2)").unwrap(), "(level - 1).max(2)");
     assert!(render("axis.max(0.0)").is_err());
 }

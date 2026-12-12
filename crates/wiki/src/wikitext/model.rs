@@ -120,6 +120,8 @@ pub enum Formula {
     /// `-a`, as written in `f![…]`
     Neg(Box<Formula>),
     Pow(Box<Formula>, u8),
+    /// The greater of both, as a damage with a minimum: `(a).max(b)`
+    Max(Box<Formula>, Box<Formula>),
     /// Expression kept as written, from a `f![...]` override
     Raw(String),
     /// A value that game modes change: `default` everywhere else, and each arm's
@@ -402,6 +404,7 @@ impl Formula {
             Formula::Sub(lhs, rhs) => lhs.eval(sample)? - rhs.eval(sample)?,
             Formula::Neg(value) => -value.eval(sample)?,
             Formula::Pow(base, power) => base.eval(sample)?.powi(i32::from(*power)),
+            Formula::Max(lhs, rhs) => lhs.eval(sample)?.max(rhs.eval(sample)?),
             Formula::Raw(_) => return None,
             Formula::ByMap { default, maps } => maps
                 .iter()
@@ -682,6 +685,11 @@ impl Formula {
     }
 
     /// Whether the formula displays without parentheses around it
+    /// The greater of `self` and `other`, see [`Formula::Max`]
+    pub fn max(self, other: Formula) -> Formula {
+        Formula::Max(Box::new(self), Box::new(other))
+    }
+
     fn is_atom(&self) -> bool {
         matches!(self, Formula::Const(_) | Formula::Var(_))
     }
@@ -726,6 +734,7 @@ impl Formula {
             Formula::Sub(lhs, rhs) => Formula::Sub(on(lhs), on(rhs)),
             Formula::Neg(value) => Formula::Neg(on(value)),
             Formula::Pow(base, power) => Formula::Pow(on(base), *power),
+            Formula::Max(lhs, rhs) => Formula::Max(on(lhs), on(rhs)),
             other => other.clone(),
         }
     }
@@ -780,6 +789,7 @@ impl Formula {
             Formula::Sub(lhs, rhs) => Formula::Sub(go(lhs), go(rhs)),
             Formula::Neg(value) => Formula::Neg(go(value)),
             Formula::Pow(base, power) => Formula::Pow(go(base), *power),
+            Formula::Max(lhs, rhs) => Formula::Max(go(lhs), go(rhs)),
             Formula::ByMap { default, maps } => Formula::ByMap {
                 default: go(default),
                 maps: maps
@@ -802,7 +812,7 @@ impl Formula {
             Formula::Sum(terms) => terms.iter().all(Formula::is_zero),
             Formula::Product(factors) => factors.iter().any(Formula::is_zero),
             Formula::Div(lhs, _) | Formula::Neg(lhs) | Formula::Pow(lhs, _) => lhs.is_zero(),
-            Formula::Sub(lhs, rhs) => lhs.is_zero() && rhs.is_zero(),
+            Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => lhs.is_zero() && rhs.is_zero(),
             Formula::ByMap { default, maps } => {
                 default.is_zero() && maps.iter().all(|(_, value)| value.is_zero())
             }
@@ -830,7 +840,7 @@ impl Formula {
             Formula::Sum(formulas) | Formula::Product(formulas) => {
                 formulas.iter().for_each(|f| f.collect_modes(modes))
             }
-            Formula::Div(lhs, rhs) | Formula::Sub(lhs, rhs) => {
+            Formula::Div(lhs, rhs) | Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => {
                 lhs.collect_modes(modes);
                 rhs.collect_modes(modes);
             }
@@ -1011,6 +1021,13 @@ impl Formula {
             Formula::Pow(base, power) => {
                 let factors = vec![base.as_ref().clone(); usize::from(*power)];
                 Self::write_joined(f, &factors, " * ", syntax)
+            }
+            Formula::Max(lhs, rhs) => {
+                f.write_str("(")?;
+                lhs.write(f, syntax)?;
+                f.write_str(").max(")?;
+                rhs.write(f, syntax)?;
+                f.write_str(")")
             }
             Formula::Raw(text) => write!(f, "({text})"),
             Formula::ByMap { default, maps } => {

@@ -932,3 +932,27 @@ fn toggled_abilities_apply_on_hit_until_listed_again() {
     assert_eq!(steps[3], 0);
     close_damage(steps[4], basic, 1);
 }
+
+#[test]
+fn viego_heartbreaker_applies_his_onhit_passive_to_the_struck_champion() {
+    use AbilityName::{Max, Min, Void};
+    use ComboStep::{Ability, Attack};
+    let input = game("Viego", &[]);
+    let struck = AbilityId::R(Max);
+    let others = AbilityId::R(Min);
+    let out = with_combo(&input, &[Ability(struck), Ability(others)]).unwrap();
+    let passive = ability_damage(&out, ChampionId::Viego, AbilityId::Q(Void));
+    let r_struck = ability_damage(&out, ChampionId::Viego, struck);
+    let r_others = ability_damage(&out, ChampionId::Viego, others);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(passive > 0);
+    // At full health, the struck champion takes the area damage and no more
+    assert_eq!(r_struck, r_others);
+    close_damage(steps[0], r_struck + passive, 2);
+    close_damage(steps[1], r_others, 1);
+
+    // Attacks apply it too: on its own, since it reads the target's current health
+    let out = with_combo(&input, &[Attack]).unwrap();
+    close_damage(combo_of(&out).steps[0], basic + passive, 2);
+}

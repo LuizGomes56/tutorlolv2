@@ -65,7 +65,6 @@ fn malformed_arithmetic_match_is_rejected() {
         "match ctx.level { ..8 => 1 +, 8.. => 2 }",
         "match ctx.level { ..8 => 1 + 2 8.. => 3 }",
         "match ctx.level { ..8 => { 1 + 2; }, 8.. => 3 }",
-        "match ctx.level { ..8 => (ctx.level - 1).max(2), 8.. => 3 }",
     ] {
         assert!(pack(source).is_err(), "{source}");
     }
@@ -95,4 +94,18 @@ fn nested_block_expressions_can_omit_arm_commas() {
         plain(&pack(source).unwrap()).unwrap(),
         source.replace("ctx.", "")
     );
+}
+
+#[test]
+fn max_of_two_expressions_round_trips() {
+    // A damage with a minimum, as Viego's or Vayne's
+    for source in [
+        "(0.04 * ctx.level).max(20)",
+        "(ctx.level * 3).max(10 + 2 * ctx.level) + 1",
+        "(ctx.level - 1).max(0.0)",
+    ] {
+        let bytes = pack(source).unwrap();
+
+        assert_eq!(plain(&bytes).unwrap(), source.replace("ctx.", ""));
+    }
 }

@@ -36,7 +36,7 @@ impl From<ParseError> for Error {
 use core::fmt;
 
 pub const MAGIC: [u8; 4] = *b"FBC1";
-pub const VERSION: u8 = 5;
+pub const VERSION: u8 = 6;
 pub(crate) const HEADER_LEN: usize = 24;
 
 // Number opcodes.
@@ -63,6 +63,8 @@ pub(crate) const OP_AXIS: u8 = 0x19;
 pub(crate) const OP_MAX_ZERO: u8 = 0x1a;
 pub(crate) const OP_EXPR_MATCH_INLINE: u8 = 0x1b;
 pub(crate) const OP_EXPR_MATCH_BLOCK: u8 = 0x1c;
+/// `(a).max(b)`: both expressions, as a damage with a minimum
+pub(crate) const OP_MAX: u8 = 0x1d;
 
 // 0x20..=0x2b are binary operators.
 // low 2 bits: operator  (0 +, 1 -, 2 *, 3 /)
