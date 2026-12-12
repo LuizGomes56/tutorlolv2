@@ -7,6 +7,8 @@ impl Generator for Tristana {
             .take("Minimum Physical Damage", E(Min))?
             .map_change(E(Min), "Minimum bonus AD ratio")?
             .map_change(E(Min), "Bomb AP ratio")?
+            .take("Bonus Damage Per Stack", E(_1))?
+            .damage_type(E(_1), Physical)
             .take("Full Stack Physical Damage", E(Max))?
             .map_change(E(Max), "Maximum bomb AP ratio")?;
 

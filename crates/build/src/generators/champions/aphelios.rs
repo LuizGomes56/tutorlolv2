@@ -16,6 +16,12 @@ impl Generator for Aphelios {
             .description_in(Key::P, "Crescendum", "description2")?
             .capture(regex!(r"catches, up to (\d+),"))?;
 
+        // Onslaught's attacks apply on-hit effects at a reduced effectiveness, see
+        // `ChampionId::onhits`
+        let [onslaught_onhit] = self
+            .description_in(Key::Q, "Onslaught", "Active")?
+            .capture(regex!(r"reduced to (\d+)% effectiveness"))?;
+
         self.take_in("Calibrum", "description2", P(_1))?
             .comment(P(_1), "Calibrum mark bonus damage per mark consumed")
             .take_nth("description", 2, P(_4))?
@@ -36,10 +42,14 @@ impl Generator for Aphelios {
             .comment(Q(_1), "Calibrum: Moonshot")
             .take_in("Onslaught", "Active", Q(_2))?
             .comment(Q(_2), "Severum: Onslaught damage per attack")
+            .constant("Q_ONSLAUGHT_ONHIT_EFFECTIVENESS", onslaught_onhit / 100.0)?
+            .role(Q(_2), AttackRole::AppliesOnhit)
             .take_in("Binding Eclipse", "Gravitum - Active", Q(_3))?
             .comment(Q(_3), "Gravitum: Binding Eclipse")
             .take_nth("Active", 2, Q(_4))?
             .comment(Q(_4), "Infernum: Duskwave")
+            // Its volley of attacks applies on-hit effects
+            .role(Q(_4), AttackRole::AppliesOnhit)
             .take_nth("Active", 4, Q(_5))?
             .comment(Q(_5), "Crescendum: Sentry basic attack")
             // Of the `Active` values of R: the smite, the attacks, the critical
@@ -47,6 +57,8 @@ impl Generator for Aphelios {
             // Infernum's attack and its bolts
             .take_nth("Active", 0, R(Void))?
             .comment(R(Void), "Moonlight Vigil")
+            // The attacks launched from the sky apply on-hit effects
+            .role(R(Void), AttackRole::AppliesOnhit)
             .take_nth("Active", 3, R(_1))?
             .comment(R(_1), "Calibrum: bonus damage per mark consumed")
             .take_nth("Active", 5, R(_4))?

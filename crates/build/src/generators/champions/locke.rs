@@ -11,6 +11,16 @@ impl Generator for Locke {
             .comment(P(Void), "Silver Stake on-hit damage")
             .take("Magic Damage per Nail", Q(Min))?
             .take("Maximum Total Magic Damage", Q(Max))?
+            // Soul Nails, consumed by the next attack by the stacks it holds
+            .take("One Stack Bonus Damage", Q(_1))?
+            .take("Two Stacks Bonus Damage", Q(_2))?
+            .take("Three Stacks Bonus Damage", Q(_3))?
+            .damage_type(Q(_1), Magic)
+            .damage_type(Q(_2), Magic)
+            .damage_type(Q(_3), Magic)
+            .role(Q(_1), AttackRole::EmpowersAttack)
+            .role(Q(_2), AttackRole::EmpowersAttack)
+            .role(Q(_3), AttackRole::EmpowersAttack)
             .take("Dash Magic Damage", E(Min))?
             .take("Total Magic Damage", E(Max))?
             .take("Blink Magic Damage", E(_1))?

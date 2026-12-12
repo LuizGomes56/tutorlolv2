@@ -22,12 +22,7 @@ impl Generator for TwistedFate {
                     Ability(Q(Void)),
                     Attack,
                 ],
-                &[
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Attack,
-                ],
+                &[Ability(W(Void)), Ability(W(Void)), Ability(Q(Void)), Attack],
                 &[
                     Attack,
                     Ability(W(Void)),
@@ -37,19 +32,8 @@ impl Generator for TwistedFate {
                     Ability(Q(Void)),
                     Attack,
                 ],
-                &[
-                    Attack,
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(W(Void)),
-                    Attack,
-                ],
-                &[
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                ],
+                &[Attack, Ability(W(Void)), Attack, Ability(W(Void)), Attack],
+                &[Ability(W(Void)), Ability(W(Void)), Attack, Ability(Q(Void))],
             ])?
             .end()
     }

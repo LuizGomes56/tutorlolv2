@@ -22,6 +22,15 @@ impl Generator for Gwen {
             .edit(Q(Max), center)
             .edit(Q(_1), center)
             .edit(Q(_2), center)
+            // Outside the center of the snips
+            .take("Damage per Snip", Q(_3))?
+            .take("Final Snip Damage", Q(_4))?
+            .take("Minimum Damage", Q(_5Min))?
+            .take("Maximum Damage", Q(_5Max))?
+            .damage_type(Q(_3), Magic)
+            .damage_type(Q(_4), Magic)
+            .damage_type(Q(_5Min), Magic)
+            .damage_type(Q(_5Max), Magic)
             .take("Damage with A Thousand Cuts", R(Min))?
             .take("Maximum Total Damage", R(Max))?
             .take("Second Cast Total Damage", R(_1))?

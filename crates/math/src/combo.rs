@@ -216,6 +216,56 @@ impl ChampionId {
         }
     }
 
+    /// On-hit applications of an ability step that applies on-hit effects, and
+    /// their combined effectiveness, one full application being `1.0`: the
+    /// strikes of Renekton's W, and the reduced on-hit damage of Akshan's shots.
+    /// Values come from the wiki, see the champions' generators
+    pub const fn onhits(self, id: AbilityId) -> (u8, f32) {
+        use AbilityName::*;
+
+        match (self, id) {
+            (Self::Akshan, AbilityId::E(_)) => (1, champions::akshan::E_ONHIT_EFFECTIVENESS),
+            (Self::Akshan, AbilityId::R(_)) => (1, champions::akshan::R_ONHIT_EFFECTIVENESS),
+            (Self::Aphelios, AbilityId::Q(_2)) => {
+                (1, champions::aphelios::Q_ONSLAUGHT_ONHIT_EFFECTIVENESS)
+            }
+            // The primary detonation, then each lesser mark at a share of it
+            (Self::MasterYi, AbilityId::Q(Min)) => (1, champions::master_yi::Q_ONHIT_EFFECTIVENESS),
+            (Self::MasterYi, AbilityId::Q(_1)) => (
+                1,
+                champions::master_yi::Q_ONHIT_EFFECTIVENESS * champions::master_yi::Q_LESSER_DAMAGE,
+            ),
+            (Self::MasterYi, AbilityId::Q(Max)) => {
+                use champions::master_yi::*;
+
+                (
+                    1 + Q_LESSER_MARKS as u8,
+                    Q_ONHIT_EFFECTIVENESS * (1.0 + Q_LESSER_DAMAGE * Q_LESSER_MARKS),
+                )
+            }
+            (Self::Pantheon, AbilityId::W(_2)) => {
+                let strikes = champions::pantheon::W_EMPOWERED_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Renekton, AbilityId::W(Void)) => {
+                let strikes = champions::renekton::W_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Renekton, AbilityId::W(Max)) => {
+                let strikes = champions::renekton::W_EMPOWERED_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Yunara, AbilityId::Q(_2)) => {
+                (1, champions::yunara::Q_SPREAD_ONHIT_EFFECTIVENESS)
+            }
+            (Self::Zaahen, AbilityId::Q(Max)) => {
+                let strikes = champions::zaahen::Q_STRIKES;
+                (strikes as u8, strikes)
+            }
+            _ => (1, 1.0),
+        }
+    }
+
     /// The ability a basic attack against a marked target deals as a second
     /// strike, which applies on-hit effects again, as Viego's Blade of the
     /// Ruined King. Abilities mark the target in [`Self::after_step`]
@@ -542,17 +592,42 @@ impl ComboSource<'_> {
         extras: Extras,
         before: HitCounters,
         after: HitCounters,
+        onhit_ratio: f32,
     ) -> (f32, bool) {
         if before == after {
             return (0.0, false);
         }
 
-        let count = |attributes: Attrs| before.procs(after, attributes.trigger());
-        let (sum, physical) = self.sum_entries(ctx, modifiers, extras, count);
-        let (abilities, abilities_physical) =
-            self.sum_abilities(ctx, modifiers, |_, _, attributes| count(attributes));
+        // Effects counted by on-hit applications deal their damage at the
+        // effectiveness of the on-hits that proc them, see `ChampionId::onhits`
+        let by_onhit = |trigger| matches!(trigger, Trigger::NthOnhit(_) | Trigger::FirstHit);
+        let mut sum = 0.0;
+        let mut physical = false;
 
-        (sum + abilities, physical || abilities_physical)
+        for onhit_counted in [false, true] {
+            let ratio = match onhit_counted {
+                true => onhit_ratio,
+                false => 1.0,
+            };
+
+            if ratio == 0.0 {
+                continue;
+            }
+
+            let count = |attributes: Attrs| match by_onhit(attributes.trigger()) == onhit_counted {
+                true => before.procs(after, attributes.trigger()),
+                false => 0,
+            };
+
+            let (entries, entries_physical) = self.sum_entries(ctx, modifiers, extras, count);
+            let (abilities, abilities_physical) =
+                self.sum_abilities(ctx, modifiers, |_, _, attributes| count(attributes));
+
+            sum += (entries + abilities) * ratio;
+            physical |= entries_physical || abilities_physical;
+        }
+
+        (sum, physical)
     }
 
     /// Keys with an `EveryCrit` ability, as bits by `Key`: their `EveryHit`
@@ -926,9 +1001,21 @@ impl ComboSource<'_> {
                 _ => false,
             };
 
-            let onhits = match onhit {
-                true => 1 + seething_strike as u32 + second_strike as u32,
-                false => 0,
+            // An ability may apply on-hit effects several times, or at a reduced
+            // effectiveness, see `ChampionId::onhits`
+            let (applications, effectiveness) = match attack_step {
+                ComboStep::Ability(id) => self.champion_id.onhits(id),
+                _ => (1, 1.0),
+            };
+
+            let extra_onhits = seething_strike as u32 + second_strike as u32;
+
+            let (onhits, onhit_scale) = match onhit {
+                true => (
+                    applications as u32 + extra_onhits,
+                    effectiveness + extra_onhits as f32,
+                ),
+                false => (0, 0.0),
             };
 
             let before = counters;
@@ -973,7 +1060,7 @@ impl ComboSource<'_> {
             }
 
             if onhits != 0 {
-                let every_hit = |attributes: Attrs| (attributes.onhit_min() as u32) * onhits;
+                let every_hit = |attributes: Attrs| attributes.onhit_min() as u32;
                 let (entries, entries_physical) =
                     self.sum_entries(&ctx, &modifiers, (extra_item, consumed), every_hit);
 
@@ -984,23 +1071,35 @@ impl ComboSource<'_> {
                         let has_crit = crit_keys & 1 << id.as_key() as u8 != 0;
 
                         match attributes.trigger() {
-                            Trigger::EveryHit if !(crit && has_crit) => onhits,
-                            Trigger::EveryCrit if crit => onhits,
+                            Trigger::EveryHit if !(crit && has_crit) => 1,
+                            Trigger::EveryCrit if crit => 1,
                             _ => 0,
                         }
                     });
 
-                damage += entries + abilities;
+                damage += (entries + abilities) * onhit_scale;
                 physical |= entries_physical || abilities_physical;
 
                 let (toggled, toggled_physical) = self.active_damage(&ctx, &modifiers, active);
 
-                damage += toggled * onhits as f32;
+                damage += toggled * onhit_scale;
                 physical |= toggled_physical;
             }
 
-            let (periodic, periodic_physical) =
-                self.periodic_damage(&ctx, &modifiers, (extra_item, consumed), before, counters);
+            // The share of a full application each on-hit of the step has
+            let onhit_ratio = match onhits {
+                0 => 1.0,
+                n => onhit_scale / n as f32,
+            };
+
+            let (periodic, periodic_physical) = self.periodic_damage(
+                &ctx,
+                &modifiers,
+                (extra_item, consumed),
+                before,
+                counters,
+                onhit_ratio,
+            );
 
             damage += periodic;
             physical |= periodic_physical;

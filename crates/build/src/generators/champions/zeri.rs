@@ -13,6 +13,9 @@ impl Generator for Zeri {
             .role(Q(Max), AttackRole::IsAttack)
             .take("Physical Damage", W(Void))?
             .take("Critical Strike Damage", W(_1))?
+            .take("Infinity Edge Damage", W(_2))?
+            .take("Total Infinity Edge Damage", Q(_2))?
+            .role(Q(_2), AttackRole::IsAttack)
             .take("Burst Fire Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .damage_type(R(Void), Magic)

@@ -6,6 +6,11 @@ impl Generator for Nidalee {
             .take_in("Takedown", "Minimum Magic Damage", Q(_1Min))?
             .take_in("Javelin Toss", "Maximum Magic Damage", Q(Max))?
             .take_in("Takedown", "Maximum Magic Damage", Q(_1Max))?
+            // Against a Hunted target
+            .take_in("Takedown", "Prowl-Enhanced Minimum Damage", Q(_2Min))?
+            .take_in("Takedown", "Prowl-Enhanced Maximum Damage", Q(_2Max))?
+            .damage_type(Q(_2Min), Magic)
+            .damage_type(Q(_2Max), Magic)
             .take("Total Magic Damage", W(Void))?
             .take("Magic Damage Per Tick", W(_1))?
             .take("Magic Damage", W(_2))?

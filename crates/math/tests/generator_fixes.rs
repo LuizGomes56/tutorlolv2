@@ -83,3 +83,55 @@ fn on_hit_passives_apply_on_every_attack() {
         assert!((steps[0] - (basic + proc)).abs() <= 2, "{champion_id:?}");
     }
 }
+
+#[test]
+fn damage_variants_of_the_wiki_are_generated() {
+    use AbilityName::*;
+
+    for (champion_id, id) in [
+        (ChampionId::Nidalee, AbilityId::Q(_2Min)),
+        (ChampionId::Nidalee, AbilityId::Q(_2Max)),
+        (ChampionId::Tristana, AbilityId::E(_1)),
+        (ChampionId::Jhin, AbilityId::Q(_1)),
+        (ChampionId::Gwen, AbilityId::Q(_3)),
+        (ChampionId::Gwen, AbilityId::Q(_4)),
+        (ChampionId::Gwen, AbilityId::Q(_5Min)),
+        (ChampionId::Gwen, AbilityId::Q(_5Max)),
+        (ChampionId::Garen, AbilityId::E(_2)),
+        (ChampionId::Garen, AbilityId::E(_3)),
+        (ChampionId::Garen, AbilityId::E(_4)),
+        (ChampionId::Garen, AbilityId::E(_5)),
+        (ChampionId::Zeri, AbilityId::Q(_2)),
+        (ChampionId::Zeri, AbilityId::W(_2)),
+        (ChampionId::Locke, AbilityId::Q(_1)),
+        (ChampionId::Locke, AbilityId::Q(_3)),
+        (ChampionId::Yunara, AbilityId::Q(_1)),
+        (ChampionId::Yunara, AbilityId::Q(_2)),
+        (ChampionId::Pantheon, AbilityId::W(_1)),
+        (ChampionId::Pantheon, AbilityId::W(_2)),
+        (ChampionId::Renekton, AbilityId::W(Void)),
+    ] {
+        let damage = damages(champion_id, id, &[]).0;
+        assert!(damage > 0, "{champion_id:?} {id:?} deals {damage}");
+    }
+
+    // Stronger variants deal more than the ones they vary
+    let more = |champion_id, strong, weak| {
+        let (strong, weak) = (
+            damages(champion_id, strong, &[]).0,
+            damages(champion_id, weak, &[]).0,
+        );
+        assert!(strong > weak, "{champion_id:?}: {strong} <= {weak}");
+    };
+
+    more(
+        ChampionId::Nidalee,
+        AbilityId::Q(_2Max),
+        AbilityId::Q(_1Max),
+    );
+    more(ChampionId::Garen, AbilityId::E(_2), AbilityId::E(_1));
+    more(ChampionId::Garen, AbilityId::E(_3), AbilityId::E(Min));
+    more(ChampionId::Zeri, AbilityId::Q(_2), AbilityId::Q(_1));
+    more(ChampionId::Locke, AbilityId::Q(_3), AbilityId::Q(_1));
+    more(ChampionId::Pantheon, AbilityId::W(_2), AbilityId::W(_1));
+}

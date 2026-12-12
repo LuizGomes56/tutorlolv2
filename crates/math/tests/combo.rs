@@ -1076,3 +1076,79 @@ fn viego_heartbreaker_applies_his_onhit_passive_to_the_struck_champion() {
     let out = with_combo(&input, &[Attack]).unwrap();
     close_damage(combo_of(&out).steps[0], basic + passive, 2);
 }
+
+/// The on-hit damage of one full application of Wit's End: an attack's damage
+/// past the basic attack
+fn wits_end_onhit(out: &Realtime<'_>, attack_step: usize) -> i32 {
+    combo_of(out).steps[attack_step] - out.enemy_damages(0).attacks.basic_attack
+}
+
+#[test]
+fn abilities_apply_onhit_effects_at_reduced_effectiveness() {
+    use AbilityName::{Min, Void};
+    use ComboStep::{Ability, Attack};
+
+    for (champion, name, id, effectiveness) in [
+        (
+            ChampionId::Akshan,
+            "Akshan",
+            AbilityId::E(Void),
+            math::libgen::champions::akshan::E_ONHIT_EFFECTIVENESS,
+        ),
+        (
+            ChampionId::MasterYi,
+            "MasterYi",
+            AbilityId::Q(Min),
+            math::libgen::champions::master_yi::Q_ONHIT_EFFECTIVENESS,
+        ),
+    ] {
+        let input = game(name, &[ItemId::WitsEnd]);
+        let out = with_combo(&input, &[Attack, Ability(id)]).unwrap();
+        let onhit = wits_end_onhit(&out, 0);
+        let expected = ability_damage(&out, champion, id) + (onhit as f32 * effectiveness) as i32;
+
+        assert!(onhit > 0 && effectiveness < 1.0);
+        close_damage(combo_of(&out).steps[1], expected, 2);
+    }
+}
+
+#[test]
+fn abilities_apply_onhit_effects_once_per_strike() {
+    use AbilityName::{Max, Void};
+    use ComboStep::{Ability, Attack};
+
+    for (champion, name, id, strikes) in [
+        (
+            ChampionId::Renekton,
+            "Renekton",
+            AbilityId::W(Void),
+            math::libgen::champions::renekton::W_STRIKES,
+        ),
+        (
+            ChampionId::Renekton,
+            "Renekton",
+            AbilityId::W(Max),
+            math::libgen::champions::renekton::W_EMPOWERED_STRIKES,
+        ),
+        (
+            ChampionId::Zaahen,
+            "Zaahen",
+            AbilityId::Q(Max),
+            math::libgen::champions::zaahen::Q_STRIKES,
+        ),
+    ] {
+        let input = game(name, &[ItemId::WitsEnd]);
+        let out = with_combo(&input, &[Attack, Ability(id)]).unwrap();
+        let onhit = wits_end_onhit(&out, 0);
+        let steps = combo_of(&out).steps;
+
+        // The strikes are the attack: none is inserted
+        assert_eq!(steps.len(), 2, "{name} {id:?}");
+        assert!(strikes > 1.0);
+        close_damage(
+            steps[1],
+            ability_damage(&out, champion, id) + onhit * strikes as i32,
+            2,
+        );
+    }
+}
