@@ -6,7 +6,6 @@ use {
 
 use {
     crate::{ItemId, bitset, bitset::*},
-    core::mem::MaybeUninit,
     strum::{EnumCount, VariantArray},
     types::{DamageType, GameMap, MapMode, StatName, TypeMetadata},
 };
@@ -61,83 +60,43 @@ impl ItemId {
         result
     };
 
-    pub const SIML_METADATA: [TypeMetadata<Self>; ItemId::L_SIML] = {
-        let mut siml_items = MaybeUninit::<[TypeMetadata<Self>; ItemId::L_SIML]>::uninit();
-        let siml_items_ptr = siml_items.as_mut_ptr();
-        let mut i = 0;
-
-        while i < ItemId::L_SIML {
-            let item_id = Self::SIML[i];
-            let TypeMetadata {
-                damage_type,
-                attributes,
-                ..
-            } = item_id.metadata();
-
-            unsafe {
-                (&raw mut (*siml_items_ptr)[i]).write(TypeMetadata {
-                    kind: item_id,
-                    damage_type,
-                    attributes,
-                })
-            };
-            i += 1;
-        }
-
-        unsafe { siml_items.assume_init() }
-    };
-
-    pub const L_SIML: usize = {
-        let mut sum = 0;
-        let mut i = 0;
-
-        while i < Self::COUNT {
-            if Self::DATA[i].is_siml() {
-                sum += 1;
-            }
-            i += 1;
-        }
-
-        sum
-    };
-
-    pub const SIML: [Self; Self::L_SIML] = {
-        let mut result: [Self; _] = unsafe { core::mem::zeroed() };
-        let mut i = 0;
-        let mut j = 0;
-
-        while i < Self::COUNT {
-            if Self::DATA[i].is_siml() {
-                result[j] = Self::from_repr(i as _).unwrap();
-                j += 1;
-            }
-            i += 1;
-        }
-        result
-    };
-
+    /// Whether the item may be a simulated purchase: a completed item that changes
+    /// damage, see [`ChampionId::siml_items`](crate::ChampionId::siml_items)
     pub const fn is_siml(&self) -> bool {
-        let mut i = 0;
-
-        while i < Self::L_SIML {
-            if self.index() == Self::SIML[i].index() {
-                return true;
-            }
-            i += 1;
-        }
-
-        false
+        self.data().is_siml()
     }
 
-    pub const fn indexof_siml(index: usize) -> Option<Self> {
+    /// Gold value of the item's stats, priced by the wiki, see
+    /// [`stat_gold_value`](crate::stat_gold_value). Passives are not counted
+    pub const fn gold_value(&self) -> f32 {
+        let stats = self.stats();
+        let mut value = 0.0;
         let mut i = 0;
-        while i < Self::L_SIML {
-            if index == Self::SIML[i].index() {
-                return Some(Self::SIML[i]);
-            }
+
+        while i < stats.len() {
+            let (stat, amount) = stats[i];
+
+            value += amount as f32 * crate::stat_gold_value(stat);
             i += 1;
         }
-        None
+
+        value
+    }
+
+    /// How much the item is worth beyond its damage, from `0` to `100`: its stats and
+    /// how well they scale into the late game (as penetration does). The formula is
+    /// not designed yet, so every item scores `0`
+    pub const fn item_score(&self) -> u8 {
+        0
+    }
+
+    /// [`Self::gold_value`] over the price, `1.0` meaning the stats alone are worth
+    /// the item
+    pub const fn gold_efficiency(&self) -> f32 {
+        match self.price() {
+            0 => 0.0,
+            price => self.gold_value() / price as f32,
+        }
     }
 
     pub const fn damage_type(&self) -> DamageType {

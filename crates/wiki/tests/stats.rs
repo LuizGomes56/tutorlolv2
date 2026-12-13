@@ -121,3 +121,37 @@ fn match_lists_are_refreshed_for_a_new_patch() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn version_patches_keep_major_and_minor() {
+    assert_eq!(version_patch("16.24.735.2140"), Some((16, 24)));
+    assert_eq!(version_patch("16.24"), Some((16, 24)));
+    assert_eq!(version_patch("16"), None);
+    assert_eq!(version_patch("x.24"), None);
+}
+
+#[test]
+fn newest_patches_are_used_until_there_are_enough_games() {
+    use std::collections::BTreeMap;
+
+    let by_patch = BTreeMap::from([
+        ((16, 20), vec![20; 5]),
+        ((16, 21), vec![21; 5]),
+        ((16, 23), vec![23; 3]),
+        ((16, 25), vec![25; 50]),
+    ]);
+    let games = |current, min| {
+        newest_games(&by_patch, current, min)
+            .into_iter()
+            .copied()
+            .collect::<Vec<_>>()
+    };
+
+    // Patches after the current one are never used
+    assert_eq!(games((16, 24), 2), vec![23; 3]);
+    // Older patches fill in, newest first, and whole patches are taken
+    assert_eq!(games((16, 24), 6), [vec![23; 3], vec![21; 5]].concat());
+    // Not enough games anywhere: all of them
+    assert_eq!(games((16, 24), 100).len(), 13);
+    assert!(games((16, 19), 1).is_empty());
+}

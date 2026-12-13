@@ -4,6 +4,7 @@ use crate::{
     utils::{EnumCast, hooks::use_clickout, search::contains_ascii_case_insensitive},
 };
 use math::CastId;
+use std::rc::Rc;
 use strum::VariantArray;
 use web_sys::HtmlInputElement;
 use yew::prelude::*;
@@ -28,8 +29,8 @@ pub struct SelectorProps<T: CastId + VariantArray + PartialEq + 'static> {
     #[prop_or(classes!("mt-2", "px-1.5", "py-1", "w-96"))]
     pub dropdown_class: Classes,
 
-    #[prop_or(T::VARIANTS)]
-    pub array: &'static [T],
+    #[prop_or_else(|| T::VARIANTS.into())]
+    pub array: Rc<[T]>,
 }
 
 #[component]
@@ -44,7 +45,7 @@ where
         ref input_class,
         ref label_class,
         ref dropdown_class,
-        array,
+        ref array,
         value,
     } = *props;
 
@@ -60,7 +61,7 @@ where
                 callback.clone(),
                 close_callback.clone(),
                 query.setter(),
-                array,
+                array.clone(),
             ),
             |(callback, close_callback, query, array)| {
                 array

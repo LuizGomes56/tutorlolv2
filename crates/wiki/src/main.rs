@@ -1,8 +1,11 @@
 use clap::{Parser, Subcommand, ValueEnum};
-use std::process::Command;
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 use wiki::{
-    HTTP_CLIENT, MayFail, champions, items, lock, lol_version, map_changes, monsters, rules, runes,
-    scraper, spells, stats, version, wikitext,
+    HTTP_CLIENT, MayFail, bundle, champions, gold_value, items, lock, lol_version, map_changes,
+    monsters, rules, runes, spells, stats, version, wikitext,
 };
 
 #[derive(Parser, Debug)]
@@ -29,7 +32,18 @@ pub enum AppArgs {
     /// Full update: game version, wiki data, recommendations (with `RIOT_API_KEY`),
     /// Riot's cache, images, then the build's generated code and JSON
     #[command(alias = "u")]
-    Update,
+    Update {
+        /// Runs from a bundle of `bundle create`, without network access: its files
+        /// are extracted and its game version is used
+        #[arg(long, value_name = "BUNDLE")]
+        offline: Option<PathBuf>,
+    },
+    /// Offline update bundles: the files the update downloads, in one archive
+    #[command(alias = "b")]
+    Bundle {
+        #[command(subcommand)]
+        function: Bundle,
+    },
     #[command(alias = "a")]
     Avif,
     #[command(alias = "f")]
@@ -50,6 +64,23 @@ pub enum AppArgs {
     },
 }
 
+#[derive(Subcommand, Debug)]
+pub enum Bundle {
+    /// Downloads everything the update needs and packs it, by default into
+    /// `bundles/{version}.tar.zst`
+    Create {
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Extracts a bundle into the repository, overwriting the files it holds
+    Extract { bundle: PathBuf },
+    /// Shows a bundle's game version and file count
+    Info { bundle: PathBuf },
+    /// Packs an archived cache, as `cache/16.23.1`, without its ranked matches into
+    /// `bundles/{version}.tar.zst`, so that it can leave this machine
+    Archive { version: String },
+}
+
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Stats {
     #[clap(alias = "a")]
@@ -62,6 +93,10 @@ pub enum Stats {
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Wiki {
+    /// Downloads and parses the gold value of each stat.
+    GoldValue,
+    GoldValueDownload,
+    GoldValueParse,
     /// Downloads and parses the summoner spell module used by Ignite.
     Spells,
     SpellsDownload,
@@ -134,14 +169,6 @@ pub enum Wiki {
     RunesParse,
     #[clap(alias = "rc")]
     RunesConcat,
-    #[clap(alias = "s")]
-    Scraper,
-    #[clap(alias = "sd")]
-    ScraperDownload,
-    #[clap(alias = "sp")]
-    ScraperParse,
-    #[clap(alias = "sc")]
-    ScraperConcat,
     #[clap(alias = "l")]
     Lock,
     /// Checks the generators against the lock file of the latest archived version
@@ -164,16 +191,22 @@ async fn main() -> MayFail {
         // Full update of the app: game version, wiki data, recommendations, Riot's
         // cache, images, and last the build, which writes the generated code and the
         // JSON of `cache/app` from all of them
-        AppArgs::Update => {
-            version::check().await?;
+        AppArgs::Update { offline } => {
+            match &offline {
+                Some(bundle) => {
+                    bundle::prepare_offline(bundle)?;
+                }
+                None => version::check().await?,
+            }
+
             wiki::run().await?;
 
             HTTP_CLIENT.update_riot_cache().await?;
-            HTTP_CLIENT.download_arts_img().await?;
-            HTTP_CLIENT.download_items_img().await?;
-            HTTP_CLIENT.download_runes_img().await?;
-            HTTP_CLIENT.download_monsters_img().await?;
-            HTTP_CLIENT.download_general_img().await?;
+
+            // Bundles hold no images, see `bundle`
+            if offline.is_none() {
+                HTTP_CLIENT.download_images().await?;
+            }
 
             // The build crate depends on this one, so it runs as its own process
             let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
@@ -184,8 +217,12 @@ async fn main() -> MayFail {
             }
 
             // Recommendations need a Riot API key. Without one, the ones of the last
-            // run are kept
+            // run are kept. Bundles hold no matches, only their recommendations, which
+            // the offline update keeps
             match wiki::env_var("RIOT_API_KEY") {
+                _ if offline.is_some() => {
+                    println!("[stats] Offline, keeping the bundled recommendations")
+                }
                 Ok(_) => stats::StatsConfig::default()
                     .run()
                     .await
@@ -200,7 +237,9 @@ async fn main() -> MayFail {
             }
 
             #[cfg(feature = "avif")]
-            wiki::avif::img_convert_avif();
+            if offline.is_none() {
+                wiki::avif::img_convert_avif();
+            }
         }
         AppArgs::Avif => {
             #[cfg(feature = "avif")]
@@ -228,6 +267,9 @@ async fn main() -> MayFail {
         },
         AppArgs::Wiki { function } => match function {
             Wiki::All => wiki::run().await,
+            Wiki::GoldValue => gold_value::run().await,
+            Wiki::GoldValueDownload => gold_value::download().await,
+            Wiki::GoldValueParse => gold_value::parse(),
             Wiki::Spells => spells::run().await,
             Wiki::SpellsDownload => spells::download().await,
             Wiki::SpellsParse => spells::parse(),
@@ -260,14 +302,24 @@ async fn main() -> MayFail {
             Wiki::RunesDownload => runes::download().await,
             Wiki::RunesParse => runes::parse(),
             Wiki::RunesConcat => runes::concat(),
-            Wiki::Scraper => scraper::run().await,
-            Wiki::ScraperDownload => scraper::download().await,
-            Wiki::ScraperParse => scraper::parse(),
-            Wiki::ScraperConcat => scraper::concat(),
             Wiki::Lock => lock::write(),
             Wiki::LockCheck => lock::check(),
         }
         .map_err(|e| format!("[wiki] Error: {e:?}"))?,
+        AppArgs::Bundle { function } => match function {
+            Bundle::Create { out } => bundle::create(out).await.map(|_| ()),
+            Bundle::Extract { bundle } => bundle::extract(&bundle, Path::new("")).map(|_| ()),
+            Bundle::Info { bundle } => bundle::read_manifest(&bundle).map(|manifest| {
+                println!(
+                    "[bundle] {} files of {}, created at {}",
+                    manifest.files.len(),
+                    manifest.version,
+                    manifest.created
+                );
+            }),
+            Bundle::Archive { version } => bundle::archive(&version).map(|_| ()),
+        }
+        .map_err(|e| format!("[bundle] Error: {e:?}"))?,
         AppArgs::Stats {
             function,
             matches,

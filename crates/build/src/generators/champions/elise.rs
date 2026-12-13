@@ -7,6 +7,7 @@ impl Generator for Elise {
             .take_in("Neurotoxin", "Magic Damage", Q(_2))?
             .take("Magic Damage", W(Void))?
             .insert_pet(R(Void), "Spiderling")?
+            .role(Q(_1), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(W(Void)),

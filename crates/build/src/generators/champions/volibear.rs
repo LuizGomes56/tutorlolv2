@@ -4,6 +4,7 @@ impl Generator for Volibear {
     fn generate(&mut self) -> MayFail {
         self.take("Lightning Claws", P(Void))?
             .take("Bonus Physical Damage", Q(Void))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Physical Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Physical Damage", R(Void))?

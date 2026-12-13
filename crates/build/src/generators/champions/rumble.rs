@@ -14,6 +14,8 @@ impl Generator for Rumble {
             .take("Total Enhanced Damage", E(_1Max))?
             .take("Magic Damage per Second", R(Min))?
             .take("Maximum Magic Damage", R(Max))?
+            // While overheated
+            .trigger(P(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(R(Max)),

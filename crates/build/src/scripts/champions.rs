@@ -302,15 +302,22 @@ impl Build for Champion {
             write!(
                 rust,
                 "let modifier = (modifiers.damages.global_mod * ({damage_mod})) * {ability_mod};
-                let damage = (modifier * {function}(ctx)) as i32;"
+                let damage = crate::helpers::round(modifier * {function}(ctx));"
             )?;
 
+            // Saturates like `RangeDamage::inc_attr`
             if meta.attributes.onhit_min() {
-                write!(rust, "onhit.minimum_damage += damage;")?
+                write!(
+                    rust,
+                    "onhit.minimum_damage = onhit.minimum_damage.saturating_add(damage);"
+                )?
             }
 
             if meta.attributes.onhit_max() {
-                write!(rust, "onhit.maximum_damage += damage;")?
+                write!(
+                    rust,
+                    "onhit.maximum_damage = onhit.maximum_damage.saturating_add(damage);"
+                )?
             }
 
             write!(rust, "out[{i}] = damage;")?;

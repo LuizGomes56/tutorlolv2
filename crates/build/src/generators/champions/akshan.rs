@@ -2,7 +2,19 @@ use super::*;
 
 impl Generator for Akshan {
     fn generate(&mut self) -> MayFail {
-        self.take_nth("Innate", 3, P(Void))?
+        // The shots of Heroic Swing and Comeuppance apply on-hit effects at a reduced
+        // effectiveness, see `ChampionId::onhits`
+        let [e_onhit] = self
+            .description(Key::E, "Second Cast")?
+            .capture(regex!(r"reduced to (\d+)% effectiveness"))?;
+   
+        let [r_onhit] = self
+            .description(Key::R, "Recast")?
+            .capture(regex!(r"reduced to (\d+)% effectiveness"))?;
+
+        self.constant("E_ONHIT_EFFECTIVENESS", e_onhit / 100.0)?
+            .constant("R_ONHIT_EFFECTIVENESS", r_onhit / 100.0)?
+            .take_nth("Innate", 3, P(Void))?
             .damage_type(P(Void), Magic)
             .comment(P(Void), "Dirty Fighting third stack bonus magic damage")
             .trigger(P(Void), Trigger::NthHit(3))
@@ -12,7 +24,10 @@ impl Generator for Akshan {
             .take("Damage to target on 67% missing hp", R(_1Max))?
             .take("Maximum Physical Damage per Bullet", R(Max))?
             .take("Minimum Charged Physical Damage", R(_1Min))?
-            .take("Minimum Physical Damage per Bullet", R(Min))?;
+            .take("Minimum Physical Damage per Bullet", R(Min))?
+            .role(E(Void), AttackRole::AppliesOnhit)
+            .role(R(Min), AttackRole::AppliesOnhit)
+            .role(R(Max), AttackRole::AppliesOnhit);
 
         // Arena's shots: "Bonus AD ratio changed to 24.59% bonus AD", from 25% AD, and
         // "Attack speed ratio changed to 1 + 0.45 per 100% bonus attack speed", a

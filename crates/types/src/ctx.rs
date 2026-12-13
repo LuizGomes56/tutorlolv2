@@ -327,6 +327,7 @@ create_eval_struct!(
         w_level,
         bonus_attack_speed_ratio,
         true_multiplier,
+        infinity_edge,
     }
 );
 
@@ -373,6 +374,17 @@ impl Default for DamageMultipliers {
 )]
 pub struct CtxFlags(u8);
 
+/// Bits of [`CtxFlags`], 6 of 8 used:
+///
+/// | Bit | Flag | Side |
+/// |---|---|---|
+/// | 0 | [`CtxFlags::STEELCAPS`] | target |
+/// | 1 | [`CtxFlags::RANDUIN`] | target |
+/// | 2 | [`CtxFlags::ROCKSOLID`] | target |
+/// | 3 | [`CtxFlags::NEGATIVE_RESISTS`] | target |
+/// | 4 | [`CtxFlags::MAGIC_ADAPTIVE`] | attacker |
+/// | 5 | [`CtxFlags::INFINITY_EDGE`] | attacker |
+/// | 6, 7 | free | |
 impl CtxFlags {
     /// The enemy owns Plated Steelcaps or Armored Advance
     pub const STEELCAPS: u8 = 1 << 0;
@@ -384,17 +396,21 @@ impl CtxFlags {
     pub const NEGATIVE_RESISTS: u8 = 1 << 3;
     /// Adaptive damage is magic rather than physical
     pub const MAGIC_ADAPTIVE: u8 = 1 << 4;
+    /// The attacker owns Infinity Edge, see [`Ctx::infinity_edge`]
+    pub const INFINITY_EDGE: u8 = 1 << 5;
 
     const fn bit(set: bool, flag: u8) -> u8 {
         if set { flag } else { 0 }
     }
 
     /// Bits of the attacker's state
-    pub const fn attacker(adaptive_type: AdaptiveType) -> Self {
-        Self(Self::bit(
-            matches!(adaptive_type, AdaptiveType::Magic),
-            Self::MAGIC_ADAPTIVE,
-        ))
+    pub const fn attacker(adaptive_type: AdaptiveType, infinity_edge: bool) -> Self {
+        Self(
+            Self::bit(
+                matches!(adaptive_type, AdaptiveType::Magic),
+                Self::MAGIC_ADAPTIVE,
+            ) | Self::bit(infinity_edge, Self::INFINITY_EDGE),
+        )
     }
 
     /// Bits of the target
@@ -413,7 +429,7 @@ impl CtxFlags {
     }
 
     /// Bits that come from the attacker's state
-    pub const ATTACKER: Self = Self(Self::MAGIC_ADAPTIVE);
+    pub const ATTACKER: Self = Self(Self::MAGIC_ADAPTIVE | Self::INFINITY_EDGE);
     /// Bits that come from the target
     pub const TARGET: Self =
         Self(Self::STEELCAPS | Self::RANDUIN | Self::ROCKSOLID | Self::NEGATIVE_RESISTS);
@@ -441,22 +457,41 @@ pub struct ResistValue {
 }
 
 impl ResistValue {
-    /// Returns the real resistence value in a struct [`ResistValue`], taking into account
-    /// if it can go below zero or not. If `accept_negatives` is set to `false`, then the
-    /// `real` field will be clamped to `0.0`, and the modifier will be set to `1.0`, meaning
-    /// that the enemy would have zero resistences after applying the percentage and flat
-    /// penetration values
+    /// Returns the real resistence value in a struct [`ResistValue`], after the
+    /// percentage and flat penetration values. Penetration only lowers a positive
+    /// resistance, down to `0.0`. A resistance that is already negative, as a
+    /// super minion's `-30` magic resist, is kept when `accept_negatives` is set
+    /// and amplifies the damage, see [`Self::modifier_of`]. Otherwise it reads as
+    /// `0.0`
     ///
-    /// `percent_pen` is in the range `[0.0, 100.0]`. Without
-    /// `accept_negatives`, the resist left is at least zero
+    /// `percent_pen` is in the range `[0.0, 100.0]`
     pub const fn new(percent_pen: f32, flat_pen: f32, resist: f32, accept_negatives: bool) -> Self {
-        let real = ((1.0 - percent_pen / 100.0) * resist - flat_pen).max(if accept_negatives {
-            f32::NEG_INFINITY
+        let real = if resist > 0.0 {
+            ((1.0 - percent_pen / 100.0) * resist - flat_pen).max(0.0)
+        } else if accept_negatives {
+            resist
         } else {
             0.0
-        });
-        let modifier = 100.0 / (100.0 + real);
-        Self { real, modifier }
+        };
+
+        Self {
+            real,
+            modifier: Self::modifier_of(real),
+        }
+    }
+
+    /// Damage multiplier of a resistance: `100 / (100 + resist)`, or
+    /// `2 - 100 / (100 - resist)` when it is negative
+    pub const fn modifier_of(resist: f32) -> f32 {
+        if resist >= 0.0 {
+            100.0 / (100.0 + resist)
+        } else {
+            // Almost never reached, only when we're dealing
+            // with Super Troop (-30 magic resist). There are very few
+            // cases in which a regular champion can have negative resists
+            core::hint::cold_path();
+            2.0 - 100.0 / (100.0 - resist)
+        }
     }
 }
 
@@ -475,6 +510,16 @@ impl Ctx {
 
     /// Items with Rock Solid passive give up to 20% damage reduction
     pub const ROCKSOLID_PROTECTION: f32 = 0.8;
+
+    /// Rock Solid reduces each basic attack by this much, up to
+    /// [`Self::ROCKSOLID_PROTECTION`]
+    pub const ROCKSOLID_FLAT_REDUCTION: f32 = 15.0;
+
+    /// `1.0` when the attacker owns Infinity Edge, else `0.0`, for the formulas
+    /// whose critical strikes it increases, as Garen's E
+    pub const fn infinity_edge(&self) -> f32 {
+        self.flags.contains(CtxFlags::INFINITY_EDGE) as u8 as f32
+    }
 
     const fn select(&self, flag: u8, value: f32) -> f32 {
         if self.flags.contains(flag) {
@@ -505,6 +550,29 @@ impl Ctx {
 
     pub const fn rocksolid_effect(&self) -> f32 {
         self.select(CtxFlags::ROCKSOLID, Self::ROCKSOLID_PROTECTION)
+    }
+
+    /// Post-mitigation damage of one basic attack, or a critical strike if `crit`,
+    /// after the target's items: Plated Steelcaps on every attack, Randuin's Omen
+    /// on critical strikes, then Rock Solid. Rock Solid reduces by
+    /// [`Self::ROCKSOLID_FLAT_REDUCTION`], but by no more than 20%, after the other
+    /// modifiers and once per cast instance, so `damage` is the whole attack
+    pub const fn attack_taken(&self, damage: f32, crit: bool) -> f32 {
+        let mut damage = damage * self.steelcaps_effect();
+
+        if crit {
+            damage *= self.randuin_effect();
+        }
+
+        match self.flags.contains(CtxFlags::ROCKSOLID) {
+            // Only Warden's Mail has Rock Solid, rarely built and lost once it
+            // upgrades into Frozen Heart or Randuin's Omen
+            true => {
+                core::hint::cold_path();
+                (damage - Self::ROCKSOLID_FLAT_REDUCTION).max(damage * Self::ROCKSOLID_PROTECTION)
+            }
+            false => damage,
+        }
     }
 
     /// Every multiplier of physical damage on this row: the enemy's armor, items,

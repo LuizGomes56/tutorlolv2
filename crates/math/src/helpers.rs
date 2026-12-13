@@ -324,7 +324,7 @@ impl WikiStats {
 }
 
 impl ChampionId {
-    pub fn avg_stacks(&self, game_time: f32) -> f32 {
+    pub const fn avg_stacks(&self, game_time: f32) -> f32 {
         // 30 minutes per game is the average
         const AVERAGE_GAME_TIME: u32 = 60 * 30;
 
@@ -357,8 +357,10 @@ impl ChampionId {
                     return 0.0;
                 }
 
-                MAGNITUDE * (GROWTH_RATE * (t - MIDPOINT)).atan()
-                    - GROWTH_RATE * (START_TIME - MIDPOINT).atan()
+                // Zero at `START_TIME`, rising fastest around `MIDPOINT`
+                MAGNITUDE
+                    * (atan(GROWTH_RATE * (t - MIDPOINT))
+                        - atan(GROWTH_RATE * (START_TIME - MIDPOINT)))
             }
             ChampionId::Smolder => time(game_time, 120),
             ChampionId::AurelionSol => time(game_time, 190),
@@ -576,30 +578,6 @@ impl PlayerStats {
                 * 100.0,
             ..*self
         }
-    }
-
-    /// Receives the current player stats and the qualified dragons and returns a large array
-    /// of stats as if the player owned the qualified item, defined in the constant
-    /// [`SIMULATED_ITEMS_ENUM`]. The qualified items are defined by their tier, gold, and if
-    /// they're purchasable in the standard gamemode [`GameMap::SummonersRift`].
-    pub const fn get_simulated_stats(
-        &self,
-        dragons: Dragons,
-        game_map: GameMap,
-    ) -> [Self; ItemId::L_SIML] {
-        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
-
-        let mut result = [*self; ItemId::L_SIML];
-        let mut i = 0;
-
-        while i < ItemId::L_SIML {
-            result[i] =
-                self.with_item_stats_with_multipliers(ItemId::SIML[i], fire, earth, game_map);
-            i += 1;
-        }
-
-        result
     }
 
     /// Add raw item stats to live totals, applying dragons only to new stats.
@@ -1097,6 +1075,7 @@ impl SelfState {
                 },
             level,
             adaptive_type,
+            infinity_edge,
             ..
         } = *self;
 
@@ -1127,7 +1106,7 @@ impl SelfState {
             attack_damage,
             stacks,
             bonus_move_speed,
-            flags: CtxFlags::attacker(adaptive_type),
+            flags: CtxFlags::attacker(adaptive_type, infinity_edge),
             map: game_map.mode(),
         }
     }
@@ -1170,6 +1149,14 @@ impl SelfState {
     ) -> Self {
         let current = self.current_stats;
         let mut stats = current.with_purchase_stats(item, consumed, fire, earth, game_map);
+
+        // Mana items give Sett, whose resource is Grit, no mana for Awe to convert
+        if matches!(champion, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = current.max_mana;
+            stats.current_mana = current.current_mana;
+        }
+
         let data = champion.data();
 
         // Item attack speed is a percent bonus, while live attack_speed is attacks/sec.
@@ -1407,6 +1394,15 @@ impl SelfState {
             }
         }
 
+        // Sett's resource is Grit, which mana doesn't raise. Its cap grows with
+        // his maximum health, and the Grit he holds stays as observed
+        if matches!(champion, ChampionId::Sett) {
+            core::hint::cold_path();
+
+            stats.max_mana +=
+                champions::sett::GRIT_MAX_HEALTH_RATIO * (stats.max_health - current.max_health);
+        }
+
         let bonus_stats = stats.bonus_stats(self.base_stats);
         let adaptive_type =
             match AdaptiveType::try_infer(bonus_stats.attack_damage, stats.ability_power) {
@@ -1420,6 +1416,7 @@ impl SelfState {
                 .bonus_attack_speed_ratio(stats.attack_speed),
             current_stats: stats,
             adaptive_type,
+            infinity_edge: self.infinity_edge || matches!(item, ItemId::InfinityEdge),
             ..*self
         }
     }
@@ -1561,8 +1558,12 @@ impl Attacks {
     /// the multipliers of `ctx`. A critical strike multiplies the whole attack
     pub fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, basic_attack: Closure) -> Self {
         let basic_attack = basic_attack(ctx);
-        let critical_strike = (basic_attack * ctx.crit_damage() / 100.0) as i32;
-        let basic_attack = basic_attack as i32;
+
+        // The target's items reduce each hit as a whole, after the crit multiplier
+        let critical_strike =
+            round(ctx.attack_taken(basic_attack * ctx.crit_damage() / 100.0, true));
+
+        let basic_attack = round(ctx.attack_taken(basic_attack, false));
 
         onhit_damage.minimum_damage += basic_attack;
         onhit_damage.maximum_damage += critical_strike;
@@ -1693,6 +1694,29 @@ impl DamageTable {
         game_map: GameMap,
         monster_level: u8,
     ) {
+        self.fill_monster_damages_with(
+            self_state,
+            shred,
+            modifiers,
+            game_map,
+            monster_level,
+            |damages, i, ctx, _, modifiers| {
+                damages.fill_batch(i, ctx, eval_data, modifiers, batch);
+            },
+        );
+    }
+
+    /// [`Self::fill_monster_damages`], filling each monster's row with `fill_row`,
+    /// which also receives the monster's state, as a combo reads it
+    pub fn fill_monster_damages_with(
+        &mut self,
+        self_state: &SelfState,
+        shred: ResistShred,
+        modifiers: Modifiers,
+        game_map: GameMap,
+        monster_level: u8,
+        mut fill_row: impl FnMut(&mut Self, usize, Ctx, &EnemyFullState, Modifiers),
+    ) {
         for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
             let full_state = EnemyState {
                 base_stats: monster.stats(monster_level),
@@ -1703,7 +1727,7 @@ impl DamageTable {
             let ctx = self_state.ctx(&full_state, game_map);
             let modifiers = modifiers.against(&full_state, self_state.adaptive_type);
 
-            self.fill_batch(i, ctx, eval_data, modifiers, batch);
+            fill_row(self, i, ctx, &full_state, modifiers);
         }
     }
 
@@ -1748,7 +1772,7 @@ impl DamageTable {
 
             while j < 2 {
                 let closure = unsafe { closures.get_unchecked((meta_index << 1) + j) };
-                let damage = (modifier * closure(ctx)) as i32;
+                let damage = round(modifier * closure(ctx));
 
                 onhit.inc_attr(attributes, damage);
                 result[out_index] = damage;
@@ -1790,7 +1814,7 @@ impl DamageTable {
 
             let closure = unsafe { closures.get_unchecked(i) };
             let modifier = modifiers.ability_id_mod(kind, damage_type);
-            let damage = (modifier * closure(ctx)) as i32;
+            let damage = round(modifier * closure(ctx));
 
             onhit.inc_attr(attributes, damage);
             out[i] = damage;
@@ -1842,4 +1866,43 @@ pub const fn get_tower_damages(
     }
 
     unsafe { tower_damages.assume_init() }
+}
+
+/// Rounds to the nearest integer, halves away from zero, as the game shows its
+/// numbers. Values are computed as [`f32`] and only rounded into the output.
+/// `const` and without `std`, unlike `f32::round`. Saturates like `as i32`, and
+/// is exact: no `+ 0.5` that could round 0.49999997 up
+pub const fn round(value: f32) -> i32 {
+    let truncated = value as i32;
+    // Exact below 2^24, and above it every `f32` is already an integer
+    let fraction = value - truncated as f32;
+
+    if fraction >= 0.5 {
+        truncated.saturating_add(1)
+    } else if fraction <= -0.5 {
+        truncated.saturating_sub(1)
+    } else {
+        truncated
+    }
+}
+
+/// Arctangent without `std`, which `f32::atan` needs. A minimax polynomial on
+/// `[-1, 1]` and `atan(x) = ±π/2 - atan(1/x)` outside it: off by at most about 1e-5
+pub const fn atan(x: f32) -> f32 {
+    use core::f32::consts::FRAC_PI_2;
+
+    let inverted = x.abs() > 1.0;
+    let z = if inverted { 1.0 / x } else { x };
+    let z2 = z * z;
+    let poly = z
+        * (0.999_977_26
+            + z2 * (-0.332_623_47
+                + z2 * (0.193_543_46
+                    + z2 * (-0.116_432_87 + z2 * (0.052_653_32 + z2 * -0.011_721_2)))));
+
+    match inverted {
+        true if x > 0.0 => FRAC_PI_2 - poly,
+        true => -FRAC_PI_2 - poly,
+        false => poly,
+    }
 }

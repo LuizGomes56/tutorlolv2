@@ -26,6 +26,11 @@ pub struct StackTableProps<T: Victim + PartialEq + 'static> {
     pub index: Option<usize>,
 }
 
+/// The combo's total in `row`, `None` without a combo
+fn damages_table_combo(table: &DamageTable, row: usize) -> Option<i32> {
+    table.combo(row).map(|combo| combo.total)
+}
+
 #[component]
 pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -> Html {
     let StackTableProps {
@@ -65,11 +70,14 @@ pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -
                             return None;
                         }
 
+                        let damages_table = &**damages;
                         let damages = damages.row(row_offset + i * row_stride);
                         let enemy_id = enemy.champion_id();
                         let max_health = enemy.max_health();
 
-                        let total = stack
+                        // The engine's total when the result has a combo, see `ComboHandle`
+                        let combo = damages_table_combo(damages_table, row_offset + i * row_stride);
+                        let total = combo.unwrap_or_else(|| stack
                             .iter()
                             .map(|entry| match entry.value {
                                 StackValue::Ability { slot, .. } => damages.abilities[slot],
@@ -81,7 +89,7 @@ pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -
                                 StackValue::OnhitMax => damages.attacks.onhit_damage.maximum_damage,
                                 StackValue::Ignite => ignite(level),
                             })
-                            .sum::<i32>();
+                            .sum::<i32>());
 
                         let final_hp = max_health - total;
                         let hp_damage = ((total as f32 / max_health as f32) * 100.0) as i32;

@@ -4,6 +4,7 @@ impl Generator for Blitzcrank {
     fn generate(&mut self) -> MayFail {
         self.take("Magic Damage", Q(Void))?
             .take("Active", E(Void))?
+            .role(E(Void), AttackRole::EmpowersAttack)
             .damage_type(E(Void), Physical)
             .take_nth("Magic Damage", 1, R(Void))?
             .map_change(R(Void), "Active AP ratio")?

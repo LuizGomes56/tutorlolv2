@@ -3,8 +3,21 @@ name = "codec"
 version = "0.1.0"
 edition.workspace = true
 
+[features]
+# Building the bytecode: highlights Rust sources with `synoptic`, which needs `std`.
+# Reading and rendering it are `no_std`
+build = ["dep:synoptic"]
+
 [dependencies]
 heck = { workspace = true }
-strum = { workspace = true, features = ["derive", "strum_macros"], default-features = true }
-synoptic = "2.2.9"
+strum = { workspace = true, features = ["derive"] }
+synoptic = { version = "2.2.9", optional = true }
 types = { workspace = true, default-features = false }
+
+[[test]]
+name = "arithmetic_match"
+required-features = ["build"]
+
+[[test]]
+name = "map_match"
+required-features = ["build"]

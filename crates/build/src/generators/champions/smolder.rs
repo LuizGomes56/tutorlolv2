@@ -13,6 +13,11 @@ impl Generator for Smolder {
         let critical = self.value("Active", Key::Q)?;
         let bolts = self.value("Tier 2 - 125 stacks", Key::Q)?;
         let burn = self.value_nth("Tier 3 - 225 stacks", 0, Key::Q)?;
+
+        let [e_bolts] = self
+            .description(Key::E, "Active")?
+            .capture(regex!(r"fires up to (\d+) \(\+ 1 per 100"))?;
+
         let [bolt_count] = self
             .description(Key::Q, "Tier 2 - 125 stacks")?
             .capture(regex!(r"sends forth (\d+) \("))?;
@@ -44,12 +49,14 @@ impl Generator for Smolder {
             .edit(E(Min), |e| {
                 f![e * PhysicalMultiplier + e_passive * MagicMultiplier]
             })
-            // 5 (+ 1 per 100 stacks) bolts, as its description writes
-            .derive(E(Max), E(Min), |e| f![e * (5 + Stacks / 100)])?
+            // Its bolts, and one more per 100 stacks
+            .derive(E(Max), E(Min), |e| f![e * (e_bolts + Stacks / 100)])?
             .damage_type(E(Min), Mixed)
             .damage_type(E(Max), Mixed)
             .take("Physical Damage", R(Min))?
             .take("Increased Physical Damage", R(Max))?
+            .role(Q(Min), AttackRole::AppliesOnhit)
+            .role(Q(Max), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(Q(Min)),

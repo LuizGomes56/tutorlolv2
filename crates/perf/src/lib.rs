@@ -277,6 +277,7 @@ pub fn generate(
             enemy_players: enemy_players.into_boxed_slice(),
             dragons,
             game_map: GameMap::Unknown,
+            combo: Box::default(),
         });
     }
 
@@ -303,6 +304,7 @@ impl PreparedGame<'_> {
             enemy_players: self.enemy_players.as_slice(),
             dragons: self.dragons,
             game_map: GameMap::Unknown,
+            combo: &[],
         }
     }
 }

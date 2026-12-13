@@ -6,9 +6,11 @@ use {
 
 #[cfg(feature = "avif")]
 pub mod avif;
+pub mod bundle;
 pub mod champions;
 pub mod client;
 pub mod formula;
+pub mod gold_value;
 pub mod items;
 pub mod lock;
 pub mod map_changes;
@@ -18,7 +20,6 @@ pub mod render;
 pub mod riot;
 pub mod rules;
 pub mod runes;
-pub mod scraper;
 pub mod spells;
 pub mod stats;
 pub mod version;
@@ -28,7 +29,6 @@ pub mod wikitext;
 pub const ZERO: &str = "0";
 pub const DDRAGON_ENDPOINT: &str = "https://ddragon.leagueoflegends.com";
 pub const CANISBACK_ENDPOINT: &str = "https://ddragon.canisback.com/img";
-pub const MOBALYTICS_ENDPOINT: &str = "https://mobalytics.gg/lol/champions";
 pub const LOL_LANGUAGE: &str = "en_US";
 
 pub use version::lol_version;
@@ -211,6 +211,7 @@ pub async fn run() -> MayFail {
     items::run().await?;
     runes::run().await?;
     spells::run().await?;
+    gold_value::run().await?;
     monsters::run().await?;
     rules::run().await?;
     // Named ability targets resolve against the structured model.

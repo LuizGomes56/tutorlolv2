@@ -81,6 +81,7 @@ fn state(current_health: f32) -> SelfState {
         },
         level: NonZeroU8::new(18).unwrap(),
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     }
 }
 

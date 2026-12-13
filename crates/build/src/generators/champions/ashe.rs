@@ -12,6 +12,8 @@ impl Generator for Ashe {
             )
             .take("Physical Damage Per Arrow", Q(Min))?
             .take("Total Damage Per Flurry", Q(Max))?
+            // The flurry replaces the attack, and applies on-hit effects once
+            .role(Q(Max), AttackRole::IsAttack)
             .take("Physical Damage", W(Void))?
             .map_change(W(Void), "Base damage")?;
 

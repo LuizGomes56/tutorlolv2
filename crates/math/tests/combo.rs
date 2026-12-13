@@ -5,7 +5,7 @@ use math::{
     AbilityId, AbilityName, AttackRole, Attrs, ChampionId, ItemId, Trigger,
     combo::{ComboError, MAX_COMBO_STEPS},
     model::*,
-    realtime::{RealtimeError, realtime, realtime_with_combo},
+    realtime::{RealtimeError, realtime, realtime_with_candidates},
     riot::*,
 };
 
@@ -100,7 +100,8 @@ fn test_bork_damage() {
         let expected = (h + ad / s) * (1.0 - modifier);
 
         assert_eq!(
-            row.total, expected as i32,
+            row.total,
+            math::helpers::round(expected),
             "Total doesn't match formula at i = {i}"
         );
 
@@ -235,9 +236,7 @@ fn invalid_combos_are_rejected() {
         .iter()
         .copied()
         .find(|item| {
-            item.deals_damage()
-                && !ItemId::SIML.contains(item)
-                && !item.data().metadata.attributes.onhit_min()
+            item.deals_damage() && !item.is_siml() && !item.data().metadata.attributes.onhit_min()
         })
         .map(ComboStep::Item)
         .expect("a damaging item that is not a candidate");
@@ -259,7 +258,7 @@ fn invalid_combos_are_rejected() {
 fn candidate_rows_have_combo_columns() {
     let input = game("Gnar", &[]);
     let out = with_combo(&input, &[ComboStep::Attack]).unwrap();
-    let nashor = ItemId::SIML
+    let nashor = candidates()
         .iter()
         .position(|&item| item == ItemId::NashorsTooth)
         .unwrap();
@@ -306,8 +305,18 @@ fn yone_soul_unbound_pops_with_the_damage_dealt_before_it() {
     assert_eq!(steps[3], steps[2]);
 }
 
+/// Every item that may be simulated, as candidates of fixed indexes. The items
+/// a champion commonly builds come from match data the tests can't rely on
+fn candidates() -> Vec<ItemId> {
+    <ItemId as strum::VariantArray>::VARIANTS
+        .iter()
+        .copied()
+        .filter(ItemId::is_siml)
+        .collect()
+}
+
 fn siml(item: ItemId) -> usize {
-    ItemId::SIML
+    candidates()
         .iter()
         .position(|&candidate| candidate == item)
         .expect("a simulated candidate")
@@ -320,7 +329,7 @@ fn candidates_are_ranked_by_combo_damage() {
     let ranking = out.combo_ranking(0);
     let total = |k: u16| out.siml_combo(0, k as usize).unwrap().total;
 
-    assert_eq!(ranking.len(), ItemId::L_SIML);
+    assert_eq!(ranking.len(), candidates().len());
     assert!(
         ranking
             .windows(2)
@@ -360,7 +369,7 @@ fn with_combo<'a>(
     input: &'a RiotRealtime<'a>,
     combo: &[ComboStep],
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_combo(input, combo, false)
+    realtime_with_candidates(input, combo, false, Some(&candidates()))
 }
 
 #[test]
@@ -395,7 +404,7 @@ fn a_purchase_consumes_owned_components_recursively() {
 #[test]
 fn consuming_components_removes_their_stats_from_the_purchase() {
     // A candidate built from a component that has stats of its own
-    let (k, component) = ItemId::SIML
+    let (k, component) = candidates()
         .iter()
         .enumerate()
         .find_map(|(k, item)| {
@@ -408,15 +417,16 @@ fn consuming_components_removes_their_stats_from_the_purchase() {
 
     let input = game("Gnar", &[component]);
     let stats = |consume| {
-        let ctx = realtime_with_combo(&input, &[ComboStep::Attack], consume)
-            .unwrap()
-            .siml_damages(0, k)
-            .ctx;
+        let ctx =
+            realtime_with_candidates(&input, &[ComboStep::Attack], consume, Some(&candidates()))
+                .unwrap()
+                .siml_damages(0, k)
+                .ctx;
 
         ctx.ability_power + ctx.attack_damage + ctx.max_health + ctx.armor + ctx.magic_resist
     };
 
-    assert!(stats(true) < stats(false), "{:?}", ItemId::SIML[k]);
+    assert!(stats(true) < stats(false), "{:?}", candidates()[k]);
 }
 
 /// Table entries are independently truncated to integers, whereas a combat
@@ -465,12 +475,33 @@ fn attrs_round_trip_every_bit_pattern() {
         assert_eq!(used, encoded.len());
     }
 
-    for n in 2..=10 {
-        for (trigger, bits) in [
+    // Periodic intervals end at 8, leaving codes to the triggers after them
+    for n in 2..=4 {
+        let trigger = Trigger::NextAttacks(n);
+        assert_eq!(trigger.bits(), n + 24);
+        assert_eq!(Trigger::from_bits(n + 24), trigger);
+        assert_eq!(trigger.empowered_attacks(), n);
+        assert!(!trigger.is_periodic() && !trigger.is_toggle());
+    }
+    assert_eq!(Trigger::FirstHit.bits(), 29);
+    assert_eq!(Trigger::from_bits(29), Trigger::FirstHit);
+    assert!(!Trigger::FirstHit.is_periodic());
+    assert_eq!(Trigger::EveryCrit.bits(), 30);
+    assert_eq!(Trigger::from_bits(30), Trigger::EveryCrit);
+    let crit = Attrs::new(Trigger::EveryCrit, false, AttackRole::Standalone);
+    assert!(!crit.onhit_min() && !crit.onhit_max() && !Trigger::EveryCrit.is_periodic());
+    assert_eq!(Trigger::WhileActive.bits(), 31);
+    assert_eq!(Trigger::from_bits(31), Trigger::WhileActive);
+    assert!(Trigger::WhileActive.is_toggle() && !Trigger::WhileActive.is_periodic());
+
+    for n in 2..=8 {
+        let triggers = [
             (Trigger::NthHit(n), n + 3),
-            (Trigger::NthOnhit(n), n + 12),
-            (Trigger::NthAttack(n), n + 21),
-        ] {
+            (Trigger::NthOnhit(n), n + 10),
+            (Trigger::NthAttack(n), n + 17),
+        ];
+
+        for (trigger, bits) in triggers.into_iter() {
             assert_eq!(trigger.bits(), bits);
             assert_eq!(Trigger::from_bits(bits), trigger);
             assert!(trigger.is_periodic());
@@ -759,28 +790,135 @@ fn guinsoo_advances_onhit_passives_but_not_attack_passives() {
 
 #[test]
 fn automatic_procs_cannot_be_manually_duplicated() {
-    use ComboStep::{Ability, Attack, Item, OnhitMax};
+    use ComboStep::{Attack, Item, OnhitMax};
     let input = game("Vayne", &[ItemId::KrakenSlayer]);
-    let w = Ability(AbilityId::W(AbilityName::Void));
     let kraken = Item(ItemId::KrakenSlayer);
     let base = with_combo(&input, &[Attack; 3]).unwrap();
-    let explicit = with_combo(&input, &[Attack, Attack, Attack, w, kraken, OnhitMax]).unwrap();
+    let explicit = with_combo(&input, &[Attack, Attack, Attack, kraken, OnhitMax]).unwrap();
     assert_eq!(
         &*explicit.combo,
-        &[Attack, Attack, Attack, w, kraken, OnhitMax]
+        &[Attack, Attack, Attack, kraken, OnhitMax]
     );
 
     let a = combo_of(&base);
     let b = combo_of(&explicit);
     assert_eq!(&b.steps[..3], a.steps);
-    assert_eq!(&b.steps[3..], &[0, 0, 0]);
+    assert_eq!(&b.steps[3..], &[0, 0]);
     assert_eq!(a.total, b.total);
     assert_eq!(a.final_health, b.final_health);
+}
 
-    let manual_only = with_combo(&input, &[w, kraken]).unwrap();
-    assert_eq!(&*manual_only.combo, &[w, kraken]);
-    assert_eq!(combo_of(&manual_only).steps, &[0, 0]);
-    assert_eq!(combo_of(&manual_only).total, 0);
+#[test]
+fn a_listed_periodic_ability_is_an_attack_it_procs_on() {
+    use AbilityName::Void;
+    use ComboStep::{Ability, Attack};
+    let w = AbilityId::W(Void);
+
+    // Shapesplitter charged at the start: the listed W is an attack that procs it,
+    // and the next proc comes a whole interval later
+    let input = game("Neeko", &[]);
+    let out = with_combo(&input, &[Ability(w), Attack, Attack, Attack]).unwrap();
+    let proc = ability_damage(&out, ChampionId::Neeko, w);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(proc > 0);
+    close_damage(steps[0], basic + proc, 2);
+    close_damage(steps[1], basic, 1);
+    close_damage(steps[2], basic, 1);
+    close_damage(steps[3], basic + proc, 2);
+
+    // Right after a proc, listing it procs it again, not twice
+    let input = game("Vayne", &[]);
+    let out = with_combo(
+        &input,
+        &[Attack, Attack, Attack, Ability(w), Attack, Attack],
+    )
+    .unwrap();
+    let proc = ability_damage(&out, ChampionId::Vayne, w);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(proc > 0);
+    close_damage(steps[2], basic + proc, 2);
+    close_damage(steps[3], basic + proc, 2);
+    close_damage(steps[4], basic, 1);
+    close_damage(steps[5], basic, 1);
+}
+
+#[test]
+fn abilities_empower_their_next_attacks() {
+    use AbilityName::Min;
+    use ComboStep::{Ability, Attack};
+    for (champion, name) in [
+        (ChampionId::Shen, "Shen"),
+        (ChampionId::XinZhao, "Xin Zhao"),
+    ] {
+        let q = AbilityId::Q(Min);
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Ability(q), Attack, Attack, Attack, Attack]).unwrap();
+        let bonus = ability_damage(&out, champion, q);
+        let plain = with_combo(&input, &[Attack, Attack, Attack, Attack]).unwrap();
+        let steps = combo_of(&out).steps;
+        let plain = combo_of(&plain).steps;
+
+        assert!(bonus > 0, "{champion:?}");
+        assert_eq!(steps[0], 0, "{champion:?}: the cast deals nothing");
+        for n in 1..=3 {
+            close_damage(steps[n], plain[n - 1] + bonus, 2);
+        }
+        close_damage(steps[4], plain[3], 1);
+    }
+}
+
+#[test]
+fn damage_over_time_on_hit_counts_once() {
+    use AbilityName::{Max, Void};
+    use ComboStep::{Ability, Attack};
+    let input = game("Teemo", &[]);
+    let poison = AbilityId::E(Max);
+    let out = with_combo(&input, &[Attack, Attack, Ability(poison)]).unwrap();
+    let on_hit = ability_damage(&out, ChampionId::Teemo, AbilityId::E(Void));
+    let total = ability_damage(&out, ChampionId::Teemo, poison);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+
+    assert!(on_hit > 0 && total > 0);
+    close_damage(steps[0], basic + on_hit + total, 2);
+    close_damage(steps[1], basic + on_hit, 2);
+    // Listing it overrides that, as one more application
+    close_damage(steps[2], total, 1);
+}
+
+#[test]
+fn varus_abilities_detonate_the_blight_attacks_applied() {
+    use AbilityName::{_1Min, Max, Void};
+    use ComboStep::{Ability, Attack};
+    let input = game("Varus", &[]);
+    let e = AbilityId::E(Void);
+    let per_stack =
+        |out: &Realtime<'_>| ability_damage(out, ChampionId::Varus, AbilityId::W(_1Min));
+    let alone = with_combo(&input, &[Ability(e)]).unwrap();
+    let e_damage = combo_of(&alone).steps[0];
+    assert!(per_stack(&alone) > 0);
+
+    // Two attacks, two stacks; five attacks, capped at three. The stacks read
+    // the target's health as it is, so allow for its change
+    for (attacks, stacks) in [(2, 2), (5, 3)] {
+        let mut combo = vec![Attack; attacks];
+        combo.push(Ability(e));
+        let out = with_combo(&input, &combo).unwrap();
+        let expected = e_damage + stacks * per_stack(&alone);
+        let detonated = combo_of(&out).steps[attacks];
+        assert!(
+            (detonated - expected).abs() <= 3,
+            "{detonated} after {attacks} attacks, expected {expected}"
+        );
+    }
+
+    // A detonation consumes them
+    let q = Ability(AbilityId::Q(Max));
+    let out = with_combo(&input, &[Attack, Ability(e), q]).unwrap();
+    let q_alone = with_combo(&input, &[q]).unwrap();
+    assert!(combo_of(&out).steps[2] <= combo_of(&q_alone).steps[0] + 1);
 }
 
 #[test]
@@ -801,4 +939,261 @@ fn simulated_kraken_procs_only_on_its_own_attack_thresholds() {
             close_damage(damage, basic, 1);
         }
     }
+}
+
+#[test]
+fn empowering_abilities_insert_and_add_to_one_attack() {
+    use AbilityName::{Min, Void};
+    use ComboStep::Ability;
+    for (champion, name, id) in [
+        (ChampionId::Nasus, "Nasus", AbilityId::Q(Void)),
+        (ChampionId::Yorick, "Yorick", AbilityId::Q(Void)),
+        (ChampionId::Trundle, "Trundle", AbilityId::Q(Void)),
+        (ChampionId::Garen, "Garen", AbilityId::Q(Void)),
+        (ChampionId::Darius, "Darius", AbilityId::W(Void)),
+        (ChampionId::Leona, "Leona", AbilityId::Q(Void)),
+        (ChampionId::Jax, "Jax", AbilityId::W(Void)),
+        (ChampionId::Volibear, "Volibear", AbilityId::Q(Void)),
+        (ChampionId::Blitzcrank, "Blitzcrank", AbilityId::E(Void)),
+        (ChampionId::Camille, "Camille", AbilityId::Q(Min)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Ability(id)]).unwrap();
+        let bonus = ability_damage(&out, champion, id);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+        let combo = combo_of(&out);
+
+        assert!(bonus > 0, "{champion:?}");
+        assert_eq!(combo.steps.len(), 2, "{champion:?}: an attack is inserted");
+        close_damage(combo.total, bonus + basic, 2);
+    }
+}
+
+#[test]
+fn abilities_that_are_attacks_insert_no_attack() {
+    use AbilityName::{Max, Min, Void};
+    use ComboStep::Ability;
+    for (name, id) in [
+        ("Vi", AbilityId::E(Void)),
+        ("Zeri", AbilityId::Q(Min)),
+        ("Camille", AbilityId::Q(Max)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Ability(id)]).unwrap();
+        assert_eq!(combo_of(&out).steps.len(), 1, "{name}");
+    }
+}
+
+#[test]
+fn third_hit_passives_count_their_own_abilities() {
+    use AbilityName::{Max, Void};
+    use ComboStep::{Ability, Attack};
+    // Vault Breaker adds a Denting Blows stack, so the second attack procs W
+    let input = game("Vi", &[]);
+    let q = AbilityId::Q(Max);
+    let out = with_combo(&input, &[Ability(q), Attack, Attack]).unwrap();
+    let w = ability_damage(&out, ChampionId::Vi, AbilityId::W(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(w > 0);
+    close_damage(steps[1], basic, 1);
+    close_damage(steps[2], basic + w, 2);
+
+    // Wind Becomes Lightning's slash and thrust are two Determination stacks
+    let input = game("Xin Zhao", &[]);
+    let out = with_combo(&input, &[Ability(AbilityId::W(Max)), Attack]).unwrap();
+    let p = ability_damage(&out, ChampionId::XinZhao, AbilityId::P(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    assert!(p > 0);
+    close_damage(combo_of(&out).steps[1], basic + p, 2);
+}
+
+#[test]
+fn onhit_passives_ignore_abilities() {
+    use AbilityName::Void;
+    use ComboStep::{Ability, Attack};
+    for (champion, name, passive, interval) in [
+        (ChampionId::Neeko, "Neeko", AbilityId::W(Void), 3),
+        (ChampionId::Diana, "Diana", AbilityId::P(Void), 3),
+        (ChampionId::MasterYi, "Master Yi", AbilityId::P(Void), 4),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &vec![Attack; interval]).unwrap();
+        let proc = ability_damage(&out, champion, passive);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+        let steps = combo_of(&out).steps;
+        assert!(proc > 0, "{champion:?}");
+        close_damage(steps[interval - 2], basic, 1);
+        close_damage(steps[interval - 1], basic + proc, 2);
+    }
+
+    // Neeko's Q is not an attack: two attacks after it don't proc Shapesplitter
+    let input = game("Neeko", &[]);
+    let q = Ability(AbilityId::Q(AbilityName::Min));
+    let out = with_combo(&input, &[q, Attack, Attack]).unwrap();
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    close_damage(combo_of(&out).steps[2], basic, 1);
+}
+
+#[test]
+fn toggled_abilities_apply_on_hit_until_listed_again() {
+    use ComboStep::{Ability, Attack};
+    let e = AbilityId::E(AbilityName::Void);
+    let input = game("Master Yi", &[]);
+    let out = with_combo(&input, &[Ability(e), Attack, Attack, Ability(e), Attack]).unwrap();
+    let wuju = ability_damage(&out, ChampionId::MasterYi, e);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+
+    assert!(wuju > 0);
+    assert_eq!(steps[0], 0);
+    close_damage(steps[1], basic + wuju, 2);
+    close_damage(steps[2], basic + wuju, 2);
+    assert_eq!(steps[3], 0);
+    close_damage(steps[4], basic, 1);
+}
+
+#[test]
+fn viego_heartbreaker_applies_his_onhit_passive_to_the_struck_champion() {
+    use AbilityName::{Max, Min};
+    use ComboStep::{Ability, Attack};
+    let input = game("Viego", &[]);
+    let struck = AbilityId::R(Max);
+    let others = AbilityId::R(Min);
+    let out = with_combo(&input, &[Ability(struck), Ability(others)]).unwrap();
+    let passive = ability_damage(&out, ChampionId::Viego, AbilityId::Q(Min));
+    let r_struck = ability_damage(&out, ChampionId::Viego, struck);
+    let r_others = ability_damage(&out, ChampionId::Viego, others);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+    assert!(passive > 0);
+    // At full health, the struck champion takes the area damage and no more
+    assert_eq!(r_struck, r_others);
+    close_damage(steps[0], r_struck + passive, 2);
+    close_damage(steps[1], r_others, 1);
+
+    // Attacks apply it too: on its own, since it reads the target's current health
+    let out = with_combo(&input, &[Attack]).unwrap();
+    close_damage(combo_of(&out).steps[0], basic + passive, 2);
+}
+
+/// The on-hit damage of one full application of Wit's End: an attack's damage
+/// past the basic attack
+fn wits_end_onhit(out: &Realtime<'_>, attack_step: usize) -> i32 {
+    combo_of(out).steps[attack_step] - out.enemy_damages(0).attacks.basic_attack
+}
+
+#[test]
+fn abilities_apply_onhit_effects_at_reduced_effectiveness() {
+    use AbilityName::{Min, Void};
+    use ComboStep::{Ability, Attack};
+
+    for (champion, name, id, effectiveness) in [
+        (
+            ChampionId::Akshan,
+            "Akshan",
+            AbilityId::E(Void),
+            math::libgen::champions::akshan::E_ONHIT_EFFECTIVENESS,
+        ),
+        (
+            ChampionId::MasterYi,
+            "MasterYi",
+            AbilityId::Q(Min),
+            math::libgen::champions::master_yi::Q_ONHIT_EFFECTIVENESS,
+        ),
+    ] {
+        let input = game(name, &[ItemId::WitsEnd]);
+        let out = with_combo(&input, &[Attack, Ability(id)]).unwrap();
+        let onhit = wits_end_onhit(&out, 0);
+        let expected = ability_damage(&out, champion, id) + (onhit as f32 * effectiveness) as i32;
+
+        assert!(onhit > 0 && effectiveness < 1.0);
+        close_damage(combo_of(&out).steps[1], expected, 2);
+    }
+}
+
+#[test]
+fn abilities_apply_onhit_effects_once_per_strike() {
+    use AbilityName::{Max, Void};
+    use ComboStep::{Ability, Attack};
+
+    for (champion, name, id, strikes) in [
+        (
+            ChampionId::Renekton,
+            "Renekton",
+            AbilityId::W(Void),
+            math::libgen::champions::renekton::W_STRIKES,
+        ),
+        (
+            ChampionId::Renekton,
+            "Renekton",
+            AbilityId::W(Max),
+            math::libgen::champions::renekton::W_EMPOWERED_STRIKES,
+        ),
+        (
+            ChampionId::Zaahen,
+            "Zaahen",
+            AbilityId::Q(Max),
+            math::libgen::champions::zaahen::Q_STRIKES,
+        ),
+    ] {
+        let input = game(name, &[ItemId::WitsEnd]);
+        let out = with_combo(&input, &[Attack, Ability(id)]).unwrap();
+        let onhit = wits_end_onhit(&out, 0);
+        let steps = combo_of(&out).steps;
+
+        // The strikes are the attack: none is inserted
+        assert_eq!(steps.len(), 2, "{name} {id:?}");
+        assert!(strikes > 1.0);
+        close_damage(
+            steps[1],
+            ability_damage(&out, champion, id) + onhit * strikes as i32,
+            2,
+        );
+    }
+}
+
+#[test]
+fn infinity_edge_raises_garen_critical_spins() {
+    use AbilityName::{_1, Min};
+
+    // The critical spin over the plain one, without and with Infinity Edge
+    let ratio = |items: &[ItemId]| {
+        let input = game("Garen", items);
+        let out = with_combo(&input, &[]).unwrap();
+        let crit = ability_damage(&out, ChampionId::Garen, AbilityId::E(_1)) as f32;
+        crit / ability_damage(&out, ChampionId::Garen, AbilityId::E(Min)) as f32
+    };
+
+    let without = ratio(&[]);
+    let with = ratio(&[ItemId::InfinityEdge]);
+
+    assert!((without - 1.3).abs() < 0.02, "{without}");
+    assert!((with - 1.39).abs() < 0.02, "{with}");
+}
+
+#[test]
+fn infinity_edge_raises_zeri_critical_strikes() {
+    use AbilityName::{_1, Max, Void};
+
+    // The critical strike over the plain one, without and with Infinity Edge
+    let ratios = |items: &[ItemId]| {
+        let input = game("Zeri", items);
+        let out = with_combo(&input, &[]).unwrap();
+        let damage = |id| ability_damage(&out, ChampionId::Zeri, id) as f32;
+
+        (
+            damage(AbilityId::Q(_1)) / damage(AbilityId::Q(Max)),
+            damage(AbilityId::W(_1)) / damage(AbilityId::W(Void)),
+        )
+    };
+
+    let (q, w) = ratios(&[]);
+    let (q_ie, w_ie) = ratios(&[ItemId::InfinityEdge]);
+
+    assert!((q - 2.0).abs() < 0.03 && (w - 1.5).abs() < 0.03, "{q} {w}");
+    assert!(
+        (q_ie - 2.3).abs() < 0.03 && (w_ie - 1.65).abs() < 0.03,
+        "{q_ie} {w_ie}"
+    );
 }

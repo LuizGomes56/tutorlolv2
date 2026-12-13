@@ -30,7 +30,9 @@ impl Generator for Camille {
         };
 
         self.take("Bonus Physical Damage", Q(Min))?
+            .role(Q(Min), AttackRole::EmpowersAttack)
             .take("Increased Mixed Damage", Q(Max))?
+            .role(Q(Max), AttackRole::IsAttack)
             .damage_type(Q(Min), Physical)
             .damage_type(Q(Max), Mixed)
             // The doubled bonus rides on a basic attack, whose total is then split

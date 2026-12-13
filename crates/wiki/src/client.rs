@@ -208,12 +208,25 @@ impl HttpClient {
     /// `path` if it already exists. If `check_status` is set, error statuses are
     /// rejected so they never get cached
     async fn fetch_wiki(&self, path: &Path, link: &str, check_status: bool) -> MayFail<String> {
+        crate::bundle::record(path);
+
         if let Ok(this) = std::fs::exists(path)
             && this
         {
             println!("[exists] {path:?}");
             return crate::read_to_string(path);
         }
+
+        // A page missing when the bundle was made is missing again offline
+        if crate::bundle::is_offline() && crate::bundle::was_missing(path) {
+            return Err(WikiStatusError {
+                link: link.to_string(),
+                status: StatusCode::NOT_FOUND,
+            }
+            .into());
+        }
+
+        crate::bundle::require_online(format_args!("{path:?} ({link})"))?;
 
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -292,13 +305,17 @@ impl HttpClient {
         let url = url.as_ref();
         let save_to = save_to.as_ref();
 
+        crate::bundle::record(save_to);
+
         match save_to.try_exists() {
             Ok(true) => {
                 println!("[exists] {save_to:?}");
                 Ok(())
             }
             Ok(false) => {
+                crate::bundle::require_online(format_args!("{save_to:?} ({url})"))?;
                 println!("[download] {url}");
+
                 match self.get(url).send().await {
                     Ok(response) => {
                         let bytes = response.bytes().await?;
@@ -525,6 +542,8 @@ impl HttpClient {
     /// Fetches the latest version of League of Legends, returning
     /// the current patch version as a string
     pub async fn fetch_version(&self) -> MayFail<String> {
+        crate::bundle::require_online("the newest game version")?;
+
         Ok(self
             .get(DDragon::Version.url())
             .send()

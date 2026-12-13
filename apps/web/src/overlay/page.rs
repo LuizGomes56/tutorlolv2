@@ -4,7 +4,7 @@ use {
             dynamic::Dynamic,
             errorlog::errorlog,
             image::{Image, ImageType},
-            stack::{Stack, StackInsert, StackRemover, StackTable},
+            stack::{Stack, StackInsert, StackRemover, StackTable, use_combo, use_combo_sync},
             tables::{body::DamageRenderer, header::TableHeader},
         },
         desktop::{use_overlay_focus, watch_overlay_change},
@@ -51,6 +51,7 @@ impl yew::Reducible for Panel {
 
 #[component]
 pub fn Overlay() -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let game_data = use_state(|| Err::<Game, _>(Loading.into()));
     let enemy_index = use_state(|| 0);
     let enemy_count = use_state(|| 0);
@@ -61,6 +62,8 @@ pub fn Overlay() -> Html {
 
     let stack = use_reducer(Stack::default);
     let stack_push = Stack::use_push(&stack);
+    let combo = use_combo();
+    use_combo_sync(&stack, &combo);
 
     let panel_manager = use_reducer_eq(load_widgets);
     let widget_save_error = use_state(|| false);
@@ -120,11 +123,13 @@ pub fn Overlay() -> Html {
     {
         let game_data = game_data.clone();
         let enemy_count = enemy_count.clone();
+        let combo = combo.clone();
 
         use_effect_with((), |_| {
             spawn_local(async move {
                 loop {
-                    let data = get_desktop_data().await;
+                    let steps = combo.borrow().clone();
+                    let data = get_desktop_data(&steps).await;
 
                     if let Ok(ref game) = data {
                         enemy_count.set(game.enemies.len());
@@ -150,7 +155,11 @@ pub fn Overlay() -> Html {
             } = data;
 
             let champion_id = current_player.champion_id;
-            let attack_cells = current_player.current_stats.attack_cells();
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                data.ability_levels,
+            )
+            .with_hidden(hidden_columns.hidden);
             let selected_index = if *enemy_index < enemies.len() {
                 *enemy_index
             } else {
@@ -170,7 +179,7 @@ pub fn Overlay() -> Html {
                             runes_meta,
                             None,
                         )
-                        .with_attack_cells(attack_cells);
+                        .with_columns(column_filter);
 
                         let enemy_id = enemy.champion_id;
 
@@ -227,7 +236,9 @@ pub fn Overlay() -> Html {
                             <div class={classes!("overflow-auto", "w-fit", "origin-top-left")}>
                                 <table class={classes!("data-table", "overlay")}>
                                     <TableHeader
-                                        {attack_cells}
+                                        columns={column_filter}
+                                        on_hide={hidden_columns.hide.clone()}
+                                        on_show_all={hidden_columns.show_all.clone()}
                                         {champion_id}
                                         {items_meta}
                                         {runes_meta}
@@ -296,7 +307,7 @@ pub fn Overlay() -> Html {
                             <div class={classes!("min-h-fit", "min-w-min")}>
                                 <StackTable<Enemy>
                                     damages={damage_table}
-                                    row_stride={Game::ROWS_PER_ENEMY}
+                                    row_stride={data.rows_per_enemy()}
                                     index={*enemy_index}
                                     {enemies}
                                     stack={stack.reconcile(champion_id, items_meta, runes_meta)}

@@ -4,8 +4,11 @@ impl Generator for Teemo {
     fn generate(&mut self) -> MayFail {
         self.take("Magic Damage", Q(Void))?
             .take("Magic Damage On-Hit", E(Void))?
+            .trigger(E(Void), Trigger::EveryHit)
             .take("Magic Damage per Tick", E(Min))?
             .take("Total Poison Damage", E(Max))?
+            // Each hit renews the poison, which counts once
+            .trigger(E(Max), Trigger::FirstHit)
             .take("Magic Damage per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?
             .combos([

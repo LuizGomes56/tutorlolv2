@@ -2379,7 +2379,11 @@ fn nested_damage_type_label_is_not_an_issue() {
         "|description = {{sbc|Innate:}} fires an additional shot that deals {{as|{{pp|key=%|50 to 60|1;7;13}} AD {{as|physical damage}}}}.",
     ));
     assert_eq!(lucian.extras[0].formula.eval(&at(1.0)), Some(50.0));
-    assert!(lucian.extras[0].issues.is_empty(), "{:?}", lucian.extras[0].issues);
+    assert!(
+        lucian.extras[0].issues.is_empty(),
+        "{:?}",
+        lucian.extras[0].issues
+    );
 
     // Aphelios: the same, with the type marked as bonus damage
     let aphelios = page(&data(
@@ -2387,5 +2391,9 @@ fn nested_damage_type_label_is_not_an_issue() {
         "|description = {{sbc|Active:}} Applies a mark that deals {{as|{{pp|50 to 110 for 3|6 to 16}} {{as|'''bonus''' physical damage}}}} per mark consumed.",
     ));
     assert_eq!(aphelios.extras[0].formula.eval(&at(6.0)), Some(50.0));
-    assert!(aphelios.extras[0].issues.is_empty(), "{:?}", aphelios.extras[0].issues);
+    assert!(
+        aphelios.extras[0].issues.is_empty(),
+        "{:?}",
+        aphelios.extras[0].issues
+    );
 }

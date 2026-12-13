@@ -3,6 +3,7 @@ use super::*;
 impl Generator for Ezreal {
     fn generate(&mut self) -> MayFail {
         self.take("Physical Damage", Q(Void))?
+            .role(Q(Void), AttackRole::AppliesOnhit)
             .take("Bonus Magic Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?

@@ -6,6 +6,7 @@
 use crate::{
     components::{
         code::Highlighted,
+        columns::HiddenColumns,
         docs::{Builtin, DocView, Docs, cell_blocks},
         hover_docs::HoverDocsExt,
         image::{Entry, ability_image, asset_image, image},
@@ -19,7 +20,7 @@ use gpui::{
 use math::{
     AbilityId, AbilityName, AdaptiveType, ChampionId, CtxVar, DamageType, EntityId, ItemId,
     MergeData, RuneId, TypeMetadata, ValueId,
-    model::{AttackCells, Attacks, Damages},
+    model::{Attacks, Column as DamageColumn, ColumnFilter, Damages},
 };
 use std::rc::Rc;
 
@@ -52,6 +53,34 @@ impl Cell {
     pub fn docs(mut self, docs: impl Fn() -> Vec<Highlighted> + 'static) -> Self {
         self.docs = Some(Rc::new(docs));
         self
+    }
+
+    /// A click on this header hides `column` from every damage table
+    fn hides(mut self, column: DamageColumn, index: usize) -> Self {
+        self.content = div()
+            .id(("hide-column", index))
+            .cursor_pointer()
+            .on_click(move |_, _, cx| HiddenColumns::hide(column, cx))
+            .child(self.content)
+            .into_any_element();
+        self
+    }
+}
+
+/// The header of the first column of a damage table: a button that shows the
+/// `hidden` columns, if any. See [`HiddenColumns::count`]
+pub fn show_all_cell(hidden: usize) -> Cell {
+    match hidden {
+        0 => Cell::empty(),
+        hidden => Cell::new(
+            div()
+                .id("show-hidden-columns")
+                .cursor_pointer()
+                .text_xs()
+                .text_color(rgb(theme::STD_400))
+                .on_click(|_, _, cx| HiddenColumns::show_all(cx))
+                .child(format!("+{hidden}")),
+        ),
     }
 }
 
@@ -238,6 +267,22 @@ impl Header {
         headers.extend(items_meta.iter().map(|meta| Self::Item(meta.kind)));
         headers.extend(runes_meta.iter().map(|meta| Self::Rune(meta.kind)));
         headers
+    }
+
+    /// The column this header is, see [`DamageColumn`]. A merged pair is the
+    /// column of its first ability, as in `damage_row`
+    fn column(self) -> DamageColumn {
+        match self {
+            Self::BasicAttack => DamageColumn::BasicAttack,
+            Self::CritStrike => DamageColumn::CriticalStrike,
+            Self::Onhit => DamageColumn::Onhit,
+            Self::Ability(_, AbilityKind::Normal(ability)) => DamageColumn::Ability(ability),
+            Self::Ability(champion, AbilityKind::Alias(merge)) => {
+                DamageColumn::Ability(champion.abilities()[merge.min as usize].kind)
+            }
+            Self::Item(item) => DamageColumn::Item(item),
+            Self::Rune(rune) => DamageColumn::Rune(rune),
+        }
     }
 
     /// `ImageType::docs`.
@@ -474,7 +519,7 @@ pub fn damage_columns(
     rows: &[Damages<'_>],
     champion_id: ChampionId,
     adaptive_type: AdaptiveType,
-    attack_cells: AttackCells,
+    filter: &ColumnFilter,
     items_meta: &[TypeMetadata<ItemId>],
     runes_meta: &[TypeMetadata<RuneId>],
 ) -> Vec<Column> {
@@ -483,7 +528,7 @@ pub fn damage_columns(
         None,
         champion_id,
         adaptive_type,
-        attack_cells,
+        filter,
         items_meta,
         runes_meta,
     )
@@ -496,14 +541,16 @@ pub fn damage_columns_with_diff(
     bases: Option<&[Damages<'_>]>,
     champion_id: ChampionId,
     adaptive_type: AdaptiveType,
-    attack_cells: AttackCells,
+    filter: &ColumnFilter,
     items_meta: &[TypeMetadata<ItemId>],
     runes_meta: &[TypeMetadata<RuneId>],
 ) -> Vec<Column> {
-    let mut columns = Header::list(champion_id, items_meta, runes_meta)
-        .into_iter()
-        .map(|header| Column {
-            header: header.cell(),
+    let headers = Header::list(champion_id, items_meta, runes_meta);
+    let mut columns = headers
+        .iter()
+        .enumerate()
+        .map(|(i, header)| Column {
+            header: header.cell().hides(header.column(), i),
             cells: Vec::with_capacity(rows.len()),
         })
         .collect::<Vec<_>>();
@@ -522,15 +569,14 @@ pub fn damage_columns_with_diff(
         }
     }
 
-    // Columns of the attacks that can't happen, see `AttackCells`
-    let mut i = 0;
+    // Columns that can't happen or that the user hid, see `ColumnFilter`
+    let mut headers = headers.into_iter();
 
     columns.retain(|_| {
-        let shows = attack_cells.shows(i);
-        i += 1;
-        shows
+        headers
+            .next()
+            .is_some_and(|header| filter.shows(header.column()))
     });
-
     columns
 }
 

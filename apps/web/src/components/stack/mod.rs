@@ -6,9 +6,31 @@ mod table;
 use crate::utils::tray::{Tray, TrayAction, TrayEntry};
 use bincode::{Decode, Encode};
 use derive_more::{Deref, DerefMut};
-use math::{AbilityId, ChampionId, ComboElement, ItemId, RuneId, TypeMetadata};
-use std::rc::Rc;
-use yew::{Callback, Reducible, UseReducerHandle, UseStateHandle, hook, use_callback};
+use math::{AbilityId, ChampionId, ComboElement, ItemId, RuneId, TypeMetadata, model::ComboStep};
+use std::{cell::RefCell, rc::Rc};
+use yew::{
+    Callback, Reducible, UseReducerHandle, UseStateHandle, hook, use_callback, use_effect_with,
+    use_mut_ref,
+};
+
+/// The combo of a page's stack, read by the loop that calculates its results, see
+/// [`Stack::combo`]. Results are calculated with the combo, so the totals of
+/// [`StackTable`] come from the engine: on-hit counters, empowered attacks and toggles
+pub type ComboHandle = Rc<RefCell<Vec<ComboStep>>>;
+
+/// A [`ComboHandle`] for the loops of a page
+#[hook]
+pub fn use_combo() -> ComboHandle {
+    use_mut_ref(Vec::new)
+}
+
+/// Keeps `handle` at the combo of `stack`, see [`Stack::combo`]
+#[hook]
+pub fn use_combo_sync(stack: &Stack, handle: &ComboHandle) {
+    use_effect_with((stack.clone(), handle.clone()), |(stack, handle)| {
+        *handle.borrow_mut() = stack.combo();
+    });
+}
 
 pub use insert::StackInsert;
 pub use remover::StackRemover;
@@ -24,6 +46,11 @@ pub struct Stack {
 }
 
 impl Stack {
+    /// The combo the results are calculated with: the steps that may be listed
+    pub fn combo(&self) -> Vec<ComboStep> {
+        ComboStep::listable(self.iter().map(|entry| entry.value.step()))
+    }
+
     #[hook]
     pub fn use_push(stack: &UseReducerHandle<Stack>) -> Callback<StackValue> {
         let stack = stack.clone();
@@ -43,6 +70,7 @@ impl Stack {
             .iter()
             .enumerate()
             .map(move |(i, m)| value(i * 2, m.kind))
+            .filter(|value| value.is_listable())
     }
 
     pub fn new(
@@ -87,20 +115,23 @@ impl Stack {
         items_meta: &[TypeMetadata<ItemId>],
         runes_meta: &[TypeMetadata<RuneId>],
     ) -> Self {
-        let valid = |entry: &TrayEntry<StackValue>| match entry.value {
-            StackValue::Item(slot, item_id) => {
-                items_meta.get(slot / 2).is_some_and(|m| m.kind == item_id)
-                    && (slot % 2 == 0 || item_id.deals_max_damage())
-            }
-            StackValue::Rune(slot, rune_id) => {
-                runes_meta.get(slot / 2).is_some_and(|m| m.kind == rune_id)
-                    && (slot % 2 == 0 || rune_id.deals_max_damage())
-            }
-            StackValue::Ability { slot, ability_id } => {
-                champion_id == self.champion_id
-                    && champion_id.index_of_ability(ability_id) == Some(slot)
-            }
-            _ => true,
+        let valid = |entry: &TrayEntry<StackValue>| {
+            entry.value.is_listable()
+                && match entry.value {
+                    StackValue::Item(slot, item_id) => {
+                        items_meta.get(slot / 2).is_some_and(|m| m.kind == item_id)
+                            && (slot % 2 == 0 || item_id.deals_max_damage())
+                    }
+                    StackValue::Rune(slot, rune_id) => {
+                        runes_meta.get(slot / 2).is_some_and(|m| m.kind == rune_id)
+                            && (slot % 2 == 0 || rune_id.deals_max_damage())
+                    }
+                    StackValue::Ability { slot, ability_id } => {
+                        champion_id == self.champion_id
+                            && champion_id.index_of_ability(ability_id) == Some(slot)
+                    }
+                    _ => true,
+                }
         };
 
         if champion_id == self.champion_id && self.iter().all(|entry| valid(&entry)) {
@@ -138,6 +169,30 @@ pub enum StackValue {
     OnhitMin,
     OnhitMax,
     Ignite,
+}
+
+impl StackValue {
+    /// Whether the value may be in the stack. Every-hit items and runes apply on
+    /// each attack by themselves, so the stack doesn't offer them, see
+    /// [`ComboStep::is_listable`]
+    pub fn is_listable(self) -> bool {
+        self.step().is_listable()
+    }
+
+    /// The combo step of this source. An item's or rune's max damage is the same
+    /// step: the engine evaluates the strongest proc
+    pub fn step(self) -> ComboStep {
+        match self {
+            Self::Ability { ability_id, .. } => ComboStep::Ability(ability_id),
+            Self::Item(_, item) => ComboStep::Item(item),
+            Self::Rune(_, rune) => ComboStep::Rune(rune),
+            Self::BasicAttack => ComboStep::Attack,
+            Self::CritStrike => ComboStep::Crit,
+            Self::OnhitMin => ComboStep::OnhitMin,
+            Self::OnhitMax => ComboStep::OnhitMax,
+            Self::Ignite => ComboStep::Ignite,
+        }
+    }
 }
 
 #[cfg(test)]

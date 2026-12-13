@@ -10,15 +10,15 @@
 use {
     crate::{
         ChampionId, ItemId, RuneId,
-        libgen::{Closure, items},
+        helpers::round,
+        libgen::{Closure, champions, items},
         model::*,
     },
     alloc::{boxed::Box, vec::Vec},
     types::{AbilityId, AbilityName, AttackType, Attrs, Ctx, DamageType, Trigger, TypeMetadata},
 };
 
-/// Longest combo a request may send, before expansion
-pub const MAX_COMBO_STEPS: usize = 64;
+pub use crate::model::MAX_COMBO_STEPS;
 
 /// Largest damage table a combo may produce, in bytes
 pub const MAX_TABLE_BYTES: usize = 1 << 20;
@@ -34,7 +34,7 @@ pub enum ComboError {
     /// The champion has no such ability
     UnknownAbility(AbilityId),
     /// The step names a damaging rune the player doesn't own, or a damaging item
-    /// that is neither owned nor a simulated purchase, see [`ItemId::SIML`]
+    /// that is neither owned nor a simulated purchase, see [`ComboSource::candidates`]
     NotOwned(ComboStep),
     /// Every-hit effects apply on every attack, so they are never listed
     EveryHitListed(ComboStep),
@@ -85,6 +85,10 @@ pub struct ComboSource<'a> {
     pub champion_id: ChampionId,
     pub data: &'a DamageEvalData,
     pub owned_items: &'a [ItemId],
+    /// Simulated purchases with rows of their own, which the combo may list
+    /// though they are not owned. Empty in the calculator, see
+    /// [`ChampionId::siml_items`]
+    pub candidates: &'a [ItemId],
     pub owned_runes: &'a [RuneId],
     pub attack_type: AttackType,
     pub level: core::num::NonZeroU8,
@@ -122,6 +126,9 @@ pub struct FightState {
     pub stacks: f32,
     /// A counter a hook may keep beside `stacks`, as Kalista's spears
     pub counter: u8,
+    /// The target is marked: the next attack strikes again, see
+    /// [`ChampionId::marked_strike`]
+    pub marked: bool,
 }
 
 /// Cumulative event counts for periodic effects, starting at zero for each row.
@@ -147,8 +154,10 @@ impl HitCounters {
     }
 
     /// Counts crossed thresholds, including a step that advances by two hits.
+    /// Damage over time that later hits refresh counts on the first on-hit
     fn procs(self, after: Self, trigger: Trigger) -> u32 {
         let (before, after, interval) = match trigger {
+            Trigger::FirstHit => return (self.onhits == 0 && after.onhits > 0) as u32,
             Trigger::NthHit(n) => (self.passive_hits, after.passive_hits, n),
             Trigger::NthOnhit(n) => (self.onhits, after.onhits, n),
             Trigger::NthAttack(n) => (self.attacks, after.attacks, n),
@@ -156,6 +165,21 @@ impl HitCounters {
         };
 
         Self::proc_count(before, after, interval as u32)
+    }
+
+    /// Makes the step that just advanced the counters the one `trigger` procs
+    /// on: its counter moves to the next multiple of its interval, so the next
+    /// proc comes a whole interval later. A listed periodic ability, as Neeko's
+    /// W at the start of a combo
+    fn align(&mut self, trigger: Trigger) {
+        let (counter, interval) = match trigger {
+            Trigger::NthHit(n) => (&mut self.passive_hits, n),
+            Trigger::NthOnhit(n) => (&mut self.onhits, n),
+            Trigger::NthAttack(n) => (&mut self.attacks, n),
+            _ => return,
+        };
+
+        *counter = counter.next_multiple_of(interval.max(1) as u32);
     }
 
     const fn proc_count(before: u32, after: u32, interval: u32) -> u32 {
@@ -171,12 +195,17 @@ impl ChampionId {
     /// Number of champion-passive stacks produced by an eligible damaging
     /// ability step, independently of ordinary on-hit effects. Akshan's Q(Max)
     /// represents both the outward and returning hit; Vayne's E advances
-    /// Silver Bolts without applying ordinary on-hits.
+    /// Silver Bolts, Vi's Q Denting Blows and Xin Zhao's W Determination
+    /// without applying ordinary on-hits.
     pub const fn ability_hits(self, id: AbilityId) -> u8 {
         match (self, id) {
-            (Self::Akshan, AbilityId::Q(AbilityName::Max)) => 2,
+            // Wind Becomes Lightning's slashes and thrust each add a stack
+            (Self::Akshan, AbilityId::Q(AbilityName::Max))
+            | (Self::XinZhao, AbilityId::W(AbilityName::Max)) => 2,
             (Self::Akshan, AbilityId::Q(_) | AbilityId::E(_) | AbilityId::R(_))
-            | (Self::Vayne, AbilityId::E(_)) => 1,
+            | (Self::Vayne, AbilityId::E(_))
+            | (Self::Vi, AbilityId::Q(_))
+            | (Self::XinZhao, AbilityId::W(_)) => 1,
             (Self::Gnar, _)
                 if !matches!(id.ability_name(), AbilityName::Mega)
                     && !matches!(id, AbilityId::R(_)) =>
@@ -184,6 +213,78 @@ impl ChampionId {
                 1
             }
             _ => 0,
+        }
+    }
+
+    /// On-hit applications of an ability step that applies on-hit effects, and
+    /// their combined effectiveness, one full application being `1.0`: the
+    /// strikes of Renekton's W, and the reduced on-hit damage of Akshan's shots.
+    /// Values come from the wiki, see the champions' generators
+    pub const fn onhits(self, id: AbilityId) -> (u8, f32) {
+        use AbilityName::*;
+
+        match (self, id) {
+            (Self::Akshan, AbilityId::E(_)) => (1, champions::akshan::E_ONHIT_EFFECTIVENESS),
+            (Self::Akshan, AbilityId::R(_)) => (1, champions::akshan::R_ONHIT_EFFECTIVENESS),
+            (Self::Aphelios, AbilityId::Q(_2)) => {
+                (1, champions::aphelios::Q_ONSLAUGHT_ONHIT_EFFECTIVENESS)
+            }
+            // The primary detonation, then each lesser mark at a share of it
+            (Self::MasterYi, AbilityId::Q(Min)) => (1, champions::master_yi::Q_ONHIT_EFFECTIVENESS),
+            (Self::MasterYi, AbilityId::Q(_1)) => (
+                1,
+                champions::master_yi::Q_ONHIT_EFFECTIVENESS * champions::master_yi::Q_LESSER_DAMAGE,
+            ),
+            (Self::MasterYi, AbilityId::Q(Max)) => {
+                use champions::master_yi::*;
+
+                (
+                    1 + Q_LESSER_MARKS as u8,
+                    Q_ONHIT_EFFECTIVENESS * (1.0 + Q_LESSER_DAMAGE * Q_LESSER_MARKS),
+                )
+            }
+            (Self::Pantheon, AbilityId::W(_2)) => {
+                let strikes = champions::pantheon::W_EMPOWERED_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Renekton, AbilityId::W(Void)) => {
+                let strikes = champions::renekton::W_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Renekton, AbilityId::W(Max)) => {
+                let strikes = champions::renekton::W_EMPOWERED_STRIKES;
+                (strikes as u8, strikes)
+            }
+            (Self::Yunara, AbilityId::Q(_2)) => {
+                (1, champions::yunara::Q_SPREAD_ONHIT_EFFECTIVENESS)
+            }
+            (Self::Zaahen, AbilityId::Q(Max)) => {
+                let strikes = champions::zaahen::Q_STRIKES;
+                (strikes as u8, strikes)
+            }
+            _ => (1, 1.0),
+        }
+    }
+
+    /// The ability a basic attack against a marked target deals as a second
+    /// strike, which applies on-hit effects again, as Viego's Blade of the
+    /// Ruined King. Abilities mark the target in [`Self::after_step`]
+    pub const fn marked_strike(self) -> Option<AbilityId> {
+        match self {
+            Self::Viego => Some(AbilityId::Q(AbilityName::_2)),
+            _ => None,
+        }
+    }
+
+    /// The damage by stack an ability detonates, the stacks being the fight's
+    /// `counter`, which attacks raise in [`Self::after_step`]: Varus's Blight,
+    /// which his Q, E and R detonate
+    pub const fn detonation(self, id: AbilityId) -> Option<AbilityId> {
+        match (self, id) {
+            (Self::Varus, AbilityId::Q(_) | AbilityId::E(_) | AbilityId::R(_)) => {
+                Some(AbilityId::W(AbilityName::_1Min))
+            }
+            _ => None,
         }
     }
 
@@ -223,6 +324,17 @@ impl ChampionId {
             // stored, so it pops with all of it, and nothing after it is stored
             (ChampionId::Zed, Ability(AbilityId::R(_)))
             | (ChampionId::Yone, Ability(AbilityId::E(_))) => fight.counter = 1,
+            // Each on-hit applies a stack of Blight, see `Self::detonation`
+            (ChampionId::Varus, _)
+                if onhit && fight.counter < champions::varus::BLIGHT_MAX_STACKS as u8 =>
+            {
+                fight.counter += 1
+            }
+            // His damaging abilities mark the target, see `Self::marked_strike`
+            (
+                ChampionId::Viego,
+                Ability(AbilityId::Q(AbilityName::_1) | AbilityId::W(_) | AbilityId::R(_)),
+            ) if damage > 0.0 => fight.marked = true,
             (ChampionId::Zed | ChampionId::Yone, _) if fight.counter == 0 => fight.stacks += damage,
             _ => {}
         }
@@ -256,7 +368,7 @@ impl ComboSource<'_> {
     fn kind(&self, step: ComboStep) -> Result<StepKind, ComboError> {
         let proc = |attributes: Attrs| match attributes.trigger() {
             trigger if trigger.is_periodic() => Ok(StepKind::Automatic),
-            Trigger::EveryHit => Err(ComboError::EveryHitListed(step)),
+            Trigger::EveryHit | Trigger::EveryCrit => Err(ComboError::EveryHitListed(step)),
             _ if attributes.implies_attack() => Ok(StepKind::Proc),
             _ => Ok(StepKind::Standalone),
         };
@@ -271,7 +383,14 @@ impl ComboSource<'_> {
                 let role = attributes.role();
 
                 Ok(if attributes.trigger().is_periodic() {
-                    StepKind::Automatic
+                    // An attack the ability procs on, see `HitCounters::align`
+                    StepKind::Attack
+                } else if attributes.trigger().is_toggle()
+                    || attributes.trigger().empowered_attacks() != 0
+                {
+                    // Turning an effect on or off, or empowering the next attacks,
+                    // is a cast, see `Trigger::WhileActive` and `Trigger::NextAttacks`
+                    StepKind::Standalone
                 } else if role.requires_attack() {
                     StepKind::Empowerment
                 } else if role.is_attack() {
@@ -283,7 +402,7 @@ impl ComboSource<'_> {
             ComboStep::Item(item_id) => {
                 // A candidate deals its damage on its own row only, see `ComboTarget`
                 let available =
-                    self.owned_items.contains(&item_id) || ItemId::SIML.contains(&item_id);
+                    self.owned_items.contains(&item_id) || self.candidates.contains(&item_id);
 
                 match available && item_id.deals_damage() {
                     true => proc(item_id.data().metadata.attributes),
@@ -473,22 +592,76 @@ impl ComboSource<'_> {
         extras: Extras,
         before: HitCounters,
         after: HitCounters,
+        onhit_ratio: f32,
     ) -> (f32, bool) {
         if before == after {
             return (0.0, false);
         }
 
-        let count = |attributes: Attrs| before.procs(after, attributes.trigger());
-        let (mut sum, mut physical) = self.sum_entries(ctx, modifiers, extras, count);
+        // Effects counted by on-hit applications deal their damage at the
+        // effectiveness of the on-hits that proc them, see `ChampionId::onhits`
+        let by_onhit = |trigger| matches!(trigger, Trigger::NthOnhit(_) | Trigger::FirstHit);
+        let mut sum = 0.0;
+        let mut physical = false;
 
-        for (metadata, closure) in self
+        for onhit_counted in [false, true] {
+            let ratio = match onhit_counted {
+                true => onhit_ratio,
+                false => 1.0,
+            };
+
+            if ratio == 0.0 {
+                continue;
+            }
+
+            let count = |attributes: Attrs| match by_onhit(attributes.trigger()) == onhit_counted {
+                true => before.procs(after, attributes.trigger()),
+                false => 0,
+            };
+
+            let (entries, entries_physical) = self.sum_entries(ctx, modifiers, extras, count);
+            let (abilities, abilities_physical) =
+                self.sum_abilities(ctx, modifiers, |_, _, attributes| count(attributes));
+
+            sum += (entries + abilities) * ratio;
+            physical |= entries_physical || abilities_physical;
+        }
+
+        (sum, physical)
+    }
+
+    /// Keys with an `EveryCrit` ability, as bits by `Key`: their `EveryHit`
+    /// ability doesn't apply on critical strikes, see [`Trigger::EveryCrit`]
+    fn crit_keys(&self) -> u8 {
+        self.data
+            .abilities
+            .metadata
+            .iter()
+            .filter(|metadata| matches!(metadata.attributes.trigger(), Trigger::EveryCrit))
+            .fold(0, |keys, metadata| keys | 1 << metadata.kind.as_key() as u8)
+    }
+
+    /// Damage and whether any contribution is physical, for each available
+    /// ability. The callback returns its number of applications, as
+    /// [`Self::sum_entries`]
+    fn sum_abilities(
+        &self,
+        ctx: &Ctx,
+        modifiers: &Modifiers,
+        mut count: impl FnMut(usize, AbilityId, Attrs) -> u32,
+    ) -> (f32, bool) {
+        let mut sum = 0.0;
+        let mut physical = false;
+
+        for (index, (metadata, closure)) in self
             .data
             .abilities
             .metadata
             .iter()
             .zip(self.data.abilities.closures)
+            .enumerate()
         {
-            let n = count(metadata.attributes);
+            let n = count(index, metadata.kind, metadata.attributes);
 
             if n == 0 || !self.ability_available(metadata.kind, ctx) {
                 continue;
@@ -497,6 +670,38 @@ impl ComboSource<'_> {
             let damage = modifiers.ability_id_mod(metadata.kind, metadata.damage_type)
                 * closure(ctx)
                 * n as f32;
+
+            sum += damage;
+            physical |= metadata.damage_type == DamageType::Physical && damage > 0.0;
+        }
+
+        (sum, physical)
+    }
+
+    /// Damage of one on-hit application from the abilities turned on in
+    /// `active`, a mask of their indexes, see `Trigger::WhileActive`
+    fn active_damage(&self, ctx: &Ctx, modifiers: &Modifiers, active: u64) -> (f32, bool) {
+        let mut sum = 0.0;
+        let mut physical = false;
+
+        if active == 0 {
+            return (sum, physical);
+        }
+
+        for (index, (metadata, closure)) in self
+            .data
+            .abilities
+            .metadata
+            .iter()
+            .zip(self.data.abilities.closures)
+            .enumerate()
+        {
+            if active & (1 << index) == 0 {
+                continue;
+            }
+
+            let damage =
+                modifiers.ability_id_mod(metadata.kind, metadata.damage_type) * closure(ctx);
 
             sum += damage;
             physical |= metadata.damage_type == DamageType::Physical && damage > 0.0;
@@ -530,8 +735,14 @@ impl ComboSource<'_> {
             // When crit chance is near 100%, it is sound to consider that this arm
             // should be replaced with [`ComboStep::Crit`], but I'll leave it for the
             // UI to hide the Basic Attack selector instead
-            ComboStep::Attack => (attack(), true, true, true),
-            ComboStep::Crit => (attack() * ctx.crit_damage() / 100.0, true, true, true),
+            // The target's items reduce each hit as a whole, after the crit multiplier
+            ComboStep::Attack => (ctx.attack_taken(attack(), false), true, true, true),
+            ComboStep::Crit => (
+                ctx.attack_taken(attack() * ctx.crit_damage() / 100.0, true),
+                true,
+                true,
+                true,
+            ),
             // The implied attack deals the every-hit part
             ComboStep::OnhitMin => (0.0, false, false, false),
             ComboStep::OnhitMax => {
@@ -633,23 +844,68 @@ impl ComboSource<'_> {
         let mut fight = FightState {
             stacks: ctx.stacks,
             counter: 0,
+            marked: false,
         };
+
+        let crit_keys = self.crit_keys();
+        // Attacks left that each ability empowers, by its index
+        let mut charges = [0u8; u64::BITS as usize];
+        let marked_strike = self.champion_id.marked_strike();
 
         let mut health = state.current_stats.current_health;
         let mut total = 0.0;
         let mut kill_step = -1;
         let mut counters = HitCounters::default();
+        // Abilities turned on by the combo, by their index, see `Trigger::WhileActive`
+        let mut active = 0u64;
         let mut i = 0;
 
         while i < steps.len() {
             let step = steps[i];
             let attributes = self.step_attrs(step);
 
-            // The frontend normally hides periodic effects. Older or manually
-            // constructed combos may still list one; it has no separate event.
-            if attributes.is_some_and(|attrs| attrs.trigger().is_periodic()) {
+            let trigger = attributes.map(Attrs::trigger);
+
+            // A periodic item or rune has no event of its own. A listed periodic
+            // ability is an attack it procs on, see `HitCounters::align`
+            let listed_proc = match step {
+                ComboStep::Ability(_) => trigger.filter(|trigger| trigger.is_periodic()),
+                _ if trigger.is_some_and(Trigger::is_periodic) => {
+                    out[i] = 0;
+                    i += 1;
+                    continue;
+                }
+                _ => None,
+            };
+
+            // Listing an ability that empowers the next attacks charges them, and
+            // deals nothing itself
+            if let ComboStep::Ability(id) = step
+                && let Some(attacks) = trigger.map(Trigger::empowered_attacks)
+                && attacks != 0
+            {
+                if let Ok(index) = self.ability_index(id) {
+                    charges[index] = attacks;
+                }
+
                 out[i] = 0;
                 i += 1;
+
+                continue;
+            }
+
+            // Listing a toggled ability turns it on or off, and deals nothing itself
+            if let ComboStep::Ability(id) = step
+                && attributes.is_some_and(|attrs| attrs.trigger().is_toggle())
+            {
+                if let Ok(index) = self.ability_index(id) {
+                    debug_assert!(index < u64::BITS as usize);
+                    active ^= 1 << index;
+                }
+
+                out[i] = 0;
+                i += 1;
+
                 continue;
             }
             // D5: formulas never see negative health
@@ -674,7 +930,10 @@ impl ComboSource<'_> {
             // following Attack/Crit is an event. Both read this same context.
             let mut bonus = 0.0;
             let mut bonus_physical = false;
-            let mut attack_step = step;
+            let mut attack_step = match listed_proc {
+                Some(_) => ComboStep::Attack,
+                None => step,
+            };
 
             if attributes.is_some_and(|attrs| attrs.role().requires_attack())
                 && let Some(next @ (ComboStep::Attack | ComboStep::Crit)) =
@@ -685,7 +944,7 @@ impl ComboSource<'_> {
 
                 bonus = damage;
                 bonus_physical = physical && damage > 0.0;
-                out[i] = bonus as i32;
+                out[i] = round(bonus);
                 i += 1;
                 attack_step = next;
             }
@@ -715,30 +974,139 @@ impl ComboSource<'_> {
                 && is_attack
                 && (counters.attacks + 1).is_multiple_of(SEETHING_STRIKE_ATTACKS);
 
-            let onhits = if onhit { 1 + seething_strike as u32 } else { 0 };
+            let crit = matches!(attack_step, ComboStep::Crit);
+
+            // An attack against a marked target strikes again, applying on-hit
+            // effects again. The strike critically strikes with the attack
+            let second_strike = match marked_strike {
+                Some(id) if is_attack && fight.marked && self.ability_available(id, &ctx) => {
+                    fight.marked = false;
+
+                    let (strike, strike_physical, _, _) = self.step_damage(
+                        ComboStep::Ability(id),
+                        &ctx,
+                        &modifiers,
+                        (extra_item, consumed),
+                    );
+
+                    damage += match crit {
+                        true => strike * ctx.crit_damage() / 100.0,
+                        false => strike,
+                    };
+
+                    physical |= strike_physical && strike > 0.0;
+
+                    true
+                }
+                _ => false,
+            };
+
+            // An ability may apply on-hit effects several times, or at a reduced
+            // effectiveness, see `ChampionId::onhits`
+            let (applications, effectiveness) = match attack_step {
+                ComboStep::Ability(id) => self.champion_id.onhits(id),
+                _ => (1, 1.0),
+            };
+
+            let extra_onhits = seething_strike as u32 + second_strike as u32;
+
+            let (onhits, onhit_scale) = match onhit {
+                true => (
+                    applications as u32 + extra_onhits,
+                    effectiveness + extra_onhits as f32,
+                ),
+                false => (0, 0.0),
+            };
+
             let before = counters;
 
             counters.advance(is_attack, onhits, ability_hits);
 
-            if onhits != 0 {
-                let (every_hit, every_hit_physical) =
-                    self.sum_entries(&ctx, &modifiers, (extra_item, consumed), |attributes| {
-                        (attributes.onhit_min() as u32) * onhits
-                    });
-
-                damage += every_hit;
-                physical |= every_hit_physical;
+            if let Some(trigger) = listed_proc {
+                counters.align(trigger);
             }
 
-            let (periodic, periodic_physical) =
-                self.periodic_damage(&ctx, &modifiers, (extra_item, consumed), before, counters);
+            // Attacks the abilities listed before empower, see `Trigger::NextAttacks`
+            if is_attack {
+                let (empowered, empowered_physical) =
+                    self.sum_abilities(&ctx, &modifiers, |index, _, _| {
+                        let charged = charges[index] != 0;
+
+                        charges[index] = charges[index].saturating_sub(1);
+                        charged as u32
+                    });
+
+                damage += empowered;
+                physical |= empowered_physical;
+            }
+
+            // Abilities detonating the stacks attacks applied, as Varus's Blight
+            if let ComboStep::Ability(id) = attack_step
+                && damage > 0.0
+                && fight.counter != 0
+                && let Some(detonation) = self.champion_id.detonation(id)
+                && self.ability_available(detonation, &ctx)
+            {
+                let (per_stack, per_stack_physical, _, _) = self.step_damage(
+                    ComboStep::Ability(detonation),
+                    &ctx,
+                    &modifiers,
+                    (extra_item, consumed),
+                );
+
+                damage += per_stack * fight.counter as f32;
+                physical |= per_stack_physical && per_stack > 0.0;
+                fight.counter = 0;
+            }
+
+            if onhits != 0 {
+                let every_hit = |attributes: Attrs| attributes.onhit_min() as u32;
+                let (entries, entries_physical) =
+                    self.sum_entries(&ctx, &modifiers, (extra_item, consumed), every_hit);
+
+                // Champion on-hit passives, as Viego's Blade of the Ruined King,
+                // with their critical variant on a critical strike
+                let (abilities, abilities_physical) =
+                    self.sum_abilities(&ctx, &modifiers, |_, id, attributes| {
+                        let has_crit = crit_keys & 1 << id.as_key() as u8 != 0;
+
+                        match attributes.trigger() {
+                            Trigger::EveryHit if !(crit && has_crit) => 1,
+                            Trigger::EveryCrit if crit => 1,
+                            _ => 0,
+                        }
+                    });
+
+                damage += (entries + abilities) * onhit_scale;
+                physical |= entries_physical || abilities_physical;
+
+                let (toggled, toggled_physical) = self.active_damage(&ctx, &modifiers, active);
+
+                damage += toggled * onhit_scale;
+                physical |= toggled_physical;
+            }
+
+            // The share of a full application each on-hit of the step has
+            let onhit_ratio = match onhits {
+                0 => 1.0,
+                n => onhit_scale / n as f32,
+            };
+
+            let (periodic, periodic_physical) = self.periodic_damage(
+                &ctx,
+                &modifiers,
+                (extra_item, consumed),
+                before,
+                counters,
+                onhit_ratio,
+            );
 
             damage += periodic;
             physical |= periodic_physical;
 
             // The bonus column and attack column are separate for display,
             // but the state, total, kill step and Carve see a single event.
-            out[i] = damage as i32;
+            out[i] = round(damage);
 
             let damage = bonus + damage;
 
@@ -775,12 +1143,11 @@ impl ComboSource<'_> {
 
         let n = steps.len();
 
-        out[n] = total as i32;
-        out[n + 1] = health as i32;
+        out[n] = round(total);
+        out[n + 1] = round(health);
         out[n + 2] = kill_step;
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -793,7 +1160,14 @@ mod tests {
         // Ordinary damaging spell: only champion-specific passive stacks.
         let before = counters;
         counters.advance(false, 0, 2);
-        assert_eq!(counters, HitCounters { attacks: 0, onhits: 0, passive_hits: 2 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 0,
+                onhits: 0,
+                passive_hits: 2
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthHit(2)), 1);
         assert_eq!(before.procs(counters, Trigger::NthOnhit(2)), 0);
         assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
@@ -801,13 +1175,27 @@ mod tests {
         // An on-hit spell is not an attack. Its ability hit overlaps its on-hit.
         let before = counters;
         counters.advance(false, 1, 1);
-        assert_eq!(counters, HitCounters { attacks: 0, onhits: 1, passive_hits: 3 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 0,
+                onhits: 1,
+                passive_hits: 3
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthHit(3)), 1);
 
         // A basic attack plus Phantom Hit: one attack, two on-hit applications.
         let before = counters;
         counters.advance(true, 2, 0);
-        assert_eq!(counters, HitCounters { attacks: 1, onhits: 3, passive_hits: 5 });
+        assert_eq!(
+            counters,
+            HitCounters {
+                attacks: 1,
+                onhits: 3,
+                passive_hits: 5
+            }
+        );
         assert_eq!(before.procs(counters, Trigger::NthOnhit(3)), 1);
         assert_eq!(before.procs(counters, Trigger::NthAttack(2)), 0);
 
@@ -826,9 +1214,8 @@ mod tests {
             for before in 0..=30 {
                 for increment in 0..=20 {
                     let after = before + increment;
-                    let expected = ((before + 1)..=after)
-                        .filter(|n| n % interval == 0)
-                        .count() as u32;
+                    let expected =
+                        ((before + 1)..=after).filter(|n| n % interval == 0).count() as u32;
                     assert_eq!(HitCounters::proc_count(before, after, interval), expected);
                 }
             }

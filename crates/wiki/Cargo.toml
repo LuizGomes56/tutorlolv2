@@ -22,8 +22,10 @@ scraper = "0.29"
 serde = { workspace = true, features = ["derive"], default-features = true }
 serde_json = { workspace = true, default-features = true }
 strum = { workspace = true, features = ["derive", "strum_macros"], default-features = true }
+tar = "0.4"
 tokio = { workspace = true, default-features = false, features = ["macros", "rt-multi-thread"] }
 types = { workspace = true, default-features = false }
+zstd = { version = "0.13", features = ["zstdmt"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"], default-features = true }

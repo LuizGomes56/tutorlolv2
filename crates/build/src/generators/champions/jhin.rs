@@ -6,6 +6,8 @@ impl Generator for Jhin {
             .comment(P(Void), "Fourth shot bonus damage")
             .take("Physical Damage", Q(Min))?
             .take("Maximum Final Bounce Physical Damage", Q(Max))?
+            .take("Bonus Damage per Target Death", Q(_1))?
+            .damage_type(Q(_1), Physical)
             .take("Physical Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Minimum Physical Damage per Bullet", R(Min))?

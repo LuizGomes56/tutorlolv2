@@ -91,7 +91,7 @@ fn archive_keeps_recommendations_active_and_snapshots_other_app_outputs() {
     let cache = temp_cache("recommendations");
     let recommendations = r#"{"Aatrox":{"Top":[["BlackCleaver"],["Conqueror"]]}}"#;
     for (file, data) in [
-        ("app/scraper/data.json", recommendations),
+        ("app/recommendations.json", recommendations),
         ("app/items.json", "old generated items"),
         ("app/html/champions/Aatrox.html.br", "old docs"),
     ] {
@@ -102,8 +102,8 @@ fn archive_keeps_recommendations_active_and_snapshots_other_app_outputs() {
 
     archive(&cache, "16.22.1", cache.join("missing.lock.json")).unwrap();
 
-    let active = cache.join("app/scraper/data.json");
-    let snapshot = cache.join("16.22.1/app/scraper/data.json");
+    let active = cache.join("app/recommendations.json");
+    let snapshot = cache.join("16.22.1/app/recommendations.json");
     assert_eq!(read_to_string(&active).unwrap(), recommendations);
     assert_eq!(read_to_string(&snapshot).unwrap(), recommendations);
     assert_eq!(
@@ -124,7 +124,7 @@ fn archive_keeps_recommendations_active_and_snapshots_other_app_outputs() {
     assert_eq!(read_to_string(&active).unwrap(), updated);
     assert_eq!(read_to_string(&snapshot).unwrap(), recommendations);
     assert_eq!(
-        read_to_string(cache.join("16.23.1/app/scraper/data.json")).unwrap(),
+        read_to_string(cache.join("16.23.1/app/recommendations.json")).unwrap(),
         updated
     );
     std::fs::remove_dir_all(cache).unwrap();

@@ -3,6 +3,7 @@ use super::*;
 impl Generator for Trundle {
     fn generate(&mut self) -> MayFail {
         self.take("Bonus Physical Damage", Q(Void))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Magic Damage Per Second", R(Void))?
             .take("Initial Magic Damage", R(Min))?
             .take("Total Magic Damage", R(Max))?

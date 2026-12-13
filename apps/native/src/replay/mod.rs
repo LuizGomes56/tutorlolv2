@@ -330,7 +330,8 @@ impl ReplayView {
                 };
 
                 let Some(frame) = selected else { continue };
-                let calculated = calculate(chunk, frame, cx).await;
+                let combo = this.update(cx, |this, cx| this.view.read(cx).combo(cx)).unwrap_or_default();
+                let calculated = calculate(chunk, frame, combo, cx).await;
 
                 let _ = this.update(cx, |this, cx| match calculated {
                     Ok(game) => {
@@ -351,11 +352,12 @@ impl ReplayView {
 async fn calculate(
     chunk: Arc<CachedChunk>,
     frame: usize,
+    combo: Vec<math::model::ComboStep>,
     cx: &mut gpui::AsyncApp,
 ) -> Result<Game, String> {
     cx.background_spawn(async move {
         let frame = chunk.frame(frame).ok_or("Missing replay frame")?;
-        Game::from_frame(&frame, &[], false).map_err(|error| error.to_string())
+        Game::from_frame(&frame, &combo, false).map_err(|error| error.to_string())
     })
     .await
 }

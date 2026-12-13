@@ -11,6 +11,7 @@
 use {
     crate::{
         ChampionId, Ctx, GameMap, ItemId, L_MSTR, Monster, RuneId,
+        combo::{ComboError, ComboSource, ComboTarget, MAX_TABLE_BYTES},
         helpers::*,
         libgen::{champions, items, rules},
         model::*,
@@ -110,7 +111,16 @@ impl InferStats<'_> {
         stats.max_mana += bonus_stats.max_mana;
         stats.current_mana += bonus_stats.current_mana;
 
+        // Sett's resource is Grit, not mana: mana items give him none, so Awe
+        // converts nothing. His Grit is set once his health is complete, below
+        if matches!(champion_id, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = 0.0;
+            stats.current_mana = 0.0;
+        }
+
         let (map_armor, map_magic_resist) = game_map.bonus_resists(attack_type, level.get());
+
         stats.armor += map_armor;
         stats.magic_resist += map_magic_resist;
 
@@ -286,6 +296,14 @@ impl InferStats<'_> {
 
         let missing_health = stats.missing_health_ratio();
 
+        // Sett's Grit caps at a share of his maximum health. As other champions'
+        // mana, it is taken as full
+        if matches!(champion_id, ChampionId::Sett) {
+            core::hint::cold_path();
+            stats.max_mana = champions::sett::GRIT_MAX_HEALTH_RATIO * stats.max_health;
+            stats.current_mana = stats.max_mana;
+        }
+
         // Sinister Pact depends on the flat missing health, so it waits for the
         // maximum health to be complete
         if has_demonic_embrace {
@@ -425,6 +443,12 @@ impl PlayerStats {
                         formulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level)
                 }
                 RuneId::Health => self.max_health += rules::shards::HEALTH,
+                // Shards are never exceptions: a shard taken twice is listed twice
+                RuneId::AdaptiveForce => *adaptive_force += rules::shards::ADAPTIVE_FORCE,
+                RuneId::AttackSpeed => self.attack_speed += rules::shards::ATTACK_SPEED,
+                RuneId::HealthScaling => {
+                    self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL * level.get() as f32
+                }
                 _ => {}
             }
 
@@ -600,16 +624,6 @@ impl PlayerStats {
                         *adaptive_force +=
                             runes::gathering_storm::ADAPTIVE_FORCE_COEFFICIENT * m * (m - 1.0)
                     }
-                    RuneId::AdaptiveForce => {
-                        *adaptive_force += rules::shards::ADAPTIVE_FORCE * stacks as f32
-                    }
-                    RuneId::AttackSpeed => {
-                        self.attack_speed += rules::shards::ATTACK_SPEED * stacks as f32
-                    }
-                    RuneId::HealthScaling => {
-                        self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL
-                            * (level.get() as u32 * stacks) as f32
-                    }
                     _ => {}
                 }
             }
@@ -729,6 +743,20 @@ impl RuneExceptionData<'_> {
 /// damages against several entities. This function is generally safe to use, but it assumes
 /// that the received struct [`InputGame`] is valid. There's no undefined behavior checks.
 pub fn calculator(game: InputGame<'_>) -> OutputGame {
+    // A rejected combo is dropped, so the damages still come out. Without one
+    // there is nothing to reject
+    calculator_with_combo(game, game.combo)
+        .or_else(|_| calculator_with_combo(game, &[]))
+        .unwrap_or_else(|_| unreachable!())
+}
+
+/// Same as [`calculator`], and evaluates `combo` on every row of the table,
+/// monsters included, see [`crate::combo`]. The expanded steps are in
+/// [`OutputGame::combo`] and each row's results in [`DamageTable::combo`]
+pub fn calculator_with_combo(
+    game: InputGame<'_>,
+    combo: &[ComboStep],
+) -> Result<OutputGame, ComboError> {
     let InputGame {
         active_player:
             InputActivePlayer {
@@ -750,6 +778,8 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         dragons,
         enemy_players,
         game_map,
+        // The combo is the argument, which `calculator` takes from here
+        combo: _,
     } = game;
 
     let mut modifiers = const { Modifiers::default() };
@@ -819,6 +849,7 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         adaptive_type,
         ability_levels,
         level,
+        infinity_edge: current_player_raw_items.contains(&ItemId::InfinityEdge),
     };
 
     let attack_type = current_player_champion_id.effective_attack_type(is_mega_gnar);
@@ -837,20 +868,63 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         basic_attack: current_player_cache.basic_attack,
     };
 
-    let layout = DamageLayout::new(&eval_data, false);
-    let mut damages = DamageTable::zeroed(layout, L_MSTR + enemy_players.len(), 1);
+    let combo_source = ComboSource {
+        champion_id: current_player_champion_id,
+        data: &eval_data,
+        owned_items: current_player_raw_items,
+        candidates: &[],
+        owned_runes: current_player_raw_runes,
+        attack_type,
+        level,
+    };
+
+    let combo = combo_source.expand(combo)?;
+    let layout = DamageLayout::new(&eval_data, false).with_combo(combo.len());
+    let rows = L_MSTR + enemy_players.len();
+    let table_bytes = rows * layout.stride() * 4;
+
+    if !combo.is_empty() && table_bytes > MAX_TABLE_BYTES {
+        return Err(ComboError::TooLarge(table_bytes));
+    }
+
+    let mut damages = DamageTable::zeroed(layout, rows, 1);
     let ability_batch = current_player_cache.ability_batch;
 
-    damages.fill_monster_damages(
+    // Fills a row, then evaluates the combo on it against `state`
+    let fill_row = |damages: &mut DamageTable,
+                    r: usize,
+                    ctx: Ctx,
+                    state: &EnemyFullState,
+                    modifiers: Modifiers| {
+        let row = damages.fill_batch(r, ctx, &eval_data, modifiers, ability_batch);
+
+        if !combo.is_empty() {
+            combo_source.eval(
+                &combo,
+                ComboTarget {
+                    ctx,
+                    state: *state,
+                    modifiers,
+                    shred,
+                    shadowflame_items: current_player_raw_items,
+                    extra_item: None,
+                    candidate: None,
+                    consumed: &[],
+                },
+                row.combo,
+            );
+        }
+    };
+
+    damages.fill_monster_damages_with(
         &self_state,
-        &eval_data,
         shred,
         modifiers,
-        ability_batch,
         game_map,
         Monster::level(
             core::iter::once(level.get()).chain(enemy_players.iter().map(|e| e.level.get())),
         ),
+        fill_row,
     );
 
     let enemies = damages.calculator_enemies_with(
@@ -866,12 +940,10 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
             items: current_player_raw_items,
             runes: current_player_raw_runes,
         },
-        |damages, r, ctx, eval_data, modifiers| {
-            damages.fill_batch(r, ctx, eval_data, modifiers, ability_batch);
-        },
+        |damages, r, ctx, _, state, modifiers| fill_row(damages, r, ctx, state, modifiers),
     );
 
-    OutputGame {
+    Ok(OutputGame {
         current_player: OutputCurrentPlayer {
             base_stats: current_player_base_stats,
             bonus_stats: current_player_bonus_stats,
@@ -885,7 +957,8 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
         runes_meta: eval_data.runes.metadata,
         tower_damages,
         enemies,
-    }
+        combo,
+    })
 }
 
 /// Map of the game and the current player's champion, which together select
@@ -920,7 +993,7 @@ impl DamageTable {
             shred,
             enemy_earth_dragons,
             enemy_map,
-            |damages, r, ctx, eval_data, modifiers| {
+            |damages, r, ctx, eval_data, _, modifiers| {
                 damages.fill(r, ctx, eval_data, modifiers);
             },
         )
@@ -939,7 +1012,14 @@ impl DamageTable {
         shred: ResistShred,
         enemy_earth_dragons: u16,
         enemy_map: EnemyMap<'_>,
-        mut fill_row: impl FnMut(&mut DamageTable, usize, Ctx, &DamageEvalData, Modifiers),
+        mut fill_row: impl FnMut(
+            &mut DamageTable,
+            usize,
+            Ctx,
+            &DamageEvalData,
+            &EnemyFullState,
+            Modifiers,
+        ),
     ) -> Box<[OutputEnemy]> {
         let EnemyMap {
             champion_id,
@@ -1003,7 +1083,7 @@ impl DamageTable {
                     ..modifiers
                 };
 
-                fill_row(self, L_MSTR + e, ctx, eval_data, modifiers);
+                fill_row(self, L_MSTR + e, ctx, eval_data, &full_state, modifiers);
 
                 OutputEnemy {
                     current_stats: full_state.current_stats,

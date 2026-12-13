@@ -10,4 +10,4 @@ clap = { workspace = true, features = ["derive"] }
 serde = { workspace = true, features = ["derive"], default-features = true }
 serde_json = { workspace = true, default-features = true }
 strum = { workspace = true, default-features = true }
-math = { workspace = true, default-features = true }
+math = { workspace = true, features = ["engine"] }

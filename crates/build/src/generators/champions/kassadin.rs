@@ -6,9 +6,15 @@ impl Generator for Kassadin {
             .description(Key::P, "Innate")?
             .capture(regex!(r"takes (\d+)% reduced\s+magic damage"))?;
 
+        let passive = self.value("Passive", Key::W)?;
+
         self.constant("VOID_STONE_MAGIC_REDUCTION", reduction / 100.0)?
             .take("Magic Damage", Q(Void))?
             .take("Increased Bonus Magic Damage", W(Void))?
+            // Nether Blade's passive, on every attack
+            .derive(W(_1), W(Void), |_| passive)?
+            .trigger(W(_1), Trigger::EveryHit)
+            .comment(W(_1), "Passive Bonus Magic Damage On-Hit")
             .take("Magic Damage", E(Void))?
             .take("Bonus Damage Per Stack", R(_1Min))?
             .take("Magic Damage", R(Min))?

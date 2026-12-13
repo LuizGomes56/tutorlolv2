@@ -53,16 +53,6 @@ impl Position {
     pub const fn index(&self) -> usize {
         *self as _
     }
-
-    pub const fn role(&self) -> &'static str {
-        match self {
-            Position::Top => "top",
-            Position::Jungle => "jungle",
-            Position::Middle => "mid",
-            Position::Bottom => "adc",
-            Position::Support => "support",
-        }
-    }
 }
 
 /// All possible maps and codes that can be played. Most of them are

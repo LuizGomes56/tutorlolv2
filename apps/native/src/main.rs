@@ -31,6 +31,7 @@ fn main() {
     Application::new().with_assets(Assets).run(|cx: &mut App| {
         components::text_input::bind_keys(cx);
         session::Session::init(cx);
+        components::columns::HiddenColumns::init(cx);
 
         let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
 

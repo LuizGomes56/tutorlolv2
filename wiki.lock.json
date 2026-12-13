@@ -2841,6 +2841,10 @@
         {
           "name": "Hextech Capacitor",
           "effects": []
+        },
+        {
+          "name": "Hextech Capacitor 2",
+          "effects": []
         }
       ],
       "Q": [

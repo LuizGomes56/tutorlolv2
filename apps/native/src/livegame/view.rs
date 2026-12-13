@@ -7,21 +7,26 @@ use crate::{
     components::{
         box_shadow,
         cached_table::CachedTable,
+        columns::HiddenColumns,
         docs::{self, Docs},
         hover_docs::HoverDocsExt,
         image::{Entry, ability_image, centered_image, image, position_image},
         selector::{Selected, Selector},
         stack::{StackGame, StackPanel},
-        tables::{Cell, Column, damage_columns, damage_columns_with_diff, empty_table},
+        tables::{
+            Cell, Column, damage_columns, damage_columns_with_diff, empty_table, show_all_cell,
+        },
     },
     livegame::game::{Game, Score},
     theme,
 };
+use gpui::App;
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, ObjectFit, ParentElement,
     Render, SharedString, Styled, StyledImage, Subscription, Window, div, prelude::*, px, rems,
     rgb,
 };
+use math::model::{ColumnFilter, ComboStep};
 use math::{
     Ctx, CtxVar, Fixed, ItemId, Position, TypeMetadata, bitset::BitSet, model::AbilityLevels,
 };
@@ -41,11 +46,14 @@ pub struct LivegameView {
     simulated_selector: Entity<Selector<ItemId>>,
     simulated_item: ItemId,
     _selection: Subscription,
+    /// Hiding a column rebuilds the tables, see [`HiddenColumns`]
+    _columns: Subscription,
 }
 
 /// `simulated_items_meta`: the selected purchase gets a column only when some enemy takes
 /// damage from it. Every row shares this decision.
 fn simulated_items_meta(game: &Game, index: usize) -> Vec<TypeMetadata<ItemId>> {
+    let item = game.siml_items[index];
     let owned = &game.items_meta;
     let offset = owned.len() * 2;
     let visible = (0..game.enemies.len()).any(|e| {
@@ -58,14 +66,16 @@ fn simulated_items_meta(game: &Game, index: usize) -> Vec<TypeMetadata<ItemId>> 
     let mut meta = owned.clone();
 
     if visible {
-        meta.push(ItemId::SIML[index].data().metadata);
+        meta.push(item.data().metadata);
     }
 
     meta
 }
 
 /// The first column of each live table: the enemy portraits, with their context values.
-fn portraits(game: &Game) -> Column {
+/// The first column: each enemy's portrait, under the button that shows the
+/// `hidden` columns
+fn portraits(game: &Game, hidden: usize) -> Column {
     let cells = game
         .enemies
         .iter()
@@ -80,18 +90,34 @@ fn portraits(game: &Game) -> Column {
         .collect();
 
     Column {
-        header: Cell::empty(),
+        header: show_all_cell(hidden),
         cells,
     }
 }
 
+/// The columns of `game`'s tables that are shown, see [`ColumnFilter`]
+fn column_filter(game: &Game, cx: &App) -> ColumnFilter {
+    let stats = &game.current_player.current_stats;
+
+    HiddenColumns::filter(
+        ColumnFilter::new(stats.crit_chance, game.ability_levels),
+        cx,
+    )
+}
+
 impl LivegameView {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let simulated_item = ItemId::SIML[0];
-        let simulated_selector = cx.new(|cx| Selector::compact(simulated_item, &ItemId::SIML, cx));
+        // The candidates come with each result, see `set_game`
+        let simulated_item = <ItemId as strum::VariantArray>::VARIANTS[0];
+        let simulated_selector = cx.new(|cx| Selector::compact(simulated_item, Rc::from([]), cx));
 
         let selection = cx.subscribe(&simulated_selector, |this, _, Selected(item), cx| {
             this.simulated_item = *item;
+            this.rebuild_simulated(cx);
+        });
+
+        let columns = cx.observe_global::<HiddenColumns>(|this, cx| {
+            this.rebuild_damages(cx);
             this.rebuild_simulated(cx);
         });
 
@@ -105,6 +131,7 @@ impl LivegameView {
             simulated_selector,
             simulated_item,
             _selection: selection,
+            _columns: columns,
         }
     }
 
@@ -121,30 +148,7 @@ impl LivegameView {
         if let Some(game) = game {
             let rows = game.enemies.len();
 
-            let damages = {
-                let game = game.clone();
-
-                Rc::new(move || {
-                    let rows = (0..game.enemies.len())
-                        .map(|e| game.enemy_damages(e))
-                        .collect::<Vec<_>>();
-
-                    let mut columns = damage_columns(
-                        &rows,
-                        game.current_player.champion_id,
-                        game.current_player.adaptive_type,
-                        game.current_player.current_stats.attack_cells(),
-                        &game.items_meta,
-                        &game.runes_meta,
-                    );
-
-                    columns.insert(0, portraits(&game));
-                    columns
-                })
-            };
-
-            self.damages
-                .update(cx, |table, cx| table.set(rows, damages, cx));
+            self.rebuild_damages(cx);
 
             let recommendations = {
                 let game = game.clone();
@@ -158,10 +162,60 @@ impl LivegameView {
                 stack.set_game(Some(game.clone() as Rc<dyn StackGame>), cx)
             });
 
+            // The candidates depend on the champion and position, so a new game may
+            // not have the selected one
+            if !game.siml_items.contains(&self.simulated_item)
+                && let Some(&first) = game.siml_items.first()
+            {
+                self.simulated_item = first;
+            }
+
+            let (options, item) = (Rc::from(game.siml_items.as_slice()), self.simulated_item);
+
+            self.simulated_selector.update(cx, |selector, cx| {
+                selector.set_options(options, cx);
+                selector.set_value(item, cx);
+            });
+
             self.rebuild_simulated(cx);
         }
 
         cx.notify();
+    }
+
+    /// The stack's combo, which each result is calculated with
+    pub fn combo(&self, cx: &App) -> Vec<ComboStep> {
+        self.stack.read(cx).combo()
+    }
+
+    fn rebuild_damages(&mut self, cx: &mut Context<Self>) {
+        let Some(game) = self.game.clone() else {
+            return;
+        };
+
+        let rows = game.enemies.len();
+        let filter = column_filter(&game, cx);
+        let hidden = HiddenColumns::count(cx);
+        let damages = Rc::new(move || {
+            let rows = (0..game.enemies.len())
+                .map(|e| game.enemy_damages(e))
+                .collect::<Vec<_>>();
+
+            let mut columns = damage_columns(
+                &rows,
+                game.current_player.champion_id,
+                game.current_player.adaptive_type,
+                &filter,
+                &game.items_meta,
+                &game.runes_meta,
+            );
+
+            columns.insert(0, portraits(&game, hidden));
+            columns
+        });
+
+        self.damages
+            .update(cx, |table, cx| table.set(rows, damages, cx));
     }
 
     fn rebuild_simulated(&mut self, cx: &mut Context<Self>) {
@@ -169,12 +223,20 @@ impl LivegameView {
             return;
         };
 
-        let index = ItemId::SIML
+        // Without candidates there is nothing to simulate
+        let Some(index) = game
+            .siml_items
             .iter()
             .position(|&item| item == self.simulated_item)
-            .unwrap_or(0);
+        else {
+            self.simulated
+                .update(cx, |table, cx| table.set(0, Rc::new(Vec::new), cx));
+            return;
+        };
 
         let rows = game.enemies.len();
+        let filter = column_filter(&game, cx);
+        let hidden = HiddenColumns::count(cx);
         let build = Rc::new(move || {
             let meta = simulated_items_meta(&game, index);
             let rows = (0..game.enemies.len())
@@ -189,12 +251,12 @@ impl LivegameView {
                 Some(&bases),
                 game.current_player.champion_id,
                 game.current_player.adaptive_type,
-                game.current_player.current_stats.attack_cells(),
+                &filter,
                 &meta,
                 &game.runes_meta,
             );
 
-            columns.insert(0, portraits(&game));
+            columns.insert(0, portraits(&game, hidden));
             columns
         });
 
@@ -217,7 +279,7 @@ fn recommendation_columns(game: &Game) -> Vec<Column> {
         .filter_map(|&(_, item)| seen.insert_const(item.index() as _).then_some(item))
         .collect::<Vec<_>>();
 
-    let mut columns = vec![portraits(game)];
+    let mut columns = vec![portraits(game, 0)];
 
     columns.extend(items.into_iter().map(|item| {
         Column {

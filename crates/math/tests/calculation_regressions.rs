@@ -3,7 +3,7 @@
 use core::num::NonZeroU8;
 use math::{
     AttackType, ChampionId, GameMap, ItemId, L_MSTR, RuneId, calculator::calculator, model::*,
-    realtime::realtime, riot::*,
+    realtime::realtime_with_candidates, riot::*,
 };
 
 fn close(actual: f32, expected: f32) {
@@ -30,6 +30,7 @@ fn purchase_and_context_helpers_are_const_callable() {
         },
         level: NonZeroU8::MIN,
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     const PURCHASE: SelfState = STATE.simulated_purchase(
         ItemId::SapphireCrystal,
@@ -275,16 +276,16 @@ fn simulated_dragons_only_multiply_new_item_stats() {
         magic_resist: 90.0,
         ..PlayerStats::default()
     };
-    let plain = stats.get_simulated_stats(Dragons::default(), GameMap::SummonersRift);
-    let buffed = stats.get_simulated_stats(
-        Dragons {
-            ally_fire_dragons: 2,
-            ally_earth_dragons: 2,
-            ..Dragons::default()
-        },
-        GameMap::SummonersRift,
-    );
-    for (plain, buffed) in plain.iter().zip(&buffed) {
+    let dragons = Dragons {
+        ally_fire_dragons: 2,
+        ally_earth_dragons: 2,
+        ..Dragons::default()
+    };
+
+    for item in candidates() {
+        let plain = stats.with_item_stats(item, Dragons::default(), GameMap::SummonersRift);
+        let buffed = stats.with_item_stats(item, dragons, GameMap::SummonersRift);
+
         close(
             buffed.attack_damage,
             200.0 + (plain.attack_damage - 200.0) * 1.06,
@@ -442,8 +443,23 @@ fn live_game() -> RiotRealtime<'static> {
     }
 }
 
+/// Every item that may be simulated, as candidates of fixed indexes. The items
+/// a champion commonly builds come from match data the tests can't rely on
+fn candidates() -> Vec<ItemId> {
+    <ItemId as strum::VariantArray>::VARIANTS
+        .iter()
+        .copied()
+        .filter(ItemId::is_siml)
+        .collect()
+}
+
+/// `realtime` with [`candidates`]
+fn simulate<'a>(input: &'a RiotRealtime<'a>) -> Realtime<'a> {
+    realtime_with_candidates(input, &[], false, Some(&candidates())).unwrap()
+}
+
 fn sim_index(item: ItemId) -> usize {
-    ItemId::SIML
+    candidates()
         .iter()
         .position(|&id| id == item)
         .expect("fixture item must be simulated")
@@ -452,7 +468,7 @@ fn sim_index(item: ItemId) -> usize {
 #[test]
 fn simulated_ad_updates_bonus_scaling() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     let original = out.enemy_damages(0).ctx;
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin)).ctx;
@@ -467,7 +483,7 @@ fn simulated_ad_updates_bonus_scaling() {
 #[test]
 fn simulated_penetration_changes_resistance_multipliers() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     let enemy = &out.enemies[0];
     let base = out.enemy_damages(0).ctx;
@@ -494,7 +510,7 @@ fn simulated_penetration_changes_resistance_multipliers() {
 #[test]
 fn simulated_purchase_adds_item_damage() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let sim = &out.siml_damages(0, sim_index(ItemId::NashorsTooth));
     assert_eq!(sim.items.len(), 2);
     assert!(sim.items[0] > 0);
@@ -512,7 +528,7 @@ fn level_255_with_waterwalking_does_not_overflow() {
 #[test]
 fn simulated_purchase_applies_ability_modifiers() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin));
 
     let metadata = ChampionId::Gnar.metadata();
@@ -538,7 +554,7 @@ fn simulated_purchase_applies_ability_modifiers() {
 #[test]
 fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
     let input = live_game();
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
 
     // Deathcap is currently excluded by generated SIML tier filtering; exercise
     // the same purchase helper directly rather than changing that item selection.
@@ -549,6 +565,7 @@ fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
         current_stats: player.current_stats,
         base_stats: player.base_stats,
         adaptive_type: player.adaptive_type,
+        infinity_edge: false,
         ability_levels: out.ability_levels,
         level: player.level,
         stacks: 0.0,
@@ -589,7 +606,7 @@ fn candidate_pair_is_always_appended_without_duplicating_owned_effects() {
     let mut input = live_game();
     input.all_players[0].items = vec![RiotItems { item_id: 3115 }].into_boxed_slice();
 
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     assert_eq!(out.items_meta[0].kind, ItemId::NashorsTooth);
 
     let owned_sim = out.siml_damages(0, sim_index(ItemId::NashorsTooth));
@@ -618,14 +635,11 @@ fn every_row_has_one_extra_item_pair() {
             .into_boxed_slice();
         }
 
-        let out = realtime(&input).unwrap();
+        let out = simulate(&input);
         let base_len = out.items_meta.len() * 2;
         let runes_len = out.runes_meta.len() * 2;
 
-        assert_eq!(
-            out.damages.rows(),
-            out.enemies.len() * Realtime::ROWS_PER_ENEMY
-        );
+        assert_eq!(out.damages.rows(), out.enemies.len() * out.rows_per_enemy());
 
         for e in 0..out.enemies.len() {
             // Uniform stride: the base row also reserves the pair, always zero
@@ -634,7 +648,7 @@ fn every_row_has_one_extra_item_pair() {
             assert_eq!(&base.items[base_len..], &[0, 0]);
             assert_eq!(base.runes.len(), runes_len);
 
-            for (k, candidate) in ItemId::SIML.iter().enumerate() {
+            for (k, candidate) in out.siml_items.iter().enumerate() {
                 let damage = out.siml_damages(e, k);
 
                 assert_eq!(damage.items.len(), base_len + 2, "{candidate:?}");
@@ -714,21 +728,17 @@ fn mega_gnar_uses_melee_rune_stat_scaling() {
 }
 
 #[test]
-fn health_scaling_shard_stacks_when_taken_twice() {
-    let mut input = game(&[], &[RuneId::HealthScaling], &[]);
-    input.active_player.data.level = NonZeroU8::new(18).unwrap();
-    let once = [ValueException::pack_rune_id(RuneId::HealthScaling, 1)];
-    input.active_player.rune_exceptions = &once;
-    let single = calculator(input);
-    let twice = [ValueException::pack_rune_id(RuneId::HealthScaling, 2)];
-    input.active_player.rune_exceptions = &twice;
-    let double = calculator(input);
-    // Each shard grants 10 health per level.
-    close(
-        double.current_player.current_stats.max_health
-            - single.current_player.current_stats.max_health,
-        180.0,
-    );
+fn shards_count_once_per_listed_copy() {
+    let health = |runes: &'static [RuneId]| {
+        let input = game(&[], runes, &[]);
+        calculator(input).current_player.current_stats.max_health
+    };
+    let none = health(&[]);
+
+    // 10 health per level at level 18, for each copy, without any exception
+    close(health(&[RuneId::HealthScaling]) - none, 180.0);
+    close(health(&[RuneId::HealthScaling; 2]) - none, 360.0);
+    close(health(&[RuneId::HealthScaling; 5]) - none, 900.0);
 }
 
 #[test]
@@ -750,6 +760,7 @@ fn owned_warmog_amplifies_health_converted_from_new_mana() {
         },
         level: NonZeroU8::new(18).unwrap(),
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     for owned in [
         &[ItemId::WarmogsArmor, ItemId::Fimbulwinter][..],
@@ -1156,6 +1167,7 @@ fn map_attack_speed_purchase_matches_inferred_build() {
             current_stats: player.current_stats,
             base_stats: player.base_stats,
             adaptive_type: player.adaptive_type,
+            infinity_edge: false,
             ability_levels: game(&[], &[], &[]).active_player.abilities,
             level: player.level,
             stacks: 0.0,
@@ -1279,6 +1291,7 @@ fn simulated_critical_damage_adds_unscaled() {
         base_stats: BasicStats::default(),
         level: NonZeroU8::MIN,
         adaptive_type: math::AdaptiveType::Physical,
+        infinity_edge: false,
     };
     let purchase = state.simulated_purchase(
         ItemId::InfinityEdge,
@@ -1319,7 +1332,7 @@ fn live_and_simulated_bonus_attack_speed_use_flat_base_and_ratio() {
     assert!((wiki.attack_speed.base - wiki.attack_speed_ratio).abs() > 0.01);
     let observed = wiki.attack_speed.base + 1.25 * wiki.attack_speed_ratio;
     input.active_player.champion_stats.attack_speed = observed;
-    let out = realtime(&input).unwrap();
+    let out = simulate(&input);
     let original = out.enemy_damages(0).ctx;
     close(original.bonus_attack_speed_ratio.get(), 1.25);
     assert!((original.base_attack_speed - wiki.attack_speed.base).abs() > 0.01);
@@ -1525,10 +1538,10 @@ fn corki_basic_attacks_add_bonus_true_damage() {
     // Hextech Munitions is 20% AD of true damage, which no resistance reduces
     let expected = ad * damage.ctx.physical_multiplier() + 0.2 * ad * damage.ctx.true_multiplier();
 
-    assert_eq!(damage.attacks.basic_attack, expected as i32);
+    assert_eq!(damage.attacks.basic_attack, math::helpers::round(expected));
     assert_eq!(
         damage.attacks.critical_strike,
-        (expected * damage.ctx.crit_damage() / 100.0) as i32
+        math::helpers::round(expected * damage.ctx.crit_damage() / 100.0)
     );
 }
 
@@ -1574,4 +1587,86 @@ fn camille_q_recast_splits_the_whole_attack_into_true_damage_by_level() {
     // Capped at level 16
     close(camille_qmax(&ctx(16.0)), total);
     close(camille_qmax(&ctx(18.0)), total);
+}
+
+#[test]
+fn rock_solid_reduces_attacks_by_15_up_to_a_fifth() {
+    // Explicit stats keep the armor equal, so Warden's Mail only adds Rock Solid.
+    // A high armor makes the hit small enough for the 20% cap
+    for armor in [30.0, 3000.0] {
+        let enemy = |items: &'static [ItemId]| InputMinData {
+            champion_id: ChampionId::Aatrox,
+            level: NonZeroU8::new(18).unwrap(),
+            items,
+            stats: Some(EnemyStats {
+                armor,
+                current_health: 3000.0,
+                magic_resist: 30.0,
+                max_health: 3000.0,
+            }),
+            ..Default::default()
+        };
+        let plain = [enemy(&[])];
+        let warden = [enemy(&[ItemId::WardensMail])];
+
+        let plain = calculator(game(&[], &[], &plain));
+        let warden = calculator(game(&[], &[], &warden));
+
+        let before = plain.enemy_damages(0).attacks;
+        let after = warden.enemy_damages(0).attacks;
+
+        for (before, after) in [
+            (before.basic_attack, after.basic_attack),
+            (before.critical_strike, after.critical_strike),
+        ] {
+            let d = before as f32;
+            let expected = (d - 15.0).max(d * 0.8);
+
+            assert!(
+                (after as f32 - expected).abs() <= 1.0,
+                "{armor}: {before} -> {after}"
+            );
+        }
+    }
+}
+
+#[test]
+fn steelcaps_and_randuin_reduce_attacks() {
+    let enemy = |items: &'static [ItemId]| InputMinData {
+        champion_id: ChampionId::Aatrox,
+        level: NonZeroU8::new(18).unwrap(),
+        items,
+        stats: Some(EnemyStats {
+            armor: 30.0,
+            current_health: 3000.0,
+            magic_resist: 30.0,
+            max_health: 3000.0,
+        }),
+        ..Default::default()
+    };
+    let attacks = |items: &'static [ItemId]| {
+        let enemies = [enemy(items)];
+        calculator(game(&[], &[], &enemies))
+            .enemy_damages(0)
+            .attacks
+    };
+    let near = |actual: i32, expected: f32| {
+        assert!(
+            (actual as f32 - expected).abs() <= 1.0,
+            "{actual} != {expected}"
+        )
+    };
+
+    let plain = attacks(&[]);
+    let steelcaps = attacks(&[ItemId::PlatedSteelcaps]);
+    let randuin = attacks(&[ItemId::RanduinsOmen]);
+    let both = attacks(&[ItemId::PlatedSteelcaps, ItemId::RanduinsOmen]);
+    let (attack, crit) = (plain.basic_attack as f32, plain.critical_strike as f32);
+
+    near(steelcaps.basic_attack, attack * 0.9);
+    near(steelcaps.critical_strike, crit * 0.9);
+    // Randuin's Omen only reduces critical strikes
+    near(randuin.basic_attack, attack);
+    near(randuin.critical_strike, crit * 0.7);
+    near(both.critical_strike, crit * 0.9 * 0.7);
 }

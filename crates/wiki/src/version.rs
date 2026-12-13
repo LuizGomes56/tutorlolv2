@@ -31,7 +31,7 @@ pub fn is_version(name: &str) -> bool {
 /// Moves every entry of `cache` into `cache/{version}`, except previously
 /// archived versions. `stats` is copied instead of moved, since `update` does
 /// not rebuild it and it is only refreshed by calling `stats` manually. The
-/// merged recommendations in `app/scraper/data.json` are archived with `app`
+/// recommendations in `app/recommendations.json` are archived with `app`
 /// and copied back to the active cache, since `update` does not regenerate them.
 /// The lock file is copied as well, so the generators can be checked against it
 /// with `wiki lock-check` after the update
@@ -72,7 +72,7 @@ pub fn archive(cache: impl AsRef<Path>, version: &str, lock_file: impl AsRef<Pat
     }
 
     // Preserve the manually refreshed input without retaining stale generated app data.
-    let recommendations = Path::new("app/scraper/data.json");
+    let recommendations = Path::new("app/recommendations.json");
     let archived_recommendations = target.join(recommendations);
 
     if archived_recommendations.try_exists()? {
@@ -124,6 +124,19 @@ fn confirm(question: &str) -> MayFail<bool> {
     std::io::stdin().read_line(&mut answer)?;
 
     Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
+}
+
+/// Uses `version` for the rest of the run and saves it in `.env`, as an offline update
+/// does with the version of its bundle. Must be called before anything reads
+/// [`lol_version`]
+pub fn use_version(version: &str) -> MayFail {
+    crate::set_env_var(ENV_VAR, version)?;
+
+    match LOL_VERSION.set(version.to_string()) {
+        Ok(()) => Ok(()),
+        Err(_) if lol_version() == version => Ok(()),
+        Err(_) => Err("[version] LOL_VERSION was read before the bundle's version was set".into()),
+    }
 }
 
 /// Compares the version in use with the newest one released. If they differ

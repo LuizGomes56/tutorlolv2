@@ -8,6 +8,7 @@ impl Generator for Belveth {
             .take("Maximum Physical Damage per hit", E(Max))?
             .take("True Damage", R(Void))?
             .take("Bonus True Damage", R(_1))?
+            .role(Q(Void), AttackRole::AppliesOnhit)
             .combos([
                 &[
                     Ability(W(Void)),

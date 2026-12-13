@@ -2,14 +2,27 @@ use super::*;
 
 impl Generator for Varus {
     fn generate(&mut self) -> MayFail {
-        self.take("Minimum Physical Damage", Q(Min))?
+        // The most Blight stacks a target holds, which his abilities detonate
+        let [blight_stacks] = self
+            .description(Key::W, "Passive")?
+            .capture(regex!(r"stacking up to (\d+) times"))?;
+
+        self.constant("BLIGHT_MAX_STACKS", blight_stacks)?
+            .take("Minimum Physical Damage", Q(Min))?
             .take("Minimum Reduced Damage", Q(_1Min))?
             .take("Maximum Physical Damage", Q(Max))?
             .take("Maximum Reduced Damage", Q(_1Max))?
             .take("Active Minimum Magic Damage", W(Min))?
-            .take("Bonus Magic Damage", W(_1Min))?
             .take("Active Maximum Magic Damage", W(Max))?
-            .take("[[File:Varus Piercing Arrow.png|20px|border|link=]] Maximum Bonus Magic Damage at Max Stacks", W(_1Max))?
+            // Blighted Quiver's on-hit damage
+            .take("Bonus Magic Damage", W(Void))?
+            .trigger(W(Void), Trigger::EveryHit)
+            // Blight's detonation, by one stack and by every stack, and by every
+            // stack with a fully charged Piercing Arrow
+            .take("Bonus Magic Damage per Stack", W(_1Min))?
+            .take("Bonus Magic Damage at Max Stacks", W(_1Max))?
+            .take("[[File:Varus Piercing Arrow.png|20px|border|link=]] Maximum Bonus Magic Damage at Max Stacks", W(_2))?
+            .comment(W(_2), "Maximum Bonus Magic Damage at Max Stacks with Piercing Arrow")
             .take("Physical Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .combos([

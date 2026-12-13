@@ -4,6 +4,7 @@ impl Generator for Irelia {
     fn generate(&mut self) -> MayFail {
         self.take_nth("Ionian Fervor", 2, P(Void))?
             .comment(P(Void), "Bonus magic damage on-hit at maximum stacks")
+            .trigger(P(Void), Trigger::EveryHit)
             .map_change(P(Void), "On-hit base damage")?
             .take("Physical Damage", Q(Void))?
             .take("Maximum Physical Damage", W(Max))?

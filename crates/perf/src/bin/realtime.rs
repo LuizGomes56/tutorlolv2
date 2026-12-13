@@ -118,9 +118,12 @@ impl Args {
 
         // Validate every corpus member and fingerprint outputs before the timed loop.
         let mut result_hash = 0u64;
+        // Simulated purchases vary by champion, so the report has their mean
+        let mut simulated_items = 0usize;
 
         for game in &workload.games {
             let result = math::realtime::realtime(game).map_err(|error| error.to_string())?;
+            simulated_items += result.siml_items.len();
             result_hash = result_hash.rotate_left(7) ^ fingerprint(&serde_json::to_vec(&result)?);
         }
 
@@ -162,7 +165,7 @@ impl Args {
                 "path": path, "fingerprint_fnv1a64": format!("{:016x}", fingerprint(&bytes)),
                 "generator": workload.generator, "seed": workload.seed, "games": workload.games.len(),
                 "enemies_per_game": workload.enemies_per_game, "allies_per_game": workload.allies_per_game,
-                "simulated_items_per_enemy": math::ItemId::L_SIML,
+                "simulated_items_per_enemy": simulated_items as f64 / workload.games.len().max(1) as f64,
                 "output_fingerprint_fnv1a64": format!("{result_hash:016x}")
             },
             "build": {

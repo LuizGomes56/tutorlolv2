@@ -1,5 +1,6 @@
 pub mod cached_table;
 pub mod code;
+pub mod columns;
 pub mod docs;
 pub mod hover_docs;
 pub mod image;

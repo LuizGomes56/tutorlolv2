@@ -14,6 +14,7 @@ pub mod ability;
 pub mod build;
 pub mod catalog;
 pub mod compare;
+pub mod copies;
 pub mod expr;
 pub mod lookup;
 pub mod map;

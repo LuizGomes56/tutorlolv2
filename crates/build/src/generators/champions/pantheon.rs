@@ -7,7 +7,10 @@ impl Generator for Pantheon {
             .default_values()
             .ok_or("[Pantheon] Armor Penetration has no values")?;
 
-        self.constant("GRAND_STARFALL_ARMOR_PENETRATION", grand_starfall_armor_penetration)?;
+        self.constant(
+            "GRAND_STARFALL_ARMOR_PENETRATION",
+            grand_starfall_armor_penetration,
+        )?;
 
         // A value written in a shape map changes can't read, by the position of its
         // numbers, as {{fd|3}}% of "3% per 100 bonus AD"
@@ -16,7 +19,14 @@ impl Generator for Pantheon {
             return Err("[Pantheon] W: no number in \"AP ratio\"".into());
         };
 
-        self.take("Hurl Physical Damage", Q(_1Max))?
+        // Mortal Will's empowered attack strikes several times, each hit applying
+        // on-hit effects, see `ChampionId::onhits`
+        let [strikes] = self
+            .description(Key::W, "Mortal Will")?
+            .capture(regex!(r"strike the target (\d+) times"))?;
+
+        self.constant("W_EMPOWERED_STRIKES", strikes)?
+            .take("Hurl Physical Damage", Q(_1Max))?
             .take("Hurl Secondary Physical Damage", Q(_1Min))?
             .take("Increased Hurl Damage", Q(_2Max))?
             .take("Increased Hurl Secondary Damage", Q(_2Min))?
@@ -29,6 +39,17 @@ impl Generator for Pantheon {
                 &[EnemyMaxHealth, AbilityPower],
                 per_100 / 100.0,
             )?
+            .take_nth("Mortal Will", 0, W(_1))?
+            .damage_type(W(_1), Physical)
+            .comment(W(_1), "Mortal Will: empowered attack damage per hit")
+            .take_nth("Mortal Will", 1, W(_2))?
+            .damage_type(W(_2), Physical)
+            .comment(
+                W(_2),
+                &format!("Mortal Will: empowered attack, {strikes} hits"),
+            )
+            .role(W(_1), AttackRole::IsAttack)
+            .role(W(_2), AttackRole::IsAttack)
             .take("Physical Damage", E(Void))?
             .take("Magic Damage", R(Max))?
             .take("Reduced Damage", R(Min))?

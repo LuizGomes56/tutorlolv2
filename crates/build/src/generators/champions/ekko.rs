@@ -4,22 +4,22 @@ impl Generator for Ekko {
     fn generate(&mut self) -> MayFail {
         self.take("Innate - Resonance", P(Void))?
             .map_change(P(Void), "Base damage")?
-            .take("Initial Magic Damage", Q(_1Min))?
-            .map_change(Q(_1Min), "Initial base damage")?
-            .take("Total Magic Damage", Q(Max))?
-            .take("Return Magic Damage", Q(_1Max))?
-            .map_change(Q(_1Max), "Secondary base damage")?;
+            .take("Initial Magic Damage", Q(_1))?
+            .map_change(Q(_1), "Initial base damage")?
+            .take("Total Magic Damage", Q(Void))?
+            .take("Return Magic Damage", Q(_2))?
+            .map_change(Q(_2), "Secondary base damage")?;
 
-        let initial = self.damage(Q(_1Min))?;
-        let secondary = self.damage(Q(_1Max))?;
+        let initial = self.damage(Q(_1))?;
+        let secondary = self.damage(Q(_2))?;
 
-        self.set(Q(Max), f![initial + secondary])
+        self.set(Q(Void), f![initial + secondary])
             .take("Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .combos([
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
                     Attack,
@@ -29,7 +29,7 @@ impl Generator for Ekko {
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Attack,
                     Attack,
                 ],
@@ -38,19 +38,19 @@ impl Generator for Ekko {
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Attack,
                 ],
                 &[
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
                 ],
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
                     Attack,
@@ -59,13 +59,13 @@ impl Generator for Ekko {
                 ],
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Attack,
                     Attack,
                 ],
                 &[
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
@@ -75,14 +75,14 @@ impl Generator for Ekko {
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Attack,
                     Attack,
                     Attack,
                     Attack,
                 ],
                 &[
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
@@ -90,7 +90,7 @@ impl Generator for Ekko {
                 ],
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Attack,
                     Attack,
@@ -100,11 +100,11 @@ impl Generator for Ekko {
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Attack,
                 ],
                 &[
-                    Ability(Q(Max)),
+                    Ability(Q(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(E(Void)),
@@ -113,7 +113,7 @@ impl Generator for Ekko {
                     Attack,
                     Attack,
                 ],
-                &[Ability(Q(Max)), Ability(E(Void)), Ability(E(Void)), Attack],
+                &[Ability(Q(Void)), Ability(E(Void)), Ability(E(Void)), Attack],
             ])?
             .end()
     }

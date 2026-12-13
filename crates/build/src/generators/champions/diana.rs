@@ -3,6 +3,7 @@ use super::*;
 impl Generator for Diana {
     fn generate(&mut self) -> MayFail {
         self.take("Innate - Moonsilver Blade", P(Void))?
+            .trigger(P(Void), Trigger::NthOnhit(3))
             .take("Magic Damage", Q(_1))?
             .take("Magic Damage per Orb", W(Min))?
             .take("Total Magic Damage", W(Max))?

@@ -51,7 +51,8 @@ pub fn StatCell(props: &StatCellProps) -> Html {
                 placeholder={placeholder.to_string()}
                 value={{
                     if name != "Attack Speed" {
-                        (value as i32).to_string()
+                        // The game rounds, see `math::helpers::round`
+                        math::helpers::round(value).to_string()
                     } else {
                         format!("{value:.2}")
                     }

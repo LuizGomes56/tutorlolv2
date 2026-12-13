@@ -12,20 +12,23 @@
 use crate::{
     calculator::widgets::checkbox,
     components::{
+        columns::HiddenColumns,
         image::{Entry, image},
         stack::{StackGame, StackPanel, StackPart},
-        tables::{Cell, Column, damage_columns, table},
+        tables::{Cell, Column, damage_columns, show_all_cell, table},
         ui::{self, Tone},
     },
     livegame::{self, game::Game},
     storage, theme,
 };
 use bincode::{Decode, Encode};
+use gpui::App;
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, MouseButton, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString, Styled, Task, Window, div,
-    point, prelude::*, px, rgb, rgba,
+    MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString, Styled, Subscription, Task,
+    Window, div, point, prelude::*, px, rgb, rgba,
 };
+use math::model::ColumnFilter;
 use std::rc::Rc;
 use strum::VariantArray;
 
@@ -106,11 +109,14 @@ pub struct OverlayView {
     save_error: bool,
     drag: Option<Drag>,
     _poll: Task<()>,
+    /// Hiding a column redraws the damage widget, see [`HiddenColumns`]
+    _columns: Subscription,
 }
 
 impl OverlayView {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let poll = livegame::poll(cx, |this: &mut Self, game, message, cx| {
+        let combo = |this: &Self, cx: &App| this.stack.read(cx).combo();
+        let poll = livegame::poll(cx, combo, |this: &mut Self, game, message, cx| {
             if let Some(game) = &game {
                 this.enemy = this.enemy.min(game.enemies.len().saturating_sub(1));
                 this.stack.update(cx, |stack, cx| {
@@ -133,6 +139,7 @@ impl OverlayView {
             save_error: false,
             drag: None,
             _poll: poll,
+            _columns: cx.observe_global::<HiddenColumns>(|_, cx| cx.notify()),
         }
     }
 
@@ -183,11 +190,18 @@ impl OverlayView {
         Some(match widget {
             Widget::Damage => {
                 let champion = game.enemies[enemy].champion_id;
+                let filter = HiddenColumns::filter(
+                    ColumnFilter::new(
+                        game.current_player.current_stats.crit_chance,
+                        game.ability_levels,
+                    ),
+                    cx,
+                );
                 let mut columns = damage_columns(
                     &[game.enemy_damages(enemy)],
                     game.current_player.champion_id,
                     game.current_player.adaptive_type,
-                    game.current_player.current_stats.attack_cells(),
+                    &filter,
                     &game.items_meta,
                     &game.runes_meta,
                 );
@@ -195,7 +209,7 @@ impl OverlayView {
                 columns.insert(
                     0,
                     Column {
-                        header: Cell::empty(),
+                        header: show_all_cell(HiddenColumns::count(cx)),
                         cells: vec![Cell::new(image(champion.image_source()).size(px(32.)))],
                     },
                 );

@@ -2,7 +2,9 @@ use crate::{
     components::{
         image::{Image, ImageType},
         selector::Selector,
-        stack::{Stack, StackInsert, StackRemover, StackTable},
+        stack::{
+            ComboHandle, Stack, StackInsert, StackRemover, StackTable, use_combo, use_combo_sync,
+        },
         tables::{body::DamageRenderer, empty::EmptyTable, header::TableHeader},
     },
     hover::{self, Docs},
@@ -10,7 +12,7 @@ use crate::{
         CurrentPlayer, Enemy, Game, ability_levels::AbilityLevelsDisplay, banner::Banner,
         dragon::DragonDisplay, scoreboard::ScoreboardDisplay,
     },
-    utils::{Loading, glue::get_desktop_data, use_setter},
+    utils::{Loading, glue::get_desktop_data},
 };
 use math::{Ctx, CtxVar, ItemId, TypeMetadata, bitset::BitSet, model::Damages};
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -47,9 +49,11 @@ fn simulated_items_meta<'a>(
 #[component]
 pub fn Livegame() -> Html {
     let game_data = use_state(|| Err::<Game, Box<dyn core::error::Error>>(Loading.into()));
+    let combo = use_combo();
 
     {
         let game_data = game_data.clone();
+        let combo = combo.clone();
 
         use_effect_with((), |_| {
             let active = Rc::new(Cell::new(true));
@@ -57,7 +61,8 @@ pub fn Livegame() -> Html {
 
             spawn_local(async move {
                 while running.get() {
-                    let data = get_desktop_data().await;
+                    let steps = combo.borrow().clone();
+                    let data = get_desktop_data(&steps).await;
 
                     if !running.get() {
                         break;
@@ -84,6 +89,7 @@ pub fn Livegame() -> Html {
             <LivegameView
                 data={(*game_data).as_ref().ok().map(|g| Rc::new(g.clone()))}
                 error={(*game_data).as_ref().err().map(ToString::to_string).unwrap_or_default()}
+                {combo}
             />
         </>
     }
@@ -94,14 +100,23 @@ pub struct LivegameViewProps {
     pub data: Option<Rc<Game>>,
     #[prop_or_default]
     pub error: String,
+    /// Written with the stack's combo, which the page calculates its results with
+    #[prop_or_default]
+    pub combo: ComboHandle,
 }
 
 #[component]
 pub fn LivegameView(props: &LivegameViewProps) -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let stack = use_reducer(Stack::default);
     let stack_push = Stack::use_push(&stack);
-    let siml_item = use_state(|| const { ItemId::SIML[0] });
-    let siml_item_callback = use_setter(&siml_item);
+    use_combo_sync(&stack, &props.combo);
+    // The candidates come with each result, see `Game::siml_items`
+    let siml_item = use_state(|| None::<ItemId>);
+    let siml_item_callback = {
+        let siml_item = siml_item.clone();
+        Callback::from(move |item| siml_item.set(Some(item)))
+    };
 
     match props.data.as_deref() {
         Some(data) => {
@@ -115,6 +130,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                 game_time,
                 ability_levels,
                 dragons,
+                siml_items: _,
             } = *data;
 
             let player_idents = {
@@ -162,17 +178,26 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
             };
 
             let champion_id = current_player.champion_id;
-            let attack_cells = current_player.current_stats.attack_cells();
-            let siml_index = ItemId::SIML
-                .iter()
-                .position(|&v| v == *siml_item)
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                ability_levels,
+            )
+            .with_hidden(hidden_columns.hidden);
+            // A new game may not have the selected candidate
+            let siml_index = siml_item
+                .and_then(|item| data.siml_items.iter().position(|&v| v == item))
                 .unwrap_or(0);
 
-            let siml_items_meta = simulated_items_meta(
-                items_meta,
-                *siml_item,
-                (0..enemies.len()).map(|e| data.siml_damages(e, siml_index)),
-            );
+            let selected_item = data.siml_items.get(siml_index).copied();
+
+            let siml_items_meta = match selected_item {
+                Some(item) => simulated_items_meta(
+                    items_meta,
+                    item,
+                    (0..enemies.len()).map(|e| data.siml_damages(e, siml_index)),
+                ),
+                None => items_meta.clone(),
+            };
 
             let get_damages = |enemy_id, damages, ctx| {
                 html! {
@@ -203,7 +228,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                             runes_meta,
                             None,
                         )
-                        .with_attack_cells(attack_cells),
+                        .with_columns(column_filter),
                         data.enemy_damages(e).ctx,
                     )
                 })
@@ -224,7 +249,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                                 runes_meta,
                                 Some(data.enemy_damages(e)),
                             )
-                            .with_attack_cells(attack_cells),
+                            .with_columns(column_filter),
                             data.enemy_damages(e).ctx,
                         )
                     })
@@ -305,6 +330,34 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                 </table>
             };
 
+            // Without candidates there is nothing to simulate
+            let siml_box = selected_item.map(|item| {
+                html! {
+                    <div class={classes!("box", "overflow-auto")}>
+                        <div class={classes!("h-fit", "p-4")}>
+                            <Selector<ItemId>
+                                value={item}
+                                array={data.siml_items.clone()}
+                                callback={siml_item_callback.clone()}
+                                img_class={classes!("w-10", "h-10")}
+                                input_class={classes!("text-xl", "font-medium")}
+                            />
+                        </div>
+                        <table class={classes!("data-table")}>
+                            <TableHeader
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
+                                {champion_id}
+                                items_meta={&siml_items_meta}
+                                {runes_meta}
+                            />
+                            <tbody>{ siml_damages(siml_index) }</tbody>
+                        </table>
+                    </div>
+                }
+            });
+
             html! {
                 <div class={classes!(
                     "flex", "flex-col", "mb-96",
@@ -336,7 +389,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                     )}>
                         <div class={classes!("box", "overflow-auto")}>
                             <table class={classes!("data-table")}>
-                                <TableHeader {attack_cells} {champion_id} {items_meta} {runes_meta} />
+                                <TableHeader columns={column_filter} on_hide={hidden_columns.hide.clone()} on_show_all={hidden_columns.show_all.clone()} {champion_id} {items_meta} {runes_meta} />
                                 <tbody>{ damages }</tbody>
                             </table>
                         </div>
@@ -361,7 +414,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                                 <div class={classes!("overflow-auto")}>
                                     <StackTable<Enemy>
                                         damages={damage_table}
-                                        row_stride={Game::ROWS_PER_ENEMY}
+                                        row_stride={data.rows_per_enemy()}
                                         {enemies}
                                         stack={stack.reconcile(champion_id, items_meta, runes_meta)}
                                         level={current_player.level}
@@ -378,26 +431,7 @@ pub fn LivegameView(props: &LivegameViewProps) -> Html {
                             </div>
                             { recm_table }
                         </div>
-                        <div class={classes!("box", "overflow-auto")}>
-                            <div class={classes!("h-fit", "p-4")}>
-                                <Selector<ItemId>
-                                    value={*siml_item}
-                                    array={&ItemId::SIML as &'static [_]}
-                                    callback={siml_item_callback}
-                                    img_class={classes!("w-10", "h-10")}
-                                    input_class={classes!("text-xl", "font-medium")}
-                                />
-                            </div>
-                            <table class={classes!("data-table")}>
-                                <TableHeader
-                                    {attack_cells}
-                                    {champion_id}
-                                    items_meta={&siml_items_meta}
-                                    {runes_meta}
-                                />
-                                <tbody>{ siml_damages(siml_index) }</tbody>
-                            </table>
-                        </div>
+                        { siml_box }
                     </div>
                 </div>
             }

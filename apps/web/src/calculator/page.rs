@@ -22,7 +22,9 @@ use {
     },
     math::{
         GameMap, L_TWRD,
-        model::{Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy},
+        model::{
+            ComboStep, Dragons, EnemyStats, InputActivePlayer, InputGame, InputMinData, OutputEnemy,
+        },
     },
     std::{cell::RefCell, rc::Rc},
     yew::{platform::spawn_local, prelude::*},
@@ -55,6 +57,7 @@ async fn game_fetch(
     enemies: &UseReducerHandle<Enemies>,
     dragons: &UseReducerHandle<Dragons>,
     game_map: &UseStateHandle<GameMap>,
+    combo: &[ComboStep],
 ) -> Result<Game, transport::Error> {
     let output = transport::calculator(InputGame {
         active_player: InputActivePlayer {
@@ -87,6 +90,7 @@ async fn game_fetch(
         dragons: **dragons,
         // Summoner's Rift until the page lets players pick a map
         game_map: **game_map,
+        combo,
     })
     .await?;
 
@@ -95,6 +99,7 @@ async fn game_fetch(
 
 #[component]
 pub fn Calculator() -> Html {
+    let hidden_columns = crate::components::tables::columns::use_hidden_columns();
     let player = use_reducer(Player::default);
     let enemies = use_reducer(Enemies::default);
     let dragons = use_reducer(Dragons::default);
@@ -145,8 +150,9 @@ pub fn Calculator() -> Html {
                 enemies.clone(),
                 dragons.clone(),
                 game_map.clone(),
+                stack.combo(),
             ),
-            move |(player, enemies, dragons, game_map)| {
+            move |(player, enemies, dragons, game_map, combo)| {
                 let generation = request_generation.borrow().wrapping_add(1);
 
                 request_generation.replace(generation);
@@ -161,12 +167,14 @@ pub fn Calculator() -> Html {
                     let enemies = enemies.clone();
                     let dragons = dragons.clone();
                     let game_map = game_map.clone();
+                    let combo = combo.clone();
 
                     request_error.set(None);
                     request_pending.set(true);
 
                     spawn_local(async move {
-                        let result = game_fetch(&player, &enemies, &dragons, &game_map).await;
+                        let result =
+                            game_fetch(&player, &enemies, &dragons, &game_map, &combo).await;
 
                         if *request_generation.borrow() != generation {
                             return;
@@ -233,14 +241,20 @@ pub fn Calculator() -> Html {
                 items_meta,
                 runes_meta,
             } = data;
-            let attack_cells = current_player.current_stats.attack_cells();
+            let column_filter = math::model::ColumnFilter::new(
+                current_player.current_stats.crit_chance,
+                player.abilities,
+            )
+            .with_hidden(hidden_columns.hidden);
 
             html! {
                 <>
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
-                                {attack_cells}
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
                                 {runes_meta}
@@ -256,7 +270,7 @@ pub fn Calculator() -> Html {
                                             runes_meta,
                                             None
                                         )
-                                        .with_attack_cells(attack_cells);
+                                        .with_columns(column_filter);
 
                                         let enemy_id = enemy.champion_id;
 
@@ -300,7 +314,9 @@ pub fn Calculator() -> Html {
                     <div class={classes!("box", "overflow-auto")}>
                         <table class={classes!("data-table")}>
                             <TableHeader
-                                {attack_cells}
+                                columns={column_filter}
+                                on_hide={hidden_columns.hide.clone()}
+                                on_show_all={hidden_columns.show_all.clone()}
                                 skip={1}
                                 champion_id={current_player.champion_id}
                                 {items_meta}
@@ -318,7 +334,7 @@ pub fn Calculator() -> Html {
                                             runes_meta,
                                             None
                                         )
-                                        .with_attack_cells(attack_cells);
+                                        .with_columns(column_filter);
 
                                         html! {
                                             <tr>

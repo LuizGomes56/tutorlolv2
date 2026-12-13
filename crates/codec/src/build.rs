@@ -1,9 +1,11 @@
 use crate::common::{
     DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_CTX,
     OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK, OP_MAP_MATCH_INLINE,
-    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8,
-    OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
+    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32,
+    OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
+#[allow(unused_imports)]
+use crate::prelude::*;
 use std::collections::HashMap;
 use std::convert::TryFrom;
 
@@ -27,6 +29,8 @@ enum Ast {
     },
     Axis,
     MaxZero(Box<Ast>),
+    /// `(a).max(b)`
+    Max(Box<Ast>, Box<Ast>),
     Number(u32),
     Ctx(u8),
     RefLocal(u8),
@@ -108,6 +112,10 @@ impl Ast {
                 cap.count_numbers(freq);
             }
             Self::MaxZero(inner) => inner.count_numbers(freq),
+            Self::Max(left, right) => {
+                left.count_numbers(freq);
+                right.count_numbers(freq);
+            }
             Self::Axis => {}
             Self::Number(bits) => *freq.entry(*bits).or_default() += 1,
             Self::Binary { left, right, .. } => {
@@ -149,6 +157,11 @@ impl Ast {
             Self::MaxZero(inner) => {
                 out.push(OP_MAX_ZERO);
                 inner.encode(constants, out);
+            }
+            Self::Max(left, right) => {
+                out.push(OP_MAX);
+                left.encode(constants, out);
+                right.encode(constants, out);
             }
             Self::Number(bits) => constants.encode_number(*bits, out),
             Self::Ctx(id) => {
@@ -1202,15 +1215,22 @@ impl Parser<'_> {
             self.expect_ident("max")?;
             self.expect(TokenKind::LParen, "expected `(`")?;
 
-            let zero = self.bump().ok_or(Error::Corrupt("missing max argument"))?;
+            let argument = self.parse_expression(0)?;
 
-            if !matches!(&zero.kind, TokenKind::Number(n) if Self::parse_f32(n).ok() == Some(0.0)) {
-                return Err(zero.error("only max(0.0) is supported"));
+            // rustfmt ends an argument broken over lines with a comma
+            if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Comma)) {
+                self.bump();
             }
 
             let close = self.expect(TokenKind::RParen, "expected `)`")?;
 
-            value.ast = Ast::MaxZero(Box::new(value.ast));
+            // `.max(0.0)` keeps its own shorter encoding
+            value.ast = match argument.ast {
+                Ast::Number(bits) if f32::from_bits(bits) == 0.0 => {
+                    Ast::MaxZero(Box::new(value.ast))
+                }
+                other => Ast::Max(Box::new(value.ast), Box::new(other)),
+            };
             value.end_line = close.line;
         }
         Ok(value)

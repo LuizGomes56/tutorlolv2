@@ -1,14 +1,15 @@
 use crate::common::{
     DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_BIN_MAX, OP_CTX,
     OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK, OP_MAP_MATCH_INLINE,
-    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8,
-    OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
+    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32,
+    OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
 use crate::common::{ParseError, const_try};
 use crate::markup::{Html, Markup};
+#[allow(unused_imports)]
+use crate::prelude::*;
+use core::fmt::{self, Display};
 use heck::ToPascalCase;
-use std::convert::TryInto;
-use std::fmt::{self, Display};
 
 #[repr(u8)]
 #[derive(
@@ -523,6 +524,14 @@ impl FormulaRenderer<'_, '_, '_> {
                 }
 
                 self.styled(out, Class::Variable, "axis");
+            }
+            OP_MAX => {
+                self.expr(cursor, out)?;
+                self.raw(out, ".");
+                self.styled(out, Class::Function, "max");
+                self.open_bracket(out, "(");
+                self.expr(cursor, out)?;
+                self.close_bracket(out, ")");
             }
             OP_MAX_ZERO => {
                 self.expr(cursor, out)?;

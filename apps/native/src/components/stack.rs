@@ -1,8 +1,10 @@
 //! The combo stack: the web app's `components/stack/` (`mod.rs`, `insert.rs`, `remover.rs`,
 //! `table.rs` and `storage.rs`).
 //!
-//! A stack is a list of damage sources (abilities, items, runes, attacks and Ignite) whose
-//! damages are summed against each enemy. Each champion's stack can be saved; it is loaded
+//! A stack is a list of damage sources (abilities, items, runes, attacks and Ignite), sent
+//! as the result's combo, see [`StackPanel::combo`]. Its totals are the combo's, which the
+//! engine evaluates in order (on-hit counters, empowered attacks, toggles); the damages are
+//! summed only while a result has no combo. Each champion's stack can be saved; it is loaded
 //! when a result for that champion arrives, or else the champion's default combo is used.
 //!
 //! [`StackPanel`] is a view shared by the calculator and the live game. Each page gives it its
@@ -24,7 +26,8 @@ use gpui::{
     ParentElement, Pixels, Render, SharedString, Styled, Window, div, prelude::*, px, rgb, rgba,
 };
 use math::{
-    AbilityId, ChampionId, ComboElement, ItemId, RuneId, TypeMetadata, ignite, model::Damages,
+    AbilityId, ChampionId, ComboElement, ItemId, RuneId, TypeMetadata, ignite,
+    model::{ComboStep, Damages},
 };
 use std::{num::NonZeroU8, rc::Rc};
 
@@ -50,8 +53,19 @@ pub enum StackValue {
 }
 
 impl StackValue {
-    /// `Stack::reconcile`: whether a value still indexes the same source in `game`.
+    /// Whether the value may be in the stack. Every-hit items and runes apply on each attack
+    /// by themselves, so the stack doesn't offer them, see [`ComboStep::is_listable`].
+    pub fn is_listable(self) -> bool {
+        self.step().is_listable()
+    }
+
+    /// `Stack::reconcile`: whether a value still indexes the same source in `game`. Saved
+    /// stacks may hold values that are no longer listable.
     fn is_valid(self, game: &dyn StackGame) -> bool {
+        if !self.is_listable() {
+            return false;
+        }
+
         match self {
             StackValue::Item(index, item) => {
                 game.items_meta()
@@ -69,6 +83,21 @@ impl StackValue {
                 game.champion_id().index_of_ability(ability_id) == Some(slot)
             }
             _ => true,
+        }
+    }
+
+    /// The combo step of this source. An item's or rune's max damage is the same step:
+    /// the engine evaluates the strongest proc.
+    pub fn step(self) -> ComboStep {
+        match self {
+            Self::Ability { ability_id, .. } => ComboStep::Ability(ability_id),
+            Self::Item(_, item) => ComboStep::Item(item),
+            Self::Rune(_, rune) => ComboStep::Rune(rune),
+            Self::BasicAttack => ComboStep::Attack,
+            Self::CritStrike => ComboStep::Crit,
+            Self::OnhitMin => ComboStep::OnhitMin,
+            Self::OnhitMax => ComboStep::OnhitMax,
+            Self::Ignite => ComboStep::Ignite,
         }
     }
 
@@ -164,10 +193,15 @@ pub trait StackGame {
     fn runes_meta(&self) -> &[TypeMetadata<RuneId>];
     /// Each enemy's champion, max health and damage row.
     fn targets(&self) -> Vec<(ChampionId, f32, Damages<'_>)>;
+    /// The combo's total against enemy `target`, `None` without a combo.
+    fn combo_total(&self, target: usize) -> Option<i32>;
 }
 
 /// A click on an enemy's portrait in the totals table.
 pub struct SelectTarget(pub usize);
+
+/// The stack changed, so its combo must be calculated again, see [`StackPanel::combo`].
+pub struct ComboChanged;
 
 pub struct StackPanel {
     game: Option<Rc<dyn StackGame>>,
@@ -183,8 +217,10 @@ pub struct StackPanel {
 }
 
 impl EventEmitter<SelectTarget> for StackPanel {}
+impl EventEmitter<ComboChanged> for StackPanel {}
 
-/// One item or rune per metadata entry, at the even (minimum damage) index.
+/// One item or rune per metadata entry, at the even (minimum damage) index. Every-hit
+/// effects are left out: the engine applies them on each attack, see [`StackValue::is_listable`].
 fn metadata_values<T: Copy>(
     metadata: &[TypeMetadata<T>],
     value: fn(usize, T) -> StackValue,
@@ -193,6 +229,7 @@ fn metadata_values<T: Copy>(
         .iter()
         .enumerate()
         .map(move |(i, metadata)| value(i * 2, metadata.kind))
+        .filter(|value| value.is_listable())
 }
 
 /// `Stack::new`: a combo of the champion, then every item and rune of the result.
@@ -230,6 +267,8 @@ impl StackPanel {
     /// Follows a new result. For another champion, loads its saved stack or its default
     /// combo. Otherwise drops values whose item or rune is gone or moved, as items change.
     pub fn set_game(&mut self, game: Option<Rc<dyn StackGame>>, cx: &mut Context<Self>) {
+        let combo = self.combo();
+
         if let Some(game) = &game {
             let champion_id = game.champion_id();
 
@@ -245,6 +284,22 @@ impl StackPanel {
         }
 
         self.game = game;
+
+        // A new champion or lost items change the combo of the next calculation
+        match self.combo() == combo {
+            true => cx.notify(),
+            false => self.changed(cx),
+        }
+    }
+
+    /// The combo the results are calculated with: the stack's steps that may be listed.
+    pub fn combo(&self) -> Vec<ComboStep> {
+        ComboStep::listable(self.values.values().iter().map(|value| value.step()))
+    }
+
+    /// The stack changed: the pages calculate its combo again.
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        cx.emit(ComboChanged);
         cx.notify();
     }
 
@@ -258,17 +313,17 @@ impl StackPanel {
 
     fn push(&mut self, value: StackValue, cx: &mut Context<Self>) {
         self.values.push(value);
-        cx.notify();
+        self.changed(cx);
     }
 
     fn remove(&mut self, id: u64, cx: &mut Context<Self>) {
         self.values.remove_by_id(id);
-        cx.notify();
+        self.changed(cx);
     }
 
     fn clear(&mut self, cx: &mut Context<Self>) {
         self.values.clear();
-        cx.notify();
+        self.changed(cx);
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -290,7 +345,7 @@ impl StackPanel {
 
         self.values = default_values(game.as_ref(), index);
         self.combo_index = index + 1;
-        cx.notify();
+        self.changed(cx);
     }
 
     /// `StackInsert`.
@@ -327,6 +382,10 @@ impl StackPanel {
         let mut items = Vec::new();
 
         for (i, metadata) in game.items_meta().iter().enumerate() {
+            if !StackValue::Item(i * 2, metadata.kind).is_listable() {
+                continue;
+            }
+
             items.push(button(StackValue::Item(i * 2, metadata.kind)));
 
             if metadata.kind.deals_max_damage() {
@@ -484,7 +543,9 @@ impl StackPanel {
         let mut percents = Vec::new();
 
         for (i, (champion, max_health, damages)) in game.targets().into_iter().enumerate() {
-            let total = self.total(&damages, level);
+            let total = game
+                .combo_total(i)
+                .unwrap_or_else(|| self.total(&damages, level));
             let max_health = max_health as i32;
             let percent = (total as f32 / max_health as f32 * 100.0) as i32;
             let selectable = self.selectable;
@@ -701,6 +762,13 @@ fn column(wide: bool) -> gpui::Div {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_hit_items_are_not_listable() {
+        assert!(!StackValue::Item(0, ItemId::NashorsTooth).is_listable());
+        assert!(StackValue::Item(0, ItemId::LichBane).is_listable());
+        assert!(StackValue::BasicAttack.is_listable());
+    }
+
     use super::*;
     use std::collections::HashMap;
 

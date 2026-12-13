@@ -20,6 +20,7 @@ fn prepared_views_borrow_nested_collections_without_layout_casts() {
         .into_boxed_slice(),
         dragons: Dragons::default(),
         game_map: GameMap::Unknown,
+        combo: vec![ComboStep::Attack].into_boxed_slice(),
     };
     let prepared = request.prepare();
     let input = prepared.as_input();
@@ -33,6 +34,12 @@ fn prepared_views_borrow_nested_collections_without_layout_casts() {
         request.enemy_players[0].items.as_ptr()
     ));
     assert_eq!(input.enemy_players[0].champion_id, ChampionId::Aatrox);
+    assert!(core::ptr::eq(input.combo.as_ptr(), request.combo.as_ptr()));
+
+    // The server decodes the owned request that the apps encode borrowed
+    let borrowed = bincode::encode_to_vec(input, types::BINCODE_CONFIG).unwrap();
+    let owned = bincode::encode_to_vec(&request, types::BINCODE_CONFIG).unwrap();
+    assert_eq!(borrowed, owned);
 }
 
 #[cfg(feature = "engine")]

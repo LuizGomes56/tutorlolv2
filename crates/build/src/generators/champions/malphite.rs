@@ -17,6 +17,9 @@ impl Generator for Malphite {
             .take("Magic Damage", R(Void))?
             .damage_type(W(_1), Physical)
             .damage_type(W(_2), Physical)
+            .role(W(_1), AttackRole::EmpowersAttack)
+            // The cone of his attacks, for a while
+            .trigger(W(_2), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(R(Void)),

@@ -286,8 +286,8 @@ pub const fn tower_damage(
 
     let base = base_attack_damage + bonus_attack_damage + ability_power * AP_RATIO;
     let raw_resist = RESISTS + BULWARK_RESISTS_PER_STACK * bulwark_stacks as f32;
-    let resist = raw_resist * (1.0 - pen_percent / 100.0) - pen_flat;
-    let mult = 100.0 / (100.0 + resist);
+    // Penetration lowers a turret's resists down to zero at most
+    let mult = types::ResistValue::new(pen_percent, pen_flat, raw_resist, false).modifier;
 
     (base * mult) as _
 }

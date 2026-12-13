@@ -17,6 +17,7 @@ impl Generator for Darius {
             .take("Physical Damage (Blade)", Q(Max))?
             .take("Reduced Damage (Handle)", Q(Min))?
             .take("Bonus Physical Damage", W(Void))?
+            .role(W(Void), AttackRole::EmpowersAttack)
             .take("True Damage", R(Min))?
             .take("Maximum True Damage", R(Max))?
             .combos([
