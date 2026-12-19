@@ -54,6 +54,7 @@ impl Build for Rune {
 
         Ok(BuildOutput {
             reads_stacks: self.identifiers().contains(&CtxVar::Stacks),
+            damaging: self.deals_damage().contains(&true),
             eval: self.eval(),
             formulas: if context.docs {
                 self.formula_docs(&plan)

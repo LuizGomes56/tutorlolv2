@@ -4,48 +4,12 @@ use {
     types::{AttackType, Ctx},
 };
 
-use {
-    crate::{RuneId, bitset, bitset::*},
-    strum::{EnumCount, VariantArray},
-    types::{DamageType, TypeMetadata},
-};
+#[cfg(feature = "client-data")]
+use crate::{bitset, bitset::*};
+
+use {crate::RuneId, types::{DamageType, TypeMetadata}};
 
 impl RuneId {
-    pub const NUMBER_OF_DAMAGING_RUNES: usize = {
-        let mut sum = 0;
-        let mut i = 0;
-        while i < Self::COUNT {
-            let rune = Self::DATA[i];
-            let [mmin, mmax, rmin, rmax] = rune.deals_damage;
-            if mmin || mmax || rmin || rmax {
-                sum += 1;
-            }
-            i += 1;
-        }
-        sum
-    };
-
-    pub const DAMAGING_IDS: [Self; Self::NUMBER_OF_DAMAGING_RUNES] = {
-        let mut result: [Self; _] = unsafe { core::mem::zeroed() };
-        let mut i = 0;
-        let mut j = 0;
-
-        while i < Self::COUNT {
-            let rune = Self::DATA[i];
-            let [mmin, mmax, rmin, rmax] = rune.deals_damage;
-
-            if mmin || mmax || rmin || rmax {
-                result[j] = Self::from_repr(i as _).unwrap();
-                j += 1;
-            }
-
-            i += 1;
-        }
-        result
-    };
-
-    pub const DAMAGING: BitSet = bitset!(RuneId::DAMAGING_IDS);
-
     /// Number of runes whose formula reads their own stacks, see [`Self::STACKED_IDS`]
     pub const L_STACKED: usize = Self::STACKED_IDS.len();
 
@@ -64,17 +28,6 @@ impl RuneId {
 
         None
     }
-
-    pub const RIOT_IDS: [u32; Self::COUNT] = {
-        let mut result = [0; _];
-        let mut i = 0;
-        while i < Self::COUNT {
-            let value = Self::VARIANTS[i];
-            result[i] = value.riot_id();
-            i += 1;
-        }
-        result
-    };
 
     pub const fn riot_id(&self) -> u32 {
         self.data().riot_id

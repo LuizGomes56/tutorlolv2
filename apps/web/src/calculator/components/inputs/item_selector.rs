@@ -475,7 +475,7 @@ pub fn ItemSelector(props: &ItemSelectorProps) -> Html {
             filters.is_empty_const()
                 || filters
                     .iter_const()
-                    .all(|v| ItemId::filter(StatName::from_repr(v as _).unwrap()).contains(item))
+                    .all(|v| item.has_stat(StatName::from_repr(v as _).unwrap()))
         })
         .map(|item| {
             let insert = insert.clone();

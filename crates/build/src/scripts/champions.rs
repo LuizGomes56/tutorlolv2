@@ -357,6 +357,7 @@ impl Build for Champion {
             eval,
             formulas: docs,
             reads_stacks: false,
+            damaging: false,
         })
     }
 }

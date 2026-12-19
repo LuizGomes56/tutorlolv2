@@ -1,4 +1,5 @@
 use crate::{FORMULA_DOCS_ENV, MayFail};
+use rayon::prelude::*;
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -91,8 +92,12 @@ impl BuildContext {
 }
 
 pub fn run_formatter(command: &mut Command) -> MayFail {
-    // Windows has a small command-line budget; generated files have long UNC paths.
-    // Keep options intact and format file batches without changing their order.
+    // rustfmt formats each file on its own, so batches run in parallel: one process
+    // formats ~800 generated files in seconds, mostly on a single core. Windows has
+    // a small command-line budget and generated files have long UNC paths, so a
+    // batch never takes more than 32 files.
+    const MAX_BATCH: usize = 32;
+
     let args = command
         .get_args()
         .map(std::ffi::OsStr::to_owned)
@@ -102,31 +107,35 @@ pub fn run_formatter(command: &mut Command) -> MayFail {
         .iter()
         .position(|arg| Path::new(arg).extension().is_some_and(|ext| ext == "rs"));
 
-    if let Some(first_file) = first_file {
-        for files in args[first_file..].chunks(32) {
-            let mut batch = Command::new(command.get_program());
+    let Some(first_file) = first_file else {
+        return run_formatter_once(command);
+    };
 
-            batch.args(&args[..first_file]).args(files);
+    let files = &args[first_file..];
+    let batch_size = files
+        .len()
+        .div_ceil(rayon::current_num_threads())
+        .clamp(1, MAX_BATCH);
 
-            if let Some(dir) = command.get_current_dir() {
-                batch.current_dir(dir);
-            }
+    files.par_chunks(batch_size).try_for_each(|files| {
+        let mut batch = Command::new(command.get_program());
 
-            for (key, value) in command.get_envs() {
-                if let Some(value) = value {
-                    batch.env(key, value);
-                } else {
-                    batch.env_remove(key);
-                }
-            }
+        batch.args(&args[..first_file]).args(files);
 
-            run_formatter_once(&mut batch)?;
+        if let Some(dir) = command.get_current_dir() {
+            batch.current_dir(dir);
         }
 
-        Ok(())
-    } else {
-        run_formatter_once(command)
-    }
+        for (key, value) in command.get_envs() {
+            if let Some(value) = value {
+                batch.env(key, value);
+            } else {
+                batch.env_remove(key);
+            }
+        }
+
+        run_formatter_once(&mut batch)
+    })
 }
 
 fn run_formatter_once(command: &mut Command) -> MayFail {
