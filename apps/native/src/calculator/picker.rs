@@ -349,7 +349,7 @@ impl Calculator {
                 picker
                     .filters
                     .iter()
-                    .all(|&stat| ItemId::filter(stat).contains(item))
+                    .all(|&stat| item.has_stat(stat))
             })
             .map(|item| {
                 // `flex flex-col gap-1 w-fit`

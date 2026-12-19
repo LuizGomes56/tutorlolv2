@@ -154,7 +154,6 @@ where
 
 pub trait ValueId: CastId {
     const DAMAGING: &BitSet;
-    const DAMAGING_IDS: &[Self];
 
     fn riot_id(&self) -> u32;
     fn metadata(&self) -> TypeMetadata<Self>;
@@ -180,7 +179,6 @@ pub trait ValueId: CastId {
 
 impl ValueId for ItemId {
     const DAMAGING: &BitSet = &Self::DAMAGING;
-    const DAMAGING_IDS: &[Self] = &Self::DAMAGING_IDS;
 
     #[cfg(feature = "formula-docs")]
     fn render_fn(&self) -> crate::formula_docs::MayFail<alloc::string::String> {
@@ -221,7 +219,6 @@ impl ValueId for ItemId {
 
 impl ValueId for RuneId {
     const DAMAGING: &BitSet = &Self::DAMAGING;
-    const DAMAGING_IDS: &[Self] = &Self::DAMAGING_IDS;
 
     #[cfg(feature = "formula-docs")]
     fn render_fn(&self) -> crate::formula_docs::MayFail<alloc::string::String> {

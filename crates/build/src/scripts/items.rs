@@ -98,6 +98,8 @@ impl Build for Item {
 
         Ok(BuildOutput {
             reads_stacks: false,
+            // Same test as `ItemId::deals_damage`: melee or ranged minimum damage
+            damaging: matches!(self.deals_damage()[..], [true, _, _, _] | [_, _, true, _]),
             eval: self.eval(),
             formulas: if context.docs {
                 self.formula_docs(&plan)

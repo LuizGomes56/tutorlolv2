@@ -4,62 +4,12 @@ use {
     types::{AttackType, Ctx},
 };
 
-use {
-    crate::{ItemId, bitset, bitset::*},
-    strum::{EnumCount, VariantArray},
-    types::{DamageType, GameMap, MapMode, StatName, TypeMetadata},
-};
+#[cfg(feature = "client-data")]
+use crate::{bitset, bitset::*};
+
+use {crate::ItemId, types::{DamageType, GameMap, MapMode, StatName, TypeMetadata}};
 
 impl ItemId {
-    pub const NUMBER_OF_DAMAGING_ITEMS: usize = {
-        let mut sum = 0;
-        let mut i = 0;
-
-        while i < Self::COUNT {
-            let item = Self::from_repr(i as _).unwrap();
-            if item.deals_damage() {
-                sum += 1;
-            }
-            i += 1;
-        }
-
-        sum
-    };
-
-    pub const DAMAGING_IDS: [Self; Self::NUMBER_OF_DAMAGING_ITEMS] = {
-        let mut result: [Self; _] = unsafe { core::mem::zeroed() };
-        let mut i = 0;
-        let mut j = 0;
-
-        while i < Self::COUNT {
-            let item = Self::from_repr(i as _).unwrap();
-
-            if item.deals_damage() {
-                result[j] = item;
-                j += 1;
-            }
-
-            i += 1;
-        }
-
-        result
-    };
-
-    pub const DAMAGING: BitSet = bitset!(ItemId::DAMAGING_IDS);
-
-    pub const RIOT_IDS: [u32; Self::COUNT] = {
-        let mut result = [0; _];
-        let mut i = 0;
-
-        while i < Self::COUNT {
-            let value = Self::VARIANTS[i];
-            result[i] = value.riot_id();
-            i += 1;
-        }
-
-        result
-    };
-
     /// Whether the item may be a simulated purchase: a completed item that changes
     /// damage, see [`ChampionId::siml_items`](crate::ChampionId::siml_items)
     pub const fn is_siml(&self) -> bool {
@@ -116,42 +66,8 @@ impl ItemId {
         false
     }
 
-    pub const fn find_variants<const N: usize>(stat_name: StatName) -> [ItemId; N] {
-        let mut i = 0;
-        let mut j = 0;
-        let mut result: [Self; _] = unsafe { core::mem::zeroed() };
-
-        while i < Self::COUNT {
-            let item = Self::VARIANTS[i];
-            if item.has_stat(stat_name) {
-                result[j] = item;
-                j += 1;
-            }
-            i += 1;
-        }
-        result
-    }
-
-    pub const fn filter(stat_name: StatName) -> &'static [Self] {
-        Self::FILTERS[stat_name as usize]
-    }
-
     pub const fn riot_id(&self) -> u32 {
         self.data().riot_id
-    }
-
-    pub const fn with_stat(stat_name: StatName) -> usize {
-        let mut result = 0;
-        let mut i = 0;
-
-        while i < Self::COUNT {
-            if Self::VARIANTS[i].has_stat(stat_name) {
-                result += 1;
-            }
-            i += 1;
-        }
-
-        result
     }
 
     pub const fn deals_damage(&self) -> bool {
@@ -309,50 +225,4 @@ impl ItemId {
     pub const fn identifiers(&self) -> &'static [types::CtxVar] {
         self.data().identifiers
     }
-}
-
-macro_rules! impl_item_filters {
-    ($($name:ident),+$(,)?) => {
-        impl ItemId {
-            pastey::paste! {
-                pub const FILTERS: [&[Self]; StatName::COUNT] = [
-                    $(
-                        &Self::[<ITEMS_WITH_ $name:snake:upper>],
-                    )+
-                ];
-
-                $(
-                    pub const [<ITEMS_WITH_ $name:snake:upper>]: [Self; Self::with_stat(StatName::$name)] =
-                        Self::find_variants(StatName::$name);
-                )+
-            }
-        }
-    };
-}
-
-impl_item_filters! {
-    AbilityHaste,
-    AbilityPower,
-    AdaptiveForce,
-    Armor,
-    ArmorPenetration,
-    AttackDamage,
-    AttackSpeed,
-    BaseHealthRegen,
-    BaseManaRegen,
-    CritChance,
-    CritDamage,
-    GoldPer10Seconds,
-    HealAndShieldPower,
-    Health,
-    Lethality,
-    LifeSteal,
-    MagicPenetration,
-    MagicPenetrationPercent,
-    MagicResist,
-    Mana,
-    MoveSpeed,
-    MoveSpeedPercent,
-    Omnivamp,
-    Tenacity,
 }

@@ -40,6 +40,9 @@ pub struct BuildOutput {
     /// The formulas read `ctx.stacks` as the entity's own stacks. Only runes set
     /// it, and they are listed in `RuneId::STACKED_IDS`
     pub reads_stacks: bool,
+    /// Listed in the enum's `DAMAGING` bitset, which the engine reads to skip entities
+    /// that deal no damage
+    pub damaging: bool,
 }
 
 pub trait Build {
@@ -55,6 +58,7 @@ impl BuildContext {
         &self,
         parser: &impl Parser<T, U>,
         aliases: Option<BTreeMap<String, Vec<String>>>,
+        bitset_words: usize,
         eval_fn: impl FnOnce(&str) -> String,
     ) -> MayFail<Vec<EntityDocs>>
     where
@@ -90,12 +94,17 @@ impl BuildContext {
         let mut docs = Vec::new();
         let mut exports = BTreeMap::new();
         let mut stacked = Vec::new();
+        let mut damaging = vec![0u64; bitset_words];
 
         for (index, (id, (output, export))) in keys.iter().zip(builds).enumerate() {
             eval.push_str(&output.eval);
 
             if output.reads_stacks {
                 stacked.push(format!("Self::{id}"));
+            }
+
+            if output.damaging {
+                damaging[index / 64] |= 1 << (index % 64);
             }
 
             if self.docs {
@@ -124,9 +133,26 @@ impl BuildContext {
             )?;
         }
 
-        let stacked_ids = match tag {
+        let damaging = format!(
+            "impl {enum_name} {{
+                /// Entities that deal damage, indexed by variant. Written by the build
+                /// script: deriving it in a `const` scans every entity's data, which
+                /// rust-analyzer's const evaluator takes seconds to do
+                pub const DAMAGING: crate::bitset::BitSet =
+                    crate::bitset::BitSet::from_inner_const([{words}]);
+            }}",
+            enum_name = tag.enum_name(),
+            words = damaging
+                .iter()
+                .map(|word| format!("{word:#x}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
+
+        let consts = match tag {
             Tag::Runes => format!(
-                "impl {enum_name} {{
+                "{damaging}
+                impl {enum_name} {{
                     /// Runes whose formula reads their own stacks, such as Dark Harvest's souls
                     pub const STACKED_IDS: [Self; {len}] = [{ids}];
                 }}",
@@ -134,6 +160,7 @@ impl BuildContext {
                 len = stacked.len(),
                 ids = stacked.join(", "),
             ),
+            Tag::Items => damaging,
             _ => String::new(),
         };
 
@@ -143,7 +170,7 @@ impl BuildContext {
                 parser.id_enum(),
                 parser.name_lookup(aliases),
                 parser.data_variable(),
-                stacked_ids,
+                consts,
                 eval_fn(&eval),
             ]
             .concat(),
@@ -259,17 +286,27 @@ impl BuildContext {
 
         let aliases = champions.aliases(&self.root)?;
         let recommendations = champions.recommendations(&self.root)?;
+        // Words of math's `BitSet`, sized for the largest of the three enums
+        let bitset_words = champions.len().max(items.len()).max(runes.len()).div_ceil(64);
 
         let (c, (i, r)) = rayon::join(
             || {
-                self.build_code(&champions, aliases, |arms| {
+                self.build_code(&champions, aliases, bitset_words, |arms| {
                     eval_abilities(arms, &recommendations)
                 })
             },
             || {
                 rayon::join(
-                    || self.build_code(&items, None, |arms| eval_items_or_runes(arms, items.tag())),
-                    || self.build_code(&runes, None, |arms| eval_items_or_runes(arms, runes.tag())),
+                    || {
+                        self.build_code(&items, None, bitset_words, |arms| {
+                            eval_items_or_runes(arms, items.tag())
+                        })
+                    },
+                    || {
+                        self.build_code(&runes, None, bitset_words, |arms| {
+                            eval_items_or_runes(arms, runes.tag())
+                        })
+                    },
                 )
             },
         );

@@ -79,6 +79,21 @@ codegen-units = 1
 [profile.perf]
 inherits = "release"
 
-# [profile.dev.build-override]
-# opt-level = 3
-# debug = false
+# Build scripts and proc macros run on every build that needs them, so their
+# third-party dependencies (syn, regex, serde_json, rayon) are optimized: math's
+# build script runs 2-3x faster. The workspace crates the build script is made of
+# stay unoptimized, so editing them recompiles as fast as before.
+[profile.dev.build-override]
+opt-level = 1
+
+[profile.dev.package.build]
+opt-level = 0
+
+[profile.dev.package.codec]
+opt-level = 0
+
+[profile.dev.package.types]
+opt-level = 0
+
+[profile.dev.package.wiki]
+opt-level = 0
