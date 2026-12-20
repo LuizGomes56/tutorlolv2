@@ -124,6 +124,7 @@ pub fn generate_realtime(
             resource_max: stats.max_mana,
             resource_value: stats.current_mana,
             move_speed: stats.move_speed,
+            ..Default::default()
         };
 
         let make_player = |champion: ChampionId,
@@ -151,13 +152,15 @@ pub fn generate_realtime(
                 "position": position(champion),
                 "level": level,
                 "items": items.iter().map(|item| RiotItems {
-                    item_id: item.riot_id()
+                    item_id: item.riot_id(),
+                    ..Default::default()
                 }).collect::<Vec<_>>(),
                 "scores": RiotScoreboard {
                     kills: rng.index(16) as u8,
                     deaths: rng.index(16) as u8,
                     assists: rng.index(31) as u16,
-                    creep_score: rng.index(401) as u16
+                    creep_score: rng.index(401) as u16,
+                    ..Default::default()
                 }
             })
         };
@@ -227,7 +230,10 @@ pub fn generate_realtime(
                 active
                     .runes
                     .iter()
-                    .map(|rune| RiotGeneralRunes { id: rune.riot_id() })
+                    .map(|rune| RiotRune {
+                        id: rune.riot_id(),
+                        ..Default::default()
+                    })
                     .collect::<Vec<_>>(),
             )
         };
@@ -238,10 +244,11 @@ pub fn generate_realtime(
                 "level": active.data.level,
                 "championStats": stats,
                 "abilities": RiotAbilities {
-                    q: RiotAbility { ability_level: ranks.q },
-                    w: RiotAbility { ability_level: ranks.w },
-                    e: RiotAbility { ability_level: ranks.e },
-                    r: RiotAbility { ability_level: ranks.r }
+                    passive: Default::default(),
+                    q: RiotAbility { ability_level: ranks.q, ..Default::default() },
+                    w: RiotAbility { ability_level: ranks.w, ..Default::default() },
+                    e: RiotAbility { ability_level: ranks.e, ..Default::default() },
+                    r: RiotAbility { ability_level: ranks.r, ..Default::default() }
                 },
                 "fullRunes": {
                     "generalRunes": runes
@@ -253,7 +260,8 @@ pub fn generate_realtime(
             },
             "gameData": RiotRealtimeGameData {
                 game_time: 600.0 + rng.index(1801) as f32,
-                map_number: 11
+                map_number: 11,
+                ..Default::default()
             }
         }));
     }

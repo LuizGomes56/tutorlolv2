@@ -14,6 +14,7 @@ target
 /img/raw/
 /cache/
 archives
+fixtures/
 **/conv
 build_output
 /crates/perf/fixtures/

@@ -19,6 +19,7 @@ fn live_game() -> RiotRealtime<'static> {
         deaths: 0,
         assists: 0,
         creep_score: 0,
+        ..Default::default()
     };
 
     let player = |champion_name, riot_id, team| RiotAllPlayers {
@@ -31,15 +32,29 @@ fn live_game() -> RiotRealtime<'static> {
         level: NonZeroU8::MIN,
         items: Box::new([]),
         scores,
+        ..Default::default()
     };
 
     RiotRealtime {
         active_player: RiotActivePlayer {
             abilities: RiotAbilities {
-                q: RiotAbility { ability_level: 1 },
-                w: RiotAbility { ability_level: 1 },
-                e: RiotAbility { ability_level: 1 },
-                r: RiotAbility { ability_level: 1 },
+                passive: Default::default(),
+                q: RiotAbility {
+                    ability_level: 1,
+                    ..Default::default()
+                },
+                w: RiotAbility {
+                    ability_level: 1,
+                    ..Default::default()
+                },
+                e: RiotAbility {
+                    ability_level: 1,
+                    ..Default::default()
+                },
+                r: RiotAbility {
+                    ability_level: 1,
+                    ..Default::default()
+                },
             },
             champion_stats: RiotChampionStats {
                 max_health: 1000.0,
@@ -53,9 +68,11 @@ fn live_game() -> RiotRealtime<'static> {
             },
             full_runes: RiotFullRunes {
                 general_runes: None,
+                ..Default::default()
             },
             level: NonZeroU8::MIN,
             riot_id: "self",
+            ..Default::default()
         },
         all_players: vec![
             player("Gnar", "self", "ORDER"),
@@ -68,6 +85,7 @@ fn live_game() -> RiotRealtime<'static> {
         game_data: RiotRealtimeGameData {
             game_time: 1800.0,
             map_number: 11,
+            ..Default::default()
         },
     }
 }

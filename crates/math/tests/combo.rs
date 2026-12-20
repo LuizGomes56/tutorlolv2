@@ -22,7 +22,10 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
         ..RiotChampionStats::default()
     };
 
-    let player = |name, id, team, items: Box<[RiotItems]>| RiotAllPlayers {
+    let player = |name: &'static str,
+                  id: &'static str,
+                  team: &'static str,
+                  items: Box<[RiotItems<'static>]>| RiotAllPlayers {
         champion_name: name,
         raw_champion_name: "",
         raw_skin_name: "",
@@ -36,30 +39,48 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
             deaths: 0,
             assists: 0,
             creep_score: 0,
+            ..Default::default()
         },
+        ..Default::default()
     };
 
     let items = items
         .iter()
         .map(|item| RiotItems {
             item_id: item.riot_id(),
+            ..Default::default()
         })
         .collect();
 
     RiotRealtime {
         active_player: RiotActivePlayer {
             abilities: RiotAbilities {
-                q: RiotAbility { ability_level: 5 },
-                w: RiotAbility { ability_level: 5 },
-                e: RiotAbility { ability_level: 5 },
-                r: RiotAbility { ability_level: 3 },
+                passive: Default::default(),
+                q: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                w: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                e: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                r: RiotAbility {
+                    ability_level: 3,
+                    ..Default::default()
+                },
             },
             champion_stats: stats,
             full_runes: RiotFullRunes {
                 general_runes: None,
+                ..Default::default()
             },
             level: NonZeroU8::new(18).unwrap(),
             riot_id: "self",
+            ..Default::default()
         },
         all_players: vec![
             player(champion, "self", "ORDER", items),
@@ -72,6 +93,7 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
         game_data: RiotRealtimeGameData {
             game_time: 1800.0,
             map_number: 11,
+            ..Default::default()
         },
     }
 }

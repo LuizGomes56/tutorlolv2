@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use bincode::{Decode, Encode};
 
 pub const RAW_CHUNK_FORMAT: u16 = 1;
-pub const FRAMES_FORMAT: u16 = 1;
+pub const FRAMES_FORMAT: u16 = 2;
 pub const MAX_SNAPSHOTS_PER_CHUNK: usize = 120;
 /// A chunk is sealed once its first snapshot is this old (wall clock).
 pub const CHUNK_SEAL_MS: i64 = 60_000;

@@ -127,16 +127,22 @@ pub fn realtime_with_candidates<'a>(
             RiotActivePlayer {
                 abilities,
                 champion_stats,
-                full_runes: RiotFullRunes { ref general_runes },
+                full_runes:
+                    RiotFullRunes {
+                        ref general_runes, ..
+                    },
                 level,
                 riot_id,
+                ..
             },
         ref all_players,
         events: RiotRealtimeEvents { ref events },
-        game_data: RiotRealtimeGameData {
-            game_time,
-            map_number,
-        },
+        game_data:
+            RiotRealtimeGameData {
+                game_time,
+                map_number,
+                ..
+            },
     } = *game;
 
     let current_player_stats = champion_stats.base100();
@@ -160,7 +166,7 @@ pub fn realtime_with_candidates<'a>(
     let level = if current_player.is_disguised_neeko(current_player_champion_id) {
         core::hint::cold_path();
 
-        let RiotAbilities { q, w, e, r } = abilities;
+        let RiotAbilities { q, w, e, r, .. } = abilities;
         let points = [q, w, e, r].iter().fold(0u8, |sum, ability| {
             sum.saturating_add(ability.ability_level)
         });

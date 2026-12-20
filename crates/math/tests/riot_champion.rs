@@ -23,7 +23,9 @@ fn player(
             deaths: 0,
             assists: 0,
             creep_score: 0,
+            ..Default::default()
         },
+        ..Default::default()
     }
 }
 
@@ -45,10 +47,14 @@ fn game(
     level: u8,
     points: [u8; 4],
 ) -> RiotRealtime<'static> {
-    let ability = |ability_level| RiotAbility { ability_level };
+    let ability = |ability_level| RiotAbility {
+        ability_level,
+        ..Default::default()
+    };
     RiotRealtime {
         active_player: RiotActivePlayer {
             abilities: RiotAbilities {
+                passive: Default::default(),
                 q: ability(points[0]),
                 w: ability(points[1]),
                 e: ability(points[2]),
@@ -64,9 +70,11 @@ fn game(
             },
             full_runes: RiotFullRunes {
                 general_runes: None,
+                ..Default::default()
             },
             level: NonZeroU8::new(level).unwrap(),
             riot_id: "self",
+            ..Default::default()
         },
         all_players: vec![me, foe].into_boxed_slice(),
         events: RiotRealtimeEvents {
@@ -75,6 +83,7 @@ fn game(
         game_data: RiotRealtimeGameData {
             game_time: 900.0,
             map_number: 11,
+            ..Default::default()
         },
     }
 }

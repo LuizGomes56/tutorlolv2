@@ -4,7 +4,7 @@
 #![cfg(feature = "engine")]
 
 use core::num::NonZeroU8;
-use math::{ChampionId, ItemId, model::*, realtime::realtime, riot::*};
+use math::{ChampionId, ItemId, realtime::realtime, riot::*};
 use strum::VariantArray;
 use types::Position;
 
@@ -19,22 +19,38 @@ fn game(position: &'static str, map_number: u8) -> RiotRealtime<'static> {
         level: NonZeroU8::new(18).unwrap(),
         items: Box::new([]),
         scores: RiotScoreboard::default(),
+        ..Default::default()
     };
 
     RiotRealtime {
         active_player: RiotActivePlayer {
             abilities: RiotAbilities {
-                q: RiotAbility { ability_level: 5 },
-                w: RiotAbility { ability_level: 5 },
-                e: RiotAbility { ability_level: 5 },
-                r: RiotAbility { ability_level: 3 },
+                passive: Default::default(),
+                q: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                w: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                e: RiotAbility {
+                    ability_level: 5,
+                    ..Default::default()
+                },
+                r: RiotAbility {
+                    ability_level: 3,
+                    ..Default::default()
+                },
             },
             champion_stats: RiotChampionStats::default(),
             full_runes: RiotFullRunes {
                 general_runes: None,
+                ..Default::default()
             },
             level: NonZeroU8::new(18).unwrap(),
             riot_id: "self",
+            ..Default::default()
         },
         all_players: vec![
             player("Ahri", "self", "ORDER"),
@@ -47,6 +63,7 @@ fn game(position: &'static str, map_number: u8) -> RiotRealtime<'static> {
         game_data: RiotRealtimeGameData {
             game_time: 1800.0,
             map_number,
+            ..Default::default()
         },
     }
 }
