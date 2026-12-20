@@ -1,15 +1,16 @@
-use super::*;
-
 /// Bonus attack speed as a ratio (for example, `0.5` for 50%).
 ///
 /// IEEE 754 binary16 storage fits in the evaluation context's existing padding.
 /// Values round to the nearest representable value, with ties to even. The
 /// relative rounding error for normal values is at most 1/2048.
-#[derive(
-    Clone, Copy, Debug, Default, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize,
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(from = "f32", into = "f32")
 )]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 #[repr(transparent)]
-#[serde(from = "f32", into = "f32")]
 pub struct AttackSpeedRatio(u16);
 
 impl AttackSpeedRatio {

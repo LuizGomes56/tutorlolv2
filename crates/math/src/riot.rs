@@ -3,23 +3,29 @@
 //! own data types
 use crate::{ChampionId, model::*};
 use alloc::boxed::Box;
-use bincode::{BorrowDecode, Decode, Encode};
 use core::num::NonZeroU8;
-use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "engine")]
 use crate::realtime::RealtimeError;
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotAbility {
     pub ability_level: u8,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "UPPERCASE")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotAbilities {
     pub q: RiotAbility,
     pub w: RiotAbility,
@@ -48,9 +54,13 @@ impl RiotAbilities {
 /// Field `id` is the rune identifier in Riot's API,
 /// which has to be translated to enum [`crate::RuneId`],
 /// using the function [`crate::RuneId::from_riot_id`]
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotGeneralRunes {
     pub id: u32,
 }
@@ -58,23 +68,91 @@ pub struct RiotGeneralRunes {
 /// Field `general_runes` is an array, but might be undefined
 /// in gamemodes that doesn't allow champions to use runes, such
 /// as Arena, defined at [`crate::GameMap::Arena`]
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotFullRunes {
     pub general_runes: Option<Box<[RiotGeneralRunes]>>,
 }
 
+/// The `championStats` of the game client, with its names: `physicalLethality`
+/// is the flat armor penetration and `resourceMax`/`resourceValue` the mana.
+/// Critical strike chance is in `0..1`, and percent penetration is the fraction
+/// of resistances left. The engine reads [`PlayerStats`], see
+/// [`RiotChampionStats::base100`]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
+pub struct RiotChampionStats {
+    pub ability_power: f32,
+    pub armor: f32,
+    pub physical_lethality: f32,
+    pub armor_penetration_percent: f32,
+    pub attack_damage: f32,
+    pub attack_speed: f32,
+    pub crit_chance: f32,
+    pub crit_damage: f32,
+    pub current_health: f32,
+    pub magic_penetration_flat: f32,
+    pub magic_penetration_percent: f32,
+    pub magic_resist: f32,
+    pub max_health: f32,
+    pub resource_max: f32,
+    pub resource_value: f32,
+    /// Total movement speed, after the soft caps, as the game shows it
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub move_speed: f32,
+}
+
+impl RiotChampionStats {
+    /// The stats as the engine reads them: critical strike chance and percent
+    /// penetration resolved and converted to the `0..100` range of this library
+    pub const fn base100(&self) -> PlayerStats {
+        PlayerStats {
+            ability_power: self.ability_power,
+            armor: self.armor,
+            armor_penetration_flat: self.physical_lethality,
+            armor_penetration_percent: (1.0 - self.armor_penetration_percent).clamp(0.0, 1.0)
+                * 100.0,
+            attack_damage: self.attack_damage,
+            attack_speed: self.attack_speed,
+            crit_chance: self.crit_chance * 100.0,
+            crit_damage: self.crit_damage,
+            current_health: self.current_health,
+            magic_penetration_flat: self.magic_penetration_flat,
+            magic_penetration_percent: (1.0 - self.magic_penetration_percent).clamp(0.0, 1.0)
+                * 100.0,
+            magic_resist: self.magic_resist,
+            max_health: self.max_health,
+            max_mana: self.resource_max,
+            current_mana: self.resource_value,
+            move_speed: self.move_speed,
+        }
+    }
+}
+
 /// All useful fields from the `active_player` object
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RiotActivePlayer<'a> {
     pub abilities: RiotAbilities,
-    pub champion_stats: PlayerStats,
+    pub champion_stats: RiotChampionStats,
     pub full_runes: RiotFullRunes,
     pub level: NonZeroU8,
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub riot_id: &'a str,
 }
 
@@ -84,11 +162,13 @@ pub struct RiotActivePlayer<'a> {
 /// ARAM mode ([`crate::GameMap::Aram`]), this many
 /// assistences is achieved. However, having more than 255
 /// assistences will truncate in the returned [`Scoreboard`] struct
-#[derive(
-    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize,
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
 )]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotScoreboard {
     pub kills: u8,
     pub deaths: u8,
@@ -99,12 +179,12 @@ pub struct RiotScoreboard {
 /// Holds the riot identifier of an item, which will
 /// be converted to enum [`crate::ItemId`],
 /// using function [`crate::ItemId::from_riot_id`]
-#[derive(
-    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Deserialize, Serialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(transparent)]
 pub struct RiotItems {
-    #[serde(rename = "itemID")]
+    #[cfg_attr(feature = "serde", serde(rename = "itemID"))]
     pub item_id: u32,
 }
 
@@ -113,41 +193,49 @@ pub struct RiotItems {
 /// with [`crate::ChampionId::from_name`] or [`str::parse`],
 /// which supports all languages. For example, `آتروكس` translates to
 /// [`crate::ChampionId::Aatrox`]
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RiotAllPlayers<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub champion_name: &'a str,
     /// Not localized, but follows Neeko's disguise and Gnar's form, e.g.
     /// `game_character_displayname_GnarBig` for Mega Gnar
-    #[serde(borrow, default)]
+    #[cfg_attr(feature = "serde", serde(borrow, default))]
     pub raw_champion_name: &'a str,
     /// Keeps the real champion in every form and disguise, e.g.
     /// `game_character_skin_displayname_Neeko_22` while disguised
-    #[serde(borrow, default)]
+    #[cfg_attr(feature = "serde", serde(borrow, default))]
     pub raw_skin_name: &'a str,
     /// Empty when practice tool's Target Dummy reports an error map instead
-    #[serde(default, deserialize_with = "or_default")]
+    #[cfg_attr(feature = "serde", serde(default, deserialize_with = "or_default"))]
     pub items: Box<[RiotItems]>,
     pub level: NonZeroU8,
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub position: &'a str,
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub riot_id: &'a str,
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub team: &'a str,
     /// Zeroed when practice tool's Target Dummy reports an error map instead
-    #[serde(default, deserialize_with = "or_default")]
+    #[cfg_attr(feature = "serde", serde(default, deserialize_with = "or_default"))]
     pub scores: RiotScoreboard,
 }
 
 /// Field `game_time` is in seconds, and field `map_number` can
 /// be coerced to enum [`crate::GameMap`] using
 /// function [`crate::GameMap::from_u8`]
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Encode, Decode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RiotRealtimeGameData {
     pub game_time: f32,
     pub map_number: u8,
@@ -159,54 +247,66 @@ pub struct RiotRealtimeGameData {
 /// objective kills such as dragons. Field `dragon_type` is used to
 /// determine which dragon was killed, and field `killer_name` is used
 /// to dettermine to which team its buffs should be assigned
-#[derive(
-    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize,
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "PascalCase")
 )]
-#[serde(rename_all = "PascalCase")]
-#[derive(Serialize)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RealtimeEvent<'a> {
     pub dragon_type: Option<&'a str>,
     pub killer_name: Option<&'a str>,
 }
 
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize)]
-#[serde(rename_all = "PascalCase")]
-#[derive(Serialize)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "PascalCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RiotRealtimeEvents<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub events: Box<[RealtimeEvent<'a>]>,
 }
 
 /// Struct holding all the useful information provided in Riot's API
 /// A realtime frame with the combo of the viewer, see
 /// [`crate::realtime::realtime_with_combo`]
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RealtimeRequest<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub frame: RiotRealtime<'a>,
     /// Steps of the combo, before expansion. May be empty
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub combo: Box<[ComboStep]>,
     /// F4: a simulated purchase consumes the owned items it builds from, see
     /// [`crate::ItemId::consume_components`]
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub consume_components: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase")
+)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RiotRealtime<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub active_player: RiotActivePlayer<'a>,
     pub all_players: Box<[RiotAllPlayers<'a>]>,
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub events: RiotRealtimeEvents<'a>,
     pub game_data: RiotRealtimeGameData,
 }
 
 /// A derived replay chunk. Strings borrow from the decoded Bincode buffer.
-#[derive(Encode, BorrowDecode)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct FrameChunk<'a> {
     pub format: u16,
     pub frames: alloc::vec::Vec<(i64, RiotRealtime<'a>)>,
@@ -236,22 +336,24 @@ fn raw_skin_key(raw_skin_name: &str) -> Option<&str> {
 
 /// Practice tool's Target Dummy reports `{"error": "Unable to find player"}`
 /// in place of some fields. Anything that is not a `T` becomes its default
+#[cfg(feature = "serde")]
 fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
-    T: Deserialize<'de> + Default,
+    T: serde::Deserialize<'de> + Default,
 {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
+    #[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(untagged))]
     enum OrError<T> {
         Ok(T),
         Error(serde::de::IgnoredAny),
     }
 
-    Ok(match OrError::deserialize(deserializer)? {
-        OrError::Ok(value) => value,
-        OrError::Error(_) => T::default(),
-    })
+    Ok(
+        match <OrError<T> as serde::Deserialize>::deserialize(deserializer)? {
+            OrError::Ok(value) => value,
+            OrError::Error(_) => T::default(),
+        },
+    )
 }
 
 /// Parses an internal key, retrying in lowercase because the game's casing

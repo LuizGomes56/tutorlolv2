@@ -12,7 +12,7 @@ build = ["dep:synoptic"]
 heck = { workspace = true }
 strum = { workspace = true, features = ["derive"] }
 synoptic = { version = "2.2.9", optional = true }
-types = { workspace = true, default-features = false }
+types = { workspace = true, default-features = false, features = ["serde", "bincode"] }
 
 [[test]]
 name = "arithmetic_match"

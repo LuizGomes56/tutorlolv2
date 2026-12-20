@@ -15,10 +15,6 @@ use super::*;
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     strum::EnumIter,
     strum::Display,
     strum::VariantNames,
@@ -27,9 +23,10 @@ use super::*;
     strum::FromRepr,
     strum::EnumString,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 #[strum(parse_err_ty = ParseError, parse_err_fn = Position::parse_error)]
 pub enum Position {
     #[default]
@@ -68,17 +65,14 @@ impl Position {
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     strum::Display,
     strum::EnumIter,
     strum::VariantNames,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum GameMap {
     Aram,
     Arena,
@@ -120,17 +114,14 @@ pub enum GameMap {
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     strum::EnumString,
     strum::FromRepr,
     strum::IntoStaticStr,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum MapMode {
     /// No changes, as on Summoner's Rift
     #[default]

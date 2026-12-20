@@ -4,6 +4,7 @@
 extern crate alloc;
 
 /// Shared binary serialization settings; callers may add decoding size limits.
+#[cfg(feature = "bincode")]
 pub const BINCODE_CONFIG: bincode::config::Configuration = bincode::config::standard();
 
 mod ability;
@@ -24,9 +25,7 @@ pub use {
     metadata::*, stats::*,
 };
 
-use bincode::{Decode, Encode};
 use core::{fmt::Display, str::FromStr};
-use serde::{Deserialize, Serialize};
 use strum::EnumCount;
 
 // Keep the existing string error type when deriving parsers.

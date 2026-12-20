@@ -1,28 +1,34 @@
 //! Owned calculator requests and safe views over their collections.
 use super::*;
 
-#[derive(Clone, Debug, Default, Encode, Decode, Serialize, Deserialize, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputGame {
     pub active_player: OwnedInputActivePlayer,
     pub enemy_players: Box<[OwnedInputMinData<EnemyStats>]>,
     pub dragons: Dragons,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub game_map: GameMap,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub combo: Box<[ComboStep]>,
 }
 
-#[derive(Clone, Debug, Default, Encode, Decode, Serialize, Deserialize, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputActivePlayer {
     pub runes: Box<[RuneId]>,
     pub rune_exceptions: Box<[ValueException]>,
     pub abilities: AbilityLevels,
     pub data: OwnedInputMinData<PlayerStats>,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub current_health: f32,
 }
 
-#[derive(Clone, Debug, Encode, Decode, Serialize, Deserialize, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputMinData<T> {
     pub stats: Option<T>,
     pub items: Box<[ItemId]>,

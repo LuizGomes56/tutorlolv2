@@ -9,7 +9,7 @@ description = ""
 bincode = { workspace = true, default-features = false, features = ["alloc", "derive", "std"] }
 gpui = "0.2.2"
 rust-embed = "8"
-math = { workspace = true, default-features = false, features = ["client-data", "formula-docs"] }
+math = { workspace = true, default-features = false, features = ["client-data", "formula-docs", "serde", "bincode"] }
 codec = { workspace = true }
 api = { workspace = true }
 protocol = { workspace = true }

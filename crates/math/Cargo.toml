@@ -6,7 +6,11 @@ description = "League of Legends static library that evaluates damages of abilit
 repository.workspace = true
 
 [features]
-default = ["engine"]
+default = ["engine", "serde"]
+# Serialization of the inputs, outputs and ids, as the Riot client and JSON use them
+serde = ["dep:serde", "types/serde"]
+# Compact binary encoding, as the apps of this repository send it
+bincode = ["dep:bincode", "types/bincode"]
 client = ["formula-docs", "yew"]
 # Client metadata (ability merge data, context identifiers, stack exceptions). Does not require yew.
 client-data = []
@@ -17,12 +21,12 @@ formula-docs = ["dep:codec"]
 yew = ["dep:yew", "client-data", "types/dev", "types/yew"]
 
 [dependencies]
-bincode = { workspace = true, default-features = false, features = ["alloc", "derive"] }
+bincode = { workspace = true, default-features = false, features = ["alloc", "derive"], optional = true }
 codec = { workspace = true, optional = true }
 const_sized_bit_set = { version = "0.6", default-features = false }
 hashify = "0.3"
 pastey = { workspace = true }
-serde = { workspace = true, default-features = false, features = ["alloc", "derive"] }
+serde = { workspace = true, default-features = false, features = ["alloc", "derive"], optional = true }
 strum = { workspace = true, default-features = false, features = ["derive"] }
 types = { workspace = true, default-features = false }
 yew = { workspace = true, default-features = false, optional = true }

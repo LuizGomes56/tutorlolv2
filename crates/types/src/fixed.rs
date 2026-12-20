@@ -1,26 +1,16 @@
 //! Unsigned fixed-point numbers in two bytes, see [`Fixed`]
-use super::*;
 
 /// A non-negative number in 16 bits, `FRAC` of them for the fraction: it holds
 /// `0` up to `65535 / 2^FRAC` in steps of `1 / 2^FRAC`. Values out of range
 /// saturate, and NaN reads as `0`. Fields of [`Ctx`] that never need more use it
 /// to keep the context in two cache lines
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Decode,
-    Deserialize,
-    Encode,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(from = "f32", into = "f32")
 )]
-#[serde(from = "f32", into = "f32")]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 #[repr(transparent)]
 pub struct Fixed<const FRAC: u32>(u16);
 

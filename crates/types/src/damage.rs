@@ -11,14 +11,13 @@ use super::*;
     Ord,
     PartialEq,
     PartialOrd,
-    Serialize,
-    Deserialize,
     strum::EnumCount,
     strum::Display,
     strum::EnumIter,
     strum::VariantNames,
     strum::FromRepr,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum DamageIndex {
     #[default]
@@ -59,13 +58,10 @@ pub enum DamageIndex {
     strum::EnumIter,
     strum::VariantNames,
     strum::IntoStaticStr,
-    bincode::Encode,
-    bincode::Decode,
-    serde::Serialize,
-    serde::Deserialize,
 )]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum DamageType {
     Physical,
     Magic,
@@ -86,19 +82,9 @@ impl Display for DamageType {
 /// When the damage of an item, rune or ability happens, relative to basic attacks.
 /// See [`Attrs`]
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    strum::VariantNames,
-    serde::Serialize,
-    serde::Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, strum::VariantNames,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum Trigger {
     /// Not tied to a basic attack: abilities, actives, procs of their own
@@ -227,9 +213,8 @@ impl Trigger {
     strum::EnumIter,
     strum::VariantNames,
     strum::FromRepr,
-    serde::Serialize,
-    serde::Deserialize,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum AttackRole {
     /// An independent ability, neither an attack nor applying ordinary on-hit
@@ -277,33 +262,25 @@ impl AttackRole {
 ///
 /// What the old `Onhit`, `OnhitMin` and `OnhitMax` meant is derived from them, see
 /// [`Attrs::onhit_min`] and [`Attrs::onhit_max`]
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    bincode::Encode,
-    bincode::Decode,
-    serde::Serialize,
-    serde::Deserialize,
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(from = "AttrsFields", into = "AttrsFields")
 )]
-#[serde(from = "AttrsFields", into = "AttrsFields")]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(transparent)]
 pub struct Attrs(u8);
 
 /// The fields of [`Attrs`], as serde writes them
-#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct AttrsFields {
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     trigger: Trigger,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     area: bool,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     role: AttackRole,
 }
 

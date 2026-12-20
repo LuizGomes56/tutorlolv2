@@ -29,7 +29,7 @@ fn game(position: &'static str, map_number: u8) -> RiotRealtime<'static> {
                 e: RiotAbility { ability_level: 5 },
                 r: RiotAbility { ability_level: 3 },
             },
-            champion_stats: PlayerStats::default(),
+            champion_stats: RiotChampionStats::default(),
             full_runes: RiotFullRunes {
                 general_runes: None,
             },

@@ -41,7 +41,7 @@ fn live_game() -> RiotRealtime<'static> {
                 e: RiotAbility { ability_level: 1 },
                 r: RiotAbility { ability_level: 1 },
             },
-            champion_stats: PlayerStats {
+            champion_stats: RiotChampionStats {
                 max_health: 1000.0,
                 current_health: 1000.0,
                 attack_damage: 100.0,
@@ -49,7 +49,7 @@ fn live_game() -> RiotRealtime<'static> {
                 attack_speed: 1.0,
                 armor_penetration_percent: 1.0,
                 magic_penetration_percent: 1.0,
-                ..PlayerStats::default()
+                ..RiotChampionStats::default()
             },
             full_runes: RiotFullRunes {
                 general_runes: None,

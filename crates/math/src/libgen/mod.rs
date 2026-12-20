@@ -27,6 +27,7 @@ include!(concat!(env!("OUT_DIR"), "/libgen.rs"));
 /// serialization and binary-search deserialization instead of per-variant matches.
 macro_rules! impl_repr_codec {
     ($($ty:ty => $repr:ty),* $(,)?) => {$(
+        #[cfg(feature = "bincode")]
         impl bincode::Encode for $ty {
             fn encode<E: bincode::enc::Encoder>(
                 &self,
@@ -36,6 +37,7 @@ macro_rules! impl_repr_codec {
             }
         }
 
+        #[cfg(feature = "bincode")]
         impl<Context> bincode::Decode<Context> for $ty {
             fn decode<D: bincode::de::Decoder<Context = Context>>(
                 decoder: &mut D,
@@ -55,13 +57,16 @@ macro_rules! impl_repr_codec {
             }
         }
 
+        #[cfg(feature = "bincode")]
         bincode::impl_borrow_decode!($ty);
 
+        #[cfg(feature = "serde")]
         const _: () = assert!(
             is_sorted(<$ty as strum::VariantNames>::VARIANTS),
             concat!(stringify!($ty), "::VARIANTS must be sorted for its serde impl"),
         );
 
+        #[cfg(feature = "serde")]
         impl serde::Serialize for $ty {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 let index = *self as usize;
@@ -73,6 +78,7 @@ macro_rules! impl_repr_codec {
             }
         }
 
+        #[cfg(feature = "serde")]
         impl<'de> serde::Deserialize<'de> for $ty {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 use serde::de::{self, EnumAccess, Unexpected, VariantAccess};
@@ -143,6 +149,7 @@ macro_rules! impl_repr_codec {
 impl_repr_codec!(ChampionId => u8, ItemId => u16, RuneId => u8, Monster => u8);
 
 /// Whether `names` is strictly ascending in byte order, the order `binary_search` expects.
+#[cfg(feature = "serde")]
 const fn is_sorted(names: &[&str]) -> bool {
     let mut i = 1;
 

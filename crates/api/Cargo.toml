@@ -5,8 +5,8 @@ edition.workspace = true
 
 [dependencies]
 protocol = { workspace = true }
-types = { workspace = true, default-features = false }
-math = { workspace = true, default-features = false }
+types = { workspace = true, default-features = false, features = ["serde", "bincode"] }
+math = { workspace = true, default-features = false, features = ["serde", "bincode"] }
 bincode = { workspace = true, default-features = false, features = ["alloc", "derive", "serde"] }
 serde = { workspace = true, default-features = false, features = ["alloc", "derive"] }
 serde_urlencoded = "0.7"

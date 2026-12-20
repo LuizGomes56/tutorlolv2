@@ -4,9 +4,9 @@ use super::*;
 /// One step of a combo, as the client sends it. Steps are evaluated in order.
 /// An empowered ability and its following attack share one combat event;
 /// their damage still occupies separate columns. See [`crate::combo`]
-#[derive(
-    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum ComboStep {
     /// An ability's intrinsic damage, or the bonus part of an empowered attack.
     Ability(AbilityId),

@@ -381,21 +381,21 @@ fn mega_gnar_uses_melee_item_damage() {
 }
 
 fn live_game() -> RiotRealtime<'static> {
-    let stats = PlayerStats {
+    let stats = RiotChampionStats {
         attack_damage: 200.0,
         ability_power: 100.0,
         armor: 80.0,
         magic_resist: 60.0,
         max_health: 2000.0,
         current_health: 2000.0,
-        max_mana: 1000.0,
-        current_mana: 1000.0,
+        resource_max: 1000.0,
+        resource_value: 1000.0,
         attack_speed: 1.0,
         crit_damage: 200.0,
         // Live API represents percent penetration as the remaining fraction.
         armor_penetration_percent: 1.0,
         magic_penetration_percent: 1.0,
-        ..PlayerStats::default()
+        ..RiotChampionStats::default()
     };
     let player = |name, id, team| RiotAllPlayers {
         champion_name: name,

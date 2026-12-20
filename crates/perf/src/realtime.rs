@@ -103,11 +103,28 @@ pub fn generate_realtime(
             "ORDER"
         };
 
-        let mut stats = active.data.stats.ok_or("explicit player stats required")?;
+        let stats = active.data.stats.ok_or("explicit player stats required")?;
 
-        // Reverse base100(): live percent penetration is the remaining fraction.
-        stats.armor_penetration_percent = 1.0 - stats.armor_penetration_percent / 100.0;
-        stats.magic_penetration_percent = 1.0 - stats.magic_penetration_percent / 100.0;
+        // As the game client reports them. Reverse base100(): live percent
+        // penetration is the remaining fraction. Crit is kept as the fixtures have it
+        let stats = RiotChampionStats {
+            ability_power: stats.ability_power,
+            armor: stats.armor,
+            physical_lethality: stats.armor_penetration_flat,
+            armor_penetration_percent: 1.0 - stats.armor_penetration_percent / 100.0,
+            attack_damage: stats.attack_damage,
+            attack_speed: stats.attack_speed,
+            crit_chance: stats.crit_chance,
+            crit_damage: stats.crit_damage,
+            current_health: stats.current_health,
+            magic_penetration_flat: stats.magic_penetration_flat,
+            magic_penetration_percent: 1.0 - stats.magic_penetration_percent / 100.0,
+            magic_resist: stats.magic_resist,
+            max_health: stats.max_health,
+            resource_max: stats.max_mana,
+            resource_value: stats.current_mana,
+            move_speed: stats.move_speed,
+        };
 
         let make_player = |champion: ChampionId,
                            mega: bool,

@@ -7,7 +7,10 @@ use {
 #[cfg(feature = "client-data")]
 use crate::{bitset, bitset::*};
 
-use {crate::ItemId, types::{DamageType, GameMap, MapMode, StatName, TypeMetadata}};
+use {
+    crate::ItemId,
+    types::{DamageType, GameMap, MapMode, StatName, TypeMetadata},
+};
 
 impl ItemId {
     /// Whether the item may be a simulated purchase: a completed item that changes

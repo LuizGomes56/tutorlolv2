@@ -43,7 +43,7 @@ pub struct Sample {
     pub values: [Option<f32>; 19],
 }
 
-// Equivalent to PlayerStats::base100, also available without the calculation engine.
+// Equivalent to RiotChampionStats::base100, also available without the calculation engine.
 pub const fn penetration_percent(raw: f32) -> f32 {
     if raw.is_finite() {
         (1.0 - raw).clamp(0.0, 1.0) * 100.0
@@ -72,11 +72,11 @@ pub fn extract(frame: &RiotRealtime<'_>, captured: i64, seq: u32) -> Sample {
             s.magic_resist,
             s.max_health,
             s.attack_speed,
-            s.armor_penetration_flat,
+            s.physical_lethality,
             s.magic_penetration_flat,
             penetration_percent(s.armor_penetration_percent),
             penetration_percent(s.magic_penetration_percent),
-            // Riot's API reports it in `0..1`, see `PlayerStats::base100`
+            // Riot's API reports it in `0..1`, see `RiotChampionStats::base100`
             s.crit_chance * 100.0,
             s.crit_damage,
             host.scores.kills as f32,

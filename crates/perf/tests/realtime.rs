@@ -104,7 +104,10 @@ fn live_stats_use_remaining_fraction_penetration() {
     for e in 0..result.enemies.len() {
         assert_eq!(
             result.enemy_damages(e).ctx.missing_health_ratio(),
-            game.active_player.champion_stats.missing_health_ratio()
+            game.active_player
+                .champion_stats
+                .base100()
+                .missing_health_ratio()
         );
     }
 }

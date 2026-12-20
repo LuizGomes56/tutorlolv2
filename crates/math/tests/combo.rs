@@ -10,7 +10,7 @@ use math::{
 };
 
 fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
-    let stats = PlayerStats {
+    let stats = RiotChampionStats {
         attack_damage: 200.0,
         ability_power: 100.0,
         max_health: 2000.0,
@@ -19,7 +19,7 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
         crit_damage: 175.0,
         armor_penetration_percent: 1.0,
         magic_penetration_percent: 1.0,
-        ..PlayerStats::default()
+        ..RiotChampionStats::default()
     };
 
     let player = |name, id, team, items: Box<[RiotItems]>| RiotAllPlayers {

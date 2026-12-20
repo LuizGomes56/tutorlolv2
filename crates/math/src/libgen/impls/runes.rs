@@ -7,7 +7,10 @@ use {
 #[cfg(feature = "client-data")]
 use crate::{bitset, bitset::*};
 
-use {crate::RuneId, types::{DamageType, TypeMetadata}};
+use {
+    crate::RuneId,
+    types::{DamageType, TypeMetadata},
+};
 
 impl RuneId {
     /// Number of runes whose formula reads their own stacks, see [`Self::STACKED_IDS`]

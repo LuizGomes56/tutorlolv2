@@ -24,7 +24,7 @@ serde_json = { workspace = true, default-features = true }
 strum = { workspace = true, features = ["derive", "strum_macros"], default-features = true }
 tar = "0.4"
 tokio = { workspace = true, default-features = false, features = ["macros", "rt-multi-thread"] }
-types = { workspace = true, default-features = false }
+types = { workspace = true, default-features = false, features = ["serde", "bincode"] }
 zstd = { version = "0.13", features = ["zstdmt"] }
 
 [dev-dependencies]

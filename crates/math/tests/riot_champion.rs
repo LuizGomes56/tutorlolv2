@@ -54,13 +54,13 @@ fn game(
                 e: ability(points[2]),
                 r: ability(points[3]),
             },
-            champion_stats: PlayerStats {
+            champion_stats: RiotChampionStats {
                 max_health: 2608.0,
                 current_health: 2608.0,
                 attack_damage: 90.0,
                 crit_damage: 175.0,
                 attack_speed: 1.0,
-                ..PlayerStats::default()
+                ..RiotChampionStats::default()
             },
             full_runes: RiotFullRunes {
                 general_runes: None,

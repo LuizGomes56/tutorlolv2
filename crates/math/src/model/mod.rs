@@ -15,9 +15,7 @@ use {
         libgen::{L_MSTR, L_TWRD, items},
     },
     alloc::boxed::Box,
-    bincode::{BorrowDecode, Decode, Encode},
     core::{num::NonZeroU8, str::FromStr},
-    serde::{Deserialize, Serialize},
     strum::EnumCount,
     types::{
         AbilityId, AbilityName, AdaptiveType, AttackSpeedRatio, Attrs, Ctx, CtxAttacker, CtxTarget,
@@ -83,7 +81,9 @@ pub struct DamageKind<T> {
 /// the size of this struct is often larger than `70 KB`, and it is created every
 /// second, while part of its fields live in the caller function, which is why it
 /// has lifetime annotations.
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Serialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Realtime<'a> {
     /// Contains the information about the current player
     pub current_player: CurrentPlayer<'a>,
@@ -215,11 +215,11 @@ pub struct ItemRank {
     pub score: u8,
 }
 
-#[derive(
-    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Encode, BorrowDecode, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Scoreboard<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub riot_id: &'a str,
     pub assists: u8,
     pub creep_score: u16,
@@ -230,9 +230,11 @@ pub struct Scoreboard<'a> {
     pub team: Team,
 }
 
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct CurrentPlayer<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub riot_id: &'a str,
     pub base_stats: BasicStats,
     pub bonus_stats: BasicStats,
@@ -246,7 +248,9 @@ pub struct CurrentPlayer<'a> {
     // pub _padding: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Encode, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct EnemyState<'a> {
     pub current_stats: Option<EnemyStats>,
     pub base_stats: SimpleStats,
@@ -262,16 +266,18 @@ pub struct EnemyState<'a> {
 /// Defines the state of the current player, that will be used
 /// to calculate the final necessary evaluation data of the enemy
 /// player. This struct should be the same used for all champions
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct SelfState {
     /// Total bonus attack speed as a ratio, including growth and temporary effects.
     /// When reconstructed from observed attacks/sec, this cannot recover bonuses
     /// hidden by an attack speed cap in the live API.
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub bonus_attack_speed_ratio: AttackSpeedRatio,
     pub stacks: f32,
     /// Movement speed above the champion's base, before the soft caps
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub bonus_move_speed: f32,
     pub ability_levels: AbilityLevels,
     pub current_stats: PlayerStats,
@@ -281,14 +287,16 @@ pub struct SelfState {
     pub adaptive_type: AdaptiveType,
     /// Owns Infinity Edge, which some abilities' critical strikes read, see
     /// [`types::Ctx::infinity_edge`]
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub infinity_edge: bool,
 }
 
 /// Holds the intermediary data of some enemy champion, including fields
 /// necessary to have a more precise calculation of the damage against this
 /// target. Each enemy champion should have their own instance of this struct
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct EnemyFullState {
     pub current_stats: EnemyStats,
     pub bonus_stats: SimpleStats,
@@ -349,9 +357,11 @@ impl RuneStacks {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, PartialOrd, Encode, BorrowDecode, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Enemy<'a> {
-    #[serde(borrow)]
+    #[cfg_attr(feature = "serde", serde(borrow))]
     pub riot_id: &'a str,
     pub base_stats: SimpleStats,
     pub bonus_stats: SimpleStats,
@@ -367,21 +377,9 @@ pub struct Enemy<'a> {
 /// Enum that defines the team of some player.
 /// - `CHAOS` is converted to [`Team::Red`],
 /// - `ORDER` and any other variant matches [`Team::Blue`]
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum Team {
     #[default]
     Blue,
@@ -399,9 +397,9 @@ impl FromStr for Team {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RangeDamage {
     pub minimum_damage: i32,
     pub maximum_damage: i32,
@@ -424,20 +422,9 @@ impl RangeDamage {
 }
 
 /// Holds the damage of the basic attack, critical strike damage, and onhits
-#[derive(
-    Copy,
-    Clone,
-    Debug,
-    Default,
-    Decode,
-    Deserialize,
-    Encode,
-    Eq,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-)]
+#[derive(Copy, Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct Attacks {
     /// Damage of the basic attack hit
     pub basic_attack: i32,
@@ -451,9 +438,9 @@ pub struct Attacks {
 
 /// One column of a damage table. The user hides columns by what they are, not
 /// by position, since positions shift with the champion, items and runes
-#[derive(
-    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum Column {
     BasicAttack,
     CriticalStrike,
@@ -572,7 +559,8 @@ impl FromIterator<Column> for ColumnSet {
     }
 }
 
-impl Encode for ColumnSet {
+#[cfg(feature = "bincode")]
+impl bincode::Encode for ColumnSet {
     fn encode<E: bincode::enc::Encoder>(
         &self,
         encoder: &mut E,
@@ -583,7 +571,8 @@ impl Encode for ColumnSet {
     }
 }
 
-impl<Context> Decode<Context> for ColumnSet {
+#[cfg(feature = "bincode")]
+impl<Context> bincode::Decode<Context> for ColumnSet {
     fn decode<D: bincode::de::Decoder<Context = Context>>(
         decoder: &mut D,
     ) -> Result<Self, bincode::error::DecodeError> {
@@ -598,6 +587,7 @@ impl<Context> Decode<Context> for ColumnSet {
     }
 }
 
+#[cfg(feature = "bincode")]
 bincode::impl_borrow_decode!(ColumnSet);
 
 /// Which columns of a damage table are shown: the ones the user hid are not,
@@ -606,7 +596,7 @@ bincode::impl_borrow_decode!(ColumnSet);
 /// ability can't at level `0`
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ColumnFilter {
-    /// Critical strike chance in `0..100`, see `PlayerStats::base100`. `None`
+    /// Critical strike chance in `0..100`, see `RiotChampionStats::base100`. `None`
     /// when it is not known, which shows both attacks
     pub crit_chance: Option<f32>,
     /// `None` when they are not known, which shows every ability
@@ -655,9 +645,9 @@ impl ColumnFilter {
 
 /// Struct that holds the values that can reduce the enemie's armor or
 /// magic resistence benefits
-#[derive(
-    Copy, Clone, Debug, Default, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize,
-)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct ResistShred {
     pub armor_penetration_flat: f32,
     pub armor_penetration_percent: f32,
@@ -687,7 +677,9 @@ impl ResistShred {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Encode, Decode, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct DamageLayout {
     pub abilities: u16,
     pub items: u16,
@@ -738,7 +730,9 @@ impl DamageLayout {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Encode, PartialOrd, Decode, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct DamageTable {
     pub(crate) layout: DamageLayout,
 
@@ -817,20 +811,9 @@ impl Damages<'_> {
 /// Wrapper around the type [`u32`], whose first [`Self::DISC_BITS`] are used to
 /// identify the enum type of the current value, which is either [`ItemId`] or [`RuneId`],
 /// and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held
-#[derive(
-    Copy,
-    Clone,
-    Debug,
-    Default,
-    Decode,
-    Deserialize,
-    Encode,
-    Eq,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-)]
+#[derive(Copy, Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 #[repr(transparent)]
 pub struct ValueException(u32);
 
@@ -946,9 +929,9 @@ impl ValueException {
 }
 
 /// Holds the number of dragons and their types, associated to the ally or enemy team.
-#[derive(
-    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Encode, Decode, Serialize, Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct Dragons {
     pub ally_fire_dragons: u16,
     pub ally_earth_dragons: u16,
@@ -956,7 +939,9 @@ pub struct Dragons {
     pub enemy_earth_dragons: u16,
 }
 
-#[derive(Copy, Clone, Debug, Default, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputGame<'a> {
     pub active_player: InputActivePlayer<'a>,
     pub enemy_players: &'a [InputMinData<'a, EnemyStats>],
@@ -970,7 +955,9 @@ pub struct InputGame<'a> {
     pub combo: &'a [ComboStep],
 }
 
-#[derive(Copy, Clone, Debug, Default, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputActivePlayer<'a> {
     pub runes: &'a [RuneId],
     pub rune_exceptions: &'a [ValueException],
@@ -982,7 +969,9 @@ pub struct InputActivePlayer<'a> {
     pub current_health: f32,
 }
 
-#[derive(Copy, Clone, Debug, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputMinData<'a, T> {
     pub stats: Option<T>,
     pub items: &'a [ItemId],
@@ -994,7 +983,9 @@ pub struct InputMinData<'a, T> {
 }
 
 /// Returned data by the function [`crate::calculator::calculator`]
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputEnemy {
     pub base_stats: SimpleStats,
     pub bonus_stats: SimpleStats,
@@ -1009,7 +1000,9 @@ pub struct OutputEnemy {
 /// damage types, defined by the metadata [`crate::DamageType`]. Note
 /// that the value `1.0` means no modifiers, and `global_mod` is applied regardless
 /// of the damage type provided
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct DamageModifiers {
     pub adaptive_type: AdaptiveType,
     pub physical_mod: f32,
@@ -1043,7 +1036,9 @@ impl DamageModifiers {
     }
 }
 
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct Modifiers {
     pub damages: DamageModifiers,
     pub abilities: AbilityModifiers,
@@ -1068,7 +1063,9 @@ impl Modifiers {
 /// depending on their letters, which can be obtained through the method
 /// [`AbilityId::as_char`] with simple branching. Values of `1.0` mean no modifiers.
 /// Also, [`Key`] can also be used to identify it
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct AbilityModifiers {
     pub q: f32,
     pub w: f32,
@@ -1091,7 +1088,9 @@ impl AbilityModifiers {
     }
 }
 
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputCurrentPlayer {
     pub current_stats: PlayerStats,
     pub base_stats: BasicStats,
@@ -1113,7 +1112,9 @@ impl OutputCurrentPlayer {
     }
 }
 
-#[derive(Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputGame {
     /// Rows of the monsters, then of the enemies. With a combo, each row also
     /// holds its results, see [`DamageTable::combo`]
@@ -1154,9 +1155,9 @@ impl OutputGame {
     }
 }
 
-#[derive(
-    Copy, Clone, Debug, Default, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize,
-)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct EnemyStats {
     pub armor: f32,
     pub current_health: f32,
@@ -1164,14 +1165,18 @@ pub struct EnemyStats {
     pub max_health: f32,
 }
 
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct SimpleStats {
     pub armor: f32,
     pub max_health: f32,
     pub magic_resist: f32,
 }
 
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct BasicStats {
     pub armor: f32,
     pub attack_damage: f32,
@@ -1181,12 +1186,15 @@ pub struct BasicStats {
     pub max_mana: f32,
 }
 
-#[derive(Copy, Clone, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// The stats of a player as the engine reads them: critical strike chance and
+/// percent penetration in `0..100`. The game client reports them as
+/// [`crate::riot::RiotChampionStats`]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct PlayerStats {
     pub ability_power: f32,
     pub armor: f32,
-    #[serde(rename = "physicalLethality")]
     pub armor_penetration_flat: f32,
     pub armor_penetration_percent: f32,
     pub attack_damage: f32,
@@ -1198,12 +1206,9 @@ pub struct PlayerStats {
     pub magic_penetration_percent: f32,
     pub magic_resist: f32,
     pub max_health: f32,
-    #[serde(rename = "resourceMax")]
     pub max_mana: f32,
-    #[serde(rename = "resourceValue")]
     pub current_mana: f32,
     /// Total movement speed, after the soft caps, as the game shows it
-    #[serde(default)]
     pub move_speed: f32,
 }
 

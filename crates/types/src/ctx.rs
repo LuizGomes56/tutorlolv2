@@ -25,28 +25,11 @@ macro_rules! create_eval_struct {
             /// and is used to create constant closures in the static variables of
             /// this module. For example:
             /// [`CtxVar::QLevel`] is converted to: `ctx.q_level`
-            #[derive(
-                Copy,
-                Clone,
-                Debug,
-                Eq,
-                Hash,
-                PartialEq,
-                Ord,
-                PartialOrd,
-                Encode,
-                Decode,
-                Serialize,
-                Deserialize,
-                strum::FromRepr,
-                strum::EnumIter,
-                strum::VariantArray,
-                strum::EnumCount,
-                strum::EnumString,
-            )]
+            #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, Ord, PartialOrd, strum::FromRepr, strum::EnumIter, strum::VariantArray, strum::EnumCount, strum::EnumString)]
+            #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+            #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
             #[repr(u8)]
-            #[cfg_attr(feature = "bake", derive(databake::Bake))]
-            #[cfg_attr(feature = "bake", databake(path = types))]
+            #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
             #[strum(parse_err_ty = ParseError, parse_err_fn = CtxVar::parse_error)]
             pub enum CtxVar {
                 $(
@@ -137,18 +120,9 @@ macro_rules! create_eval_struct {
                 }
             }
 
-            #[derive(
-                Clone,
-                Copy,
-                Debug,
-                Decode,
-                Default,
-                Deserialize,
-                Encode,
-                PartialEq,
-                PartialOrd,
-                Serialize
-            )]
+            #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+            #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct Ctx {
                 $(pub $attacker: f32,)*
                 $(pub $compact: $compact_ty,)*
@@ -165,24 +139,15 @@ macro_rules! create_eval_struct {
                 /// fits in the padding after `flags`, so the size is unchanged
                 pub map: MapMode,
                 /// Bonus attack speed ratio, packed into the existing two-byte padding.
-                #[serde(default)]
+                #[cfg_attr(feature = "serde", serde(default))]
                 pub bonus_attack_speed_ratio: AttackSpeedRatio,
             }
 
             /// Part of [`Ctx`] that comes from the attacker's state. A purchase
             /// only changes this part
-            #[derive(
-                Clone,
-                Copy,
-                Debug,
-                Decode,
-                Default,
-                Deserialize,
-                Encode,
-                PartialEq,
-                PartialOrd,
-                Serialize
-            )]
+            #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+            #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct CtxAttacker {
                 $(pub $attacker: f32,)*
                 $(pub $compact: $compact_ty,)*
@@ -192,23 +157,14 @@ macro_rules! create_eval_struct {
                 /// The map is the same for the whole game, so it comes with the attacker
                 pub map: MapMode,
                 /// Bonus attack speed ratio, packed into the existing two-byte padding.
-                #[serde(default)]
+                #[cfg_attr(feature = "serde", serde(default))]
                 pub bonus_attack_speed_ratio: AttackSpeedRatio,
             }
 
             /// Part of [`Ctx`] that comes from the target
-            #[derive(
-                Clone,
-                Copy,
-                Debug,
-                Decode,
-                Default,
-                Deserialize,
-                Encode,
-                PartialEq,
-                PartialOrd,
-                Serialize
-            )]
+            #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+            #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct CtxTarget {
                 $(pub $target: f32,)*
                 /// Only the bits of [`CtxFlags::TARGET`]
@@ -335,7 +291,9 @@ create_eval_struct!(
 /// global multiplier and the ability ones: resists, items, runes and the enemy's
 /// reductions. Formulas of [`DamageType::Mixed`] values multiply each part by
 /// its own, since a single multiplier can't fit them
-#[derive(Clone, Copy, Debug, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct DamageMultipliers {
     pub physical: f32,
     pub magic: f32,
@@ -358,20 +316,9 @@ impl Default for DamageMultipliers {
 
 /// Booleans and the adaptive type behind the multipliers of [`Ctx`], packed
 /// so that the context fits in two cache lines
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Decode,
-    Deserialize,
-    Encode,
-    Eq,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-)]
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct CtxFlags(u8);
 
 /// Bits of [`CtxFlags`], 6 of 8 used:
@@ -448,9 +395,9 @@ impl CtxFlags {
 }
 
 /// Resist left after penetration and the damage multiplier it grants
-#[derive(
-    Copy, Clone, Debug, Default, Decode, Deserialize, Encode, PartialEq, PartialOrd, Serialize,
-)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct ResistValue {
     pub real: f32,
     pub modifier: f32,

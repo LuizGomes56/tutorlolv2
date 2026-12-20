@@ -8,19 +8,8 @@ pub enum EntityKind {
 }
 
 /// Catalog category and its generated module/type naming conventions.
-#[derive(
-    Copy,
-    Clone,
-    Debug,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Eq,
-    serde::Serialize,
-    serde::Deserialize,
-    strum::Display,
-    strum::AsRefStr,
-)]
+#[derive(Copy, Clone, Debug, PartialEq, Ord, PartialOrd, Eq, strum::Display, strum::AsRefStr)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[strum(serialize_all = "lowercase")]
 pub enum Tag {
     Champions,

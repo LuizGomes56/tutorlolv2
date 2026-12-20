@@ -287,7 +287,11 @@ impl BuildContext {
         let aliases = champions.aliases(&self.root)?;
         let recommendations = champions.recommendations(&self.root)?;
         // Words of math's `BitSet`, sized for the largest of the three enums
-        let bitset_words = champions.len().max(items.len()).max(runes.len()).div_ceil(64);
+        let bitset_words = champions
+            .len()
+            .max(items.len())
+            .max(runes.len())
+            .div_ceil(64);
 
         let (c, (i, r)) = rayon::join(
             || {

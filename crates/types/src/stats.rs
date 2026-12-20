@@ -14,19 +14,16 @@ use super::*;
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     EnumCount,
     strum::Display,
     strum::EnumIter,
     strum::VariantNames,
     strum::FromRepr,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum StatName {
     AbilityHaste,
     AbilityPower,
@@ -102,10 +99,6 @@ impl FromStr for StatName {
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     strum::EnumCount,
     strum::EnumIter,
     strum::Display,
@@ -113,9 +106,10 @@ impl FromStr for StatName {
     strum::FromRepr,
     strum::EnumString,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 #[strum(parse_err_ty = ParseError, parse_err_fn = AttackType::parse_error)]
 pub enum AttackType {
     #[default]
@@ -146,18 +140,15 @@ impl AttackType {
     Ord,
     PartialEq,
     PartialOrd,
-    Encode,
-    Decode,
-    Serialize,
-    Deserialize,
     strum::EnumIter,
     strum::Display,
     strum::VariantNames,
     strum::EnumString,
 )]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
-#[cfg_attr(feature = "bake", derive(databake::Bake))]
-#[cfg_attr(feature = "bake", databake(path = types))]
+#[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 #[strum(parse_err_ty = ParseError, parse_err_fn = AdaptiveType::parse_error)]
 pub enum AdaptiveType {
     #[default]
