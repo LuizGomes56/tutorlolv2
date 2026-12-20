@@ -107,25 +107,23 @@ pub fn generate_realtime(
 
         // As the game client reports them. Reverse base100(): live percent
         // penetration is the remaining fraction. Crit is kept as the fixtures have it
-        let stats = RiotChampionStats {
-            ability_power: stats.ability_power,
-            armor: stats.armor,
-            physical_lethality: stats.armor_penetration_flat,
-            armor_penetration_percent: 1.0 - stats.armor_penetration_percent / 100.0,
-            attack_damage: stats.attack_damage,
-            attack_speed: stats.attack_speed,
-            crit_chance: stats.crit_chance,
-            crit_damage: stats.crit_damage,
-            current_health: stats.current_health,
-            magic_penetration_flat: stats.magic_penetration_flat,
-            magic_penetration_percent: 1.0 - stats.magic_penetration_percent / 100.0,
-            magic_resist: stats.magic_resist,
-            max_health: stats.max_health,
-            resource_max: stats.max_mana,
-            resource_value: stats.current_mana,
-            move_speed: stats.move_speed,
-            ..Default::default()
-        };
+        let mut riot_stats = RiotChampionStats::default();
+        riot_stats.ability_power = stats.ability_power;
+        riot_stats.armor = stats.armor;
+        riot_stats.physical_lethality = stats.armor_penetration_flat;
+        riot_stats.armor_penetration_percent = 1.0 - stats.armor_penetration_percent / 100.0;
+        riot_stats.attack_damage = stats.attack_damage;
+        riot_stats.attack_speed = stats.attack_speed;
+        riot_stats.crit_chance = stats.crit_chance;
+        riot_stats.crit_damage = stats.crit_damage;
+        riot_stats.current_health = stats.current_health;
+        riot_stats.magic_penetration_flat = stats.magic_penetration_flat;
+        riot_stats.magic_penetration_percent = 1.0 - stats.magic_penetration_percent / 100.0;
+        riot_stats.magic_resist = stats.magic_resist;
+        riot_stats.max_health = stats.max_health;
+        riot_stats.resource_max = stats.max_mana;
+        riot_stats.resource_value = stats.current_mana;
+        riot_stats.move_speed = stats.move_speed;
 
         let make_player = |champion: ChampionId,
                            mega: bool,
@@ -151,17 +149,13 @@ pub fn generate_realtime(
                 "team": team,
                 "position": position(champion),
                 "level": level,
-                "items": items.iter().map(|item| RiotItems {
-                    item_id: item.riot_id(),
-                    ..Default::default()
-                }).collect::<Vec<_>>(),
-                "scores": RiotScoreboard {
-                    kills: rng.index(16) as u8,
-                    deaths: rng.index(16) as u8,
-                    assists: rng.index(31) as u16,
-                    creep_score: rng.index(401) as u16,
-                    ..Default::default()
-                }
+                "items": items.iter().map(|item| RiotItems::new(item.riot_id())).collect::<Vec<_>>(),
+                "scores": RiotScoreboard::new(
+                    rng.index(16) as u8,
+                    rng.index(16) as u8,
+                    rng.index(31) as u16,
+                    rng.index(401) as u16,
+                )
             })
         };
 
@@ -212,14 +206,26 @@ pub fn generate_realtime(
         ] {
             if let Some(killer) = killer {
                 for _ in 0..count {
-                    events.push(json!({ "DragonType": dragon, "KillerName": killer }));
+                    events.push(json!({
+                        "EventID": events.len(),
+                        "EventName": "DragonKill",
+                        "EventTime": 0.0,
+                        "DragonType": dragon,
+                        "KillerName": killer,
+                        "Assisters": [],
+                        "Stolen": "False"
+                    }));
                 }
             }
         }
 
-        // Most live events have no damage-relevant dragon type.
+        // Most live events are not dragon kills.
         for _ in 0..96 {
-            events.push(json!({ "DragonType": null, "KillerName": null }));
+            events.push(json!({
+                "EventID": events.len(),
+                "EventName": "MinionsSpawning",
+                "EventTime": 0.0
+            }));
         }
 
         let ranks = active.abilities;
@@ -230,10 +236,7 @@ pub fn generate_realtime(
                 active
                     .runes
                     .iter()
-                    .map(|rune| RiotRune {
-                        id: rune.riot_id(),
-                        ..Default::default()
-                    })
+                    .map(|rune| RiotRune::new(rune.riot_id()))
                     .collect::<Vec<_>>(),
             )
         };
@@ -242,14 +245,8 @@ pub fn generate_realtime(
             "activePlayer": {
                 "riotId": own_id,
                 "level": active.data.level,
-                "championStats": stats,
-                "abilities": RiotAbilities {
-                    passive: Default::default(),
-                    q: RiotAbility { ability_level: ranks.q, ..Default::default() },
-                    w: RiotAbility { ability_level: ranks.w, ..Default::default() },
-                    e: RiotAbility { ability_level: ranks.e, ..Default::default() },
-                    r: RiotAbility { ability_level: ranks.r, ..Default::default() }
-                },
+                "championStats": riot_stats,
+                "abilities": RiotAbilities::from_levels(ranks),
                 "fullRunes": {
                     "generalRunes": runes
                 }
@@ -258,11 +255,7 @@ pub fn generate_realtime(
             "events": {
                 "Events": events
             },
-            "gameData": RiotRealtimeGameData {
-                game_time: 600.0 + rng.index(1801) as f32,
-                map_number: 11,
-                ..Default::default()
-            }
+            "gameData": RiotRealtimeGameData::new(600.0 + rng.index(1801) as f32, 11)
         }));
     }
 

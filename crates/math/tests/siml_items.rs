@@ -4,68 +4,36 @@
 #![cfg(feature = "engine")]
 
 use core::num::NonZeroU8;
-use math::{ChampionId, ItemId, realtime::realtime, riot::*};
+use math::{ChampionId, ItemId, model::AbilityLevels, realtime::realtime, riot::*};
 use strum::VariantArray;
 use types::Position;
 
 fn game(position: &'static str, map_number: u8) -> RiotRealtime<'static> {
-    let player = |name, id, team| RiotAllPlayers {
-        champion_name: name,
-        raw_champion_name: "",
-        raw_skin_name: "",
-        riot_id: id,
-        team,
-        position,
-        level: NonZeroU8::new(18).unwrap(),
-        items: Box::new([]),
-        scores: RiotScoreboard::default(),
-        ..Default::default()
+    let player = |name, id, team| {
+        let mut player = RiotAllPlayers::new(name, id, team, NonZeroU8::new(18).unwrap());
+        player.position = position;
+        player
     };
+    let active = RiotActivePlayer::new(
+        "self",
+        NonZeroU8::new(18).unwrap(),
+        RiotAbilities::from_levels(AbilityLevels {
+            q: 5,
+            w: 5,
+            e: 5,
+            r: 3,
+        }),
+        RiotChampionStats::default(),
+    );
 
-    RiotRealtime {
-        active_player: RiotActivePlayer {
-            abilities: RiotAbilities {
-                passive: Default::default(),
-                q: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                w: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                e: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                r: RiotAbility {
-                    ability_level: 3,
-                    ..Default::default()
-                },
-            },
-            champion_stats: RiotChampionStats::default(),
-            full_runes: RiotFullRunes {
-                general_runes: None,
-                ..Default::default()
-            },
-            level: NonZeroU8::new(18).unwrap(),
-            riot_id: "self",
-            ..Default::default()
-        },
-        all_players: vec![
+    RiotRealtime::new(
+        active,
+        Box::new([
             player("Ahri", "self", "ORDER"),
             player("Garen", "enemy", "CHAOS"),
-        ]
-        .into_boxed_slice(),
-        events: RiotRealtimeEvents {
-            events: Box::new([]),
-        },
-        game_data: RiotRealtimeGameData {
-            game_time: 1800.0,
-            map_number,
-            ..Default::default()
-        },
-    }
+        ]),
+        RiotRealtimeGameData::new(1800.0, map_number),
+    )
 }
 
 #[test]

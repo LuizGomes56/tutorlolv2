@@ -9,24 +9,12 @@ fn player(
     raw_champion_name: &'static str,
     raw_skin_name: &'static str,
 ) -> RiotAllPlayers<'static> {
-    RiotAllPlayers {
-        champion_name,
-        raw_champion_name,
-        raw_skin_name,
-        items: Box::new([]),
-        level: NonZeroU8::new(18).unwrap(),
-        position: "MIDDLE",
-        riot_id: "self",
-        team: "ORDER",
-        scores: RiotScoreboard {
-            kills: 0,
-            deaths: 0,
-            assists: 0,
-            creep_score: 0,
-            ..Default::default()
-        },
-        ..Default::default()
-    }
+    let mut player =
+        RiotAllPlayers::new(champion_name, "self", "ORDER", NonZeroU8::new(18).unwrap());
+    player.raw_champion_name = raw_champion_name;
+    player.raw_skin_name = raw_skin_name;
+    player.position = "MIDDLE";
+    player
 }
 
 fn enemy(
@@ -34,58 +22,37 @@ fn enemy(
     raw_champion_name: &'static str,
     raw_skin_name: &'static str,
 ) -> RiotAllPlayers<'static> {
-    RiotAllPlayers {
-        riot_id: "enemy",
-        team: "CHAOS",
-        ..player(champion_name, raw_champion_name, raw_skin_name)
-    }
+    let mut enemy = player(champion_name, raw_champion_name, raw_skin_name);
+    enemy.riot_id = "enemy";
+    enemy.team = "CHAOS";
+    enemy
 }
 
 fn game(
     me: RiotAllPlayers<'static>,
     foe: RiotAllPlayers<'static>,
     level: u8,
-    points: [u8; 4],
+    [q, w, e, r]: [u8; 4],
 ) -> RiotRealtime<'static> {
-    let ability = |ability_level| RiotAbility {
-        ability_level,
-        ..Default::default()
-    };
-    RiotRealtime {
-        active_player: RiotActivePlayer {
-            abilities: RiotAbilities {
-                passive: Default::default(),
-                q: ability(points[0]),
-                w: ability(points[1]),
-                e: ability(points[2]),
-                r: ability(points[3]),
-            },
-            champion_stats: RiotChampionStats {
-                max_health: 2608.0,
-                current_health: 2608.0,
-                attack_damage: 90.0,
-                crit_damage: 175.0,
-                attack_speed: 1.0,
-                ..RiotChampionStats::default()
-            },
-            full_runes: RiotFullRunes {
-                general_runes: None,
-                ..Default::default()
-            },
-            level: NonZeroU8::new(level).unwrap(),
-            riot_id: "self",
-            ..Default::default()
-        },
-        all_players: vec![me, foe].into_boxed_slice(),
-        events: RiotRealtimeEvents {
-            events: Box::new([]),
-        },
-        game_data: RiotRealtimeGameData {
-            game_time: 900.0,
-            map_number: 11,
-            ..Default::default()
-        },
-    }
+    let mut stats = RiotChampionStats::default();
+    stats.max_health = 2608.0;
+    stats.current_health = 2608.0;
+    stats.attack_damage = 90.0;
+    stats.crit_damage = 175.0;
+    stats.attack_speed = 1.0;
+
+    let active = RiotActivePlayer::new(
+        "self",
+        NonZeroU8::new(level).unwrap(),
+        RiotAbilities::from_levels(AbilityLevels { q, w, e, r }),
+        stats,
+    );
+
+    RiotRealtime::new(
+        active,
+        Box::new([me, foe]),
+        RiotRealtimeGameData::new(900.0, 11),
+    )
 }
 
 #[test]

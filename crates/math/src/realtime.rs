@@ -629,17 +629,13 @@ pub fn realtime_with_candidates<'a>(
 pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: Team) -> Dragons {
     let mut dragons = Dragons::default();
 
-    for RealtimeEvent {
-        dragon_type,
-        killer_name,
-    } in events
-    {
-        // Both must be defined otherwise we don't know which team got the buff from this event
-        if let Some(killer) = *killer_name
-            // We need to know the dragon type
-            && let Some(dragon) = *dragon_type
+    for event in events {
+        if let RiotEventKind::DragonKill {
+            dragon_type: dragon,
+            kill: RiotMonsterKill { killer_name, .. },
+        } = event.kind
             // We need to know the player's team
-            && let Some(player) = players.iter().find(|p| p.riot_id == killer)
+            && let Some(player) = players.iter().find(|p| p.riot_id == killer_name)
         {
             let player_team = Team::from_str(player.team).unwrap_or_default();
             let ally = player_team == team;

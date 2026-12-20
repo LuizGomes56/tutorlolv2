@@ -32,6 +32,7 @@ mod combo;
 mod damage_table;
 mod monsters;
 mod owned_input;
+mod views;
 
 pub use combo::*;
 pub use damage_table::{DamageTableMut, MonsterGroup};
@@ -44,6 +45,7 @@ pub use types::AbilityLevels;
 /// represents the number that will be multiplied by the raw damage to obtain
 /// the precise final damage
 pub use types::ResistValue;
+pub use views::*;
 
 /// Holds the compile-time known metadata and closures of the current champion,
 /// obtained from the static variable [`CHAMPION_CACHE`]. Note that
@@ -192,6 +194,7 @@ impl Realtime<'_> {
 
                 ItemRank {
                     index: i,
+                    item_id: self.siml_items[i],
                     damage: damage.saturating_sub(base).max(0),
                     score: self.siml_items[i].item_score(),
                 }
@@ -209,6 +212,8 @@ impl Realtime<'_> {
 pub struct ItemRank {
     /// Index in [`Realtime::siml_items`]
     pub index: usize,
+    /// The simulated purchase, `siml_items[index]`
+    pub item_id: ItemId,
     /// Damage the purchase adds against the enemy
     pub damage: i32,
     /// How much the item is worth beyond its damage, see [`ItemId::item_score`]

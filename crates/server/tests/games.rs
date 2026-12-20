@@ -14,80 +14,40 @@ fn request(combo: &[ComboStep]) -> RealtimeRequest<'static> {
 }
 
 fn live_game() -> RiotRealtime<'static> {
-    let scores = RiotScoreboard {
-        kills: 0,
-        deaths: 0,
-        assists: 0,
-        creep_score: 0,
-        ..Default::default()
-    };
+    let mut stats = RiotChampionStats::default();
+    stats.max_health = 1000.0;
+    stats.current_health = 1000.0;
+    stats.attack_damage = 100.0;
+    stats.crit_damage = 200.0;
+    stats.attack_speed = 1.0;
+    stats.armor_penetration_percent = 1.0;
+    stats.magic_penetration_percent = 1.0;
 
-    let player = |champion_name, riot_id, team| RiotAllPlayers {
-        champion_name,
-        raw_champion_name: "",
-        raw_skin_name: "",
-        riot_id,
-        team,
-        position: "TOP",
-        level: NonZeroU8::MIN,
-        items: Box::new([]),
-        scores,
-        ..Default::default()
+    let player = |champion_name, riot_id, team| {
+        let mut player = RiotAllPlayers::new(champion_name, riot_id, team, NonZeroU8::MIN);
+        player.position = "TOP";
+        player
     };
+    let active = RiotActivePlayer::new(
+        "self",
+        NonZeroU8::MIN,
+        RiotAbilities::from_levels(AbilityLevels {
+            q: 1,
+            w: 1,
+            e: 1,
+            r: 1,
+        }),
+        stats,
+    );
 
-    RiotRealtime {
-        active_player: RiotActivePlayer {
-            abilities: RiotAbilities {
-                passive: Default::default(),
-                q: RiotAbility {
-                    ability_level: 1,
-                    ..Default::default()
-                },
-                w: RiotAbility {
-                    ability_level: 1,
-                    ..Default::default()
-                },
-                e: RiotAbility {
-                    ability_level: 1,
-                    ..Default::default()
-                },
-                r: RiotAbility {
-                    ability_level: 1,
-                    ..Default::default()
-                },
-            },
-            champion_stats: RiotChampionStats {
-                max_health: 1000.0,
-                current_health: 1000.0,
-                attack_damage: 100.0,
-                crit_damage: 200.0,
-                attack_speed: 1.0,
-                armor_penetration_percent: 1.0,
-                magic_penetration_percent: 1.0,
-                ..RiotChampionStats::default()
-            },
-            full_runes: RiotFullRunes {
-                general_runes: None,
-                ..Default::default()
-            },
-            level: NonZeroU8::MIN,
-            riot_id: "self",
-            ..Default::default()
-        },
-        all_players: vec![
+    RiotRealtime::new(
+        active,
+        Box::new([
             player("Gnar", "self", "ORDER"),
             player("Aatrox", "enemy", "CHAOS"),
-        ]
-        .into_boxed_slice(),
-        events: RiotRealtimeEvents {
-            events: Box::new([]),
-        },
-        game_data: RiotRealtimeGameData {
-            game_time: 1800.0,
-            map_number: 11,
-            ..Default::default()
-        },
-    }
+        ]),
+        RiotRealtimeGameData::new(1800.0, 11),
+    )
 }
 
 #[actix_web::test]

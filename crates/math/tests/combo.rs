@@ -10,92 +10,46 @@ use math::{
 };
 
 fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
-    let stats = RiotChampionStats {
-        attack_damage: 200.0,
-        ability_power: 100.0,
-        max_health: 2000.0,
-        current_health: 2000.0,
-        attack_speed: 1.0,
-        crit_damage: 175.0,
-        armor_penetration_percent: 1.0,
-        magic_penetration_percent: 1.0,
-        ..RiotChampionStats::default()
-    };
+    let mut stats = RiotChampionStats::default();
+    stats.attack_damage = 200.0;
+    stats.ability_power = 100.0;
+    stats.max_health = 2000.0;
+    stats.current_health = 2000.0;
+    stats.attack_speed = 1.0;
+    stats.crit_damage = 175.0;
+    stats.armor_penetration_percent = 1.0;
+    stats.magic_penetration_percent = 1.0;
 
-    let player = |name: &'static str,
-                  id: &'static str,
-                  team: &'static str,
-                  items: Box<[RiotItems<'static>]>| RiotAllPlayers {
-        champion_name: name,
-        raw_champion_name: "",
-        raw_skin_name: "",
-        riot_id: id,
-        team,
-        position: "TOP",
-        level: NonZeroU8::new(18).unwrap(),
-        items,
-        scores: RiotScoreboard {
-            kills: 0,
-            deaths: 0,
-            assists: 0,
-            creep_score: 0,
-            ..Default::default()
-        },
-        ..Default::default()
+    let player = |name, id, team, items| {
+        let mut player = RiotAllPlayers::new(name, id, team, NonZeroU8::new(18).unwrap());
+        player.position = "TOP";
+        player.items = items;
+        player
     };
-
     let items = items
         .iter()
-        .map(|item| RiotItems {
-            item_id: item.riot_id(),
-            ..Default::default()
-        })
+        .map(|item| RiotItems::new(item.riot_id()))
         .collect();
+    let active = RiotActivePlayer::new(
+        "self",
+        NonZeroU8::new(18).unwrap(),
+        RiotAbilities::from_levels(AbilityLevels {
+            q: 5,
+            w: 5,
+            e: 5,
+            r: 3,
+        }),
+        stats,
+    );
 
-    RiotRealtime {
-        active_player: RiotActivePlayer {
-            abilities: RiotAbilities {
-                passive: Default::default(),
-                q: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                w: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                e: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                r: RiotAbility {
-                    ability_level: 3,
-                    ..Default::default()
-                },
-            },
-            champion_stats: stats,
-            full_runes: RiotFullRunes {
-                general_runes: None,
-                ..Default::default()
-            },
-            level: NonZeroU8::new(18).unwrap(),
-            riot_id: "self",
-            ..Default::default()
-        },
-        all_players: vec![
+    RiotRealtime::new(
+        active,
+        Box::new([
             player(champion, "self", "ORDER", items),
             player("Aatrox", "enemy", "CHAOS", Box::new([])),
-        ]
-        .into_boxed_slice(),
-        events: RiotRealtimeEvents {
-            events: Box::new([]),
-        },
-        game_data: RiotRealtimeGameData {
-            game_time: 1800.0,
-            map_number: 11,
-            ..Default::default()
-        },
-    }
+        ]),
+        RiotRealtimeGameData::new(1800.0, 11),
+    )
 }
 
 fn combo_of<'a>(out: &'a Realtime) -> ComboRow<'a> {

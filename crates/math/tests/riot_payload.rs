@@ -1,9 +1,10 @@
 //! The Riot types read the whole response of the game client
-use math::riot::RiotRealtime;
+use math::riot::*;
 use std::path::Path;
 
 const PRACTICE_TOOL: &str = include_str!("fixtures/riot/practice_tool.json");
 const ARAM_MAYHEM: &str = include_str!("fixtures/riot/aram_mayhem.json");
+const EVENTS: &str = include_str!("fixtures/riot/events.json");
 
 fn parse(json: &str) -> RiotRealtime<'_> {
     serde_json::from_str(json).unwrap()
@@ -145,4 +146,99 @@ fn every_capture_parses() {
     }
 
     eprintln!("parsed {parsed} captures");
+}
+
+fn event(json: &str) -> RealtimeEvent<'_> {
+    serde_json::from_str(json).unwrap()
+}
+
+#[test]
+fn events_have_their_fields() {
+    let events: RiotRealtimeEvents = serde_json::from_str(EVENTS).unwrap();
+    let events = &events.events;
+
+    assert_eq!(events[0].kind, RiotEventKind::GameStart);
+    assert!(
+        events
+            .iter()
+            .all(|e| !matches!(e.kind, RiotEventKind::Other { .. }))
+    );
+    assert!(events.iter().any(|e| matches!(
+        &e.kind,
+        RiotEventKind::ChampionKill { killer_name, victim_name, .. }
+            if killer_name.starts_with("Player") && victim_name.starts_with("Player")
+    )));
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        RiotEventKind::Multikill {
+            kill_streak: 2..,
+            ..
+        }
+    )));
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        RiotEventKind::GameEnd {
+            result: "Win" | "Lose"
+        }
+    )));
+}
+
+#[test]
+fn dragon_kill_reads_stolen() {
+    let dragon = event(
+        r#"{"EventID": 9, "EventName": "DragonKill", "EventTime": 600.5, "DragonType": "Fire",
+            "Stolen": "True", "KillerName": "Player1#TAG", "Assisters": ["Player2#TAG"]}"#,
+    );
+
+    assert_eq!(dragon.event_id, 9);
+    assert_eq!(dragon.event_time, 600.5);
+    assert_eq!(
+        dragon.kind,
+        RiotEventKind::DragonKill {
+            dragon_type: "Fire",
+            kill: RiotMonsterKill::new("Player1#TAG", Box::new(["Player2#TAG"]), true),
+        }
+    );
+}
+
+#[test]
+fn unknown_events_keep_their_name() {
+    let unknown = event(r#"{"EventID": 3, "EventName": "AtakhanKill", "EventTime": 1.0, "X": 1}"#);
+
+    assert_eq!(
+        unknown.kind,
+        RiotEventKind::Other {
+            event_name: "AtakhanKill"
+        }
+    );
+}
+
+/// Serializing gives back Riot's shape
+#[test]
+fn events_round_trip_as_json() {
+    let events: RiotRealtimeEvents = serde_json::from_str(EVENTS).unwrap();
+    let json = serde_json::to_string(&events).unwrap();
+    let again: RiotRealtimeEvents = serde_json::from_str(&json).unwrap();
+
+    assert_eq!(again, events);
+
+    let dragon = r#"{"EventID":9,"EventName":"DragonKill","EventTime":600.5,"Assisters":[],"DragonType":"Earth","KillerName":"A","Stolen":"False"}"#;
+    assert_eq!(serde_json::to_string(&event(dragon)).unwrap(), dragon);
+}
+
+#[test]
+fn dragons_count_for_the_killer_team() {
+    let mut game = parse(PRACTICE_TOOL);
+    let killer = game.all_players[0].riot_id;
+    let team = game.all_players[0].team.parse().unwrap();
+    let kill = |dragon_type| {
+        let kill = RiotMonsterKill::new(killer, Box::new([]), false);
+        RealtimeEvent::new(0, 0.0, RiotEventKind::DragonKill { dragon_type, kill })
+    };
+    game.events.events = Box::new([kill("Earth"), kill("Fire"), kill("Water")]);
+
+    let dragons = math::realtime::get_dragons(&game.events.events, &game.all_players, team);
+
+    assert_eq!(dragons.ally_earth_dragons, 1);
+    assert_eq!(dragons.ally_fire_dragons, 1);
 }

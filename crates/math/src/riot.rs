@@ -17,6 +17,7 @@ use crate::realtime::RealtimeError;
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotAbility<'a> {
     pub ability_level: u8,
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -37,6 +38,7 @@ pub struct RiotAbility<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotPassive<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub display_name: &'a str,
@@ -51,6 +53,7 @@ pub struct RiotPassive<'a> {
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotAbilities<'a> {
     #[cfg_attr(feature = "serde", serde(borrow, default, rename = "Passive"))]
     pub passive: RiotPassive<'a>,
@@ -65,6 +68,22 @@ pub struct RiotAbilities<'a> {
 }
 
 impl RiotAbilities<'_> {
+    /// Abilities with only their levels, and no texts
+    pub fn from_levels(levels: AbilityLevels) -> Self {
+        let ability = |ability_level| RiotAbility {
+            ability_level,
+            ..Default::default()
+        };
+
+        Self {
+            passive: Default::default(),
+            q: ability(levels.q),
+            w: ability(levels.w),
+            e: ability(levels.e),
+            r: ability(levels.r),
+        }
+    }
+
     /// Returns a struct [`AbilityLevels`] which contains
     /// the levels of `Q`, `W`, `E` and `R` as bytes.
     /// Most champions have their ability levels variying from
@@ -92,6 +111,7 @@ impl RiotAbilities<'_> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotRune<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub display_name: &'a str,
@@ -110,6 +130,7 @@ pub struct RiotRune<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotStatRune<'a> {
     pub id: u32,
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -126,6 +147,7 @@ pub struct RiotStatRune<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotFullRunes<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub general_runes: Option<Box<[RiotRune<'a>]>>,
@@ -147,6 +169,7 @@ pub struct RiotFullRunes<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotPlayerRunes<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub keystone: RiotRune<'a>,
@@ -163,6 +186,7 @@ pub struct RiotPlayerRunes<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotSummonerSpell<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub display_name: &'a str,
@@ -179,6 +203,7 @@ pub struct RiotSummonerSpell<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotSummonerSpells<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub summoner_spell_one: RiotSummonerSpell<'a>,
@@ -198,6 +223,7 @@ pub struct RiotSummonerSpells<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotChampionStats<'a> {
     pub ability_haste: f32,
     pub ability_power: f32,
@@ -270,6 +296,7 @@ impl RiotChampionStats<'_> {
     serde(rename_all = "camelCase")
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotActivePlayer<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub abilities: RiotAbilities<'a>,
@@ -305,6 +332,7 @@ pub struct RiotActivePlayer<'a> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
+#[non_exhaustive]
 pub struct RiotScoreboard {
     pub kills: u8,
     pub deaths: u8,
@@ -322,6 +350,7 @@ pub struct RiotScoreboard {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotItems<'a> {
     pub can_use: bool,
     pub consumable: bool,
@@ -350,6 +379,7 @@ pub struct RiotItems<'a> {
     serde(rename_all = "camelCase")
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotAllPlayers<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub champion_name: &'a str,
@@ -464,6 +494,7 @@ impl Default for RiotAllPlayers<'_> {
     serde(rename_all = "camelCase", default)
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotRealtimeGameData<'a> {
     /// Such as `CLASSIC`, `ARAM` or `PRACTICETOOL`
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -476,31 +507,326 @@ pub struct RiotRealtimeGameData<'a> {
     pub map_terrain: &'a str,
 }
 
-/// Captures the fields that can be used to infer how many
-/// dragons were killed in that game, by looking at the Events history.
-/// Most events contains no meaningful data, we care only about the
-/// objective kills such as dragons. Field `dragon_type` is used to
-/// determine which dragon was killed, and field `killer_name` is used
-/// to dettermine to which team its buffs should be assigned
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Deserialize, serde::Serialize),
-    serde(rename_all = "PascalCase")
-)]
+/// A kill of an epic monster. `stolen` is when the killer's team didn't
+/// damage it the most
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
-pub struct RealtimeEvent<'a> {
-    pub dragon_type: Option<&'a str>,
-    pub killer_name: Option<&'a str>,
+#[non_exhaustive]
+pub struct RiotMonsterKill<'a> {
+    pub killer_name: &'a str,
+    pub assisters: Box<[&'a str]>,
+    pub stolen: bool,
 }
 
+/// What happened in a [`RealtimeEvent`], with the fields of each `EventName`.
+/// Names are Riot IDs, or internal names for structures and minions
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
+pub enum RiotEventKind<'a> {
+    GameStart,
+    MinionsSpawning,
+    FirstBlood {
+        recipient: &'a str,
+    },
+    ChampionKill {
+        killer_name: &'a str,
+        victim_name: &'a str,
+        assisters: Box<[&'a str]>,
+    },
+    Multikill {
+        killer_name: &'a str,
+        kill_streak: u8,
+    },
+    Ace {
+        acer: &'a str,
+        acing_team: &'a str,
+    },
+    FirstBrick {
+        killer_name: &'a str,
+    },
+    TurretKilled {
+        killer_name: &'a str,
+        turret_killed: &'a str,
+        assisters: Box<[&'a str]>,
+    },
+    InhibKilled {
+        killer_name: &'a str,
+        inhib_killed: &'a str,
+        assisters: Box<[&'a str]>,
+    },
+    InhibRespawningSoon {
+        inhib_respawning_soon: &'a str,
+    },
+    InhibRespawned {
+        inhib_respawned: &'a str,
+    },
+    /// `dragon_type` is such as `Fire`, `Earth`, `Chemtech` or `Elder`
+    DragonKill {
+        dragon_type: &'a str,
+        kill: RiotMonsterKill<'a>,
+    },
+    HeraldKill(RiotMonsterKill<'a>),
+    BaronKill(RiotMonsterKill<'a>),
+    /// Void Grubs
+    HordeKill(RiotMonsterKill<'a>),
+    /// `result` is `Win` or `Lose`
+    GameEnd {
+        result: &'a str,
+    },
+    /// An event this library doesn't model yet. Its other fields are dropped
+    Other {
+        event_name: &'a str,
+    },
+}
+
+/// An entry of the `Events` array: when it happened, in seconds of game time,
+/// and what happened
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
+pub struct RealtimeEvent<'a> {
+    pub event_id: u32,
+    pub event_time: f32,
+    pub kind: RiotEventKind<'a>,
+}
+
+/// Riot's flat shape of an event, where each `EventName` fills some fields
+#[cfg(feature = "serde")]
+#[derive(Default, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct RawEvent<'a> {
+    #[serde(rename = "EventID")]
+    event_id: u32,
+    #[serde(borrow)]
+    event_name: &'a str,
+    event_time: f32,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    acer: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    acing_team: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    assisters: Option<Box<[&'a str]>>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    dragon_type: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    inhib_killed: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    inhib_respawned: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    inhib_respawning_soon: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    killer_name: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kill_streak: Option<u8>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    recipient: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    result: Option<&'a str>,
+    /// `"True"` or `"False"`
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    stolen: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    turret_killed: Option<&'a str>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    victim_name: Option<&'a str>,
+}
+
+#[cfg(feature = "serde")]
+impl<'a> From<RawEvent<'a>> for RealtimeEvent<'a> {
+    fn from(raw: RawEvent<'a>) -> Self {
+        let killer_name = raw.killer_name.unwrap_or_default();
+        let assisters = raw.assisters.unwrap_or_default();
+        let monster = || RiotMonsterKill {
+            killer_name,
+            assisters: assisters.clone(),
+            stolen: raw.stolen == Some("True"),
+        };
+
+        let kind = match raw.event_name {
+            "GameStart" => RiotEventKind::GameStart,
+            "MinionsSpawning" => RiotEventKind::MinionsSpawning,
+            "FirstBlood" => RiotEventKind::FirstBlood {
+                recipient: raw.recipient.unwrap_or_default(),
+            },
+            "ChampionKill" => RiotEventKind::ChampionKill {
+                killer_name,
+                victim_name: raw.victim_name.unwrap_or_default(),
+                assisters: assisters.clone(),
+            },
+            "Multikill" => RiotEventKind::Multikill {
+                killer_name,
+                kill_streak: raw.kill_streak.unwrap_or_default(),
+            },
+            "Ace" => RiotEventKind::Ace {
+                acer: raw.acer.unwrap_or_default(),
+                acing_team: raw.acing_team.unwrap_or_default(),
+            },
+            "FirstBrick" => RiotEventKind::FirstBrick { killer_name },
+            "TurretKilled" => RiotEventKind::TurretKilled {
+                killer_name,
+                turret_killed: raw.turret_killed.unwrap_or_default(),
+                assisters: assisters.clone(),
+            },
+            "InhibKilled" => RiotEventKind::InhibKilled {
+                killer_name,
+                inhib_killed: raw.inhib_killed.unwrap_or_default(),
+                assisters: assisters.clone(),
+            },
+            "InhibRespawningSoon" => RiotEventKind::InhibRespawningSoon {
+                inhib_respawning_soon: raw.inhib_respawning_soon.unwrap_or_default(),
+            },
+            "InhibRespawned" => RiotEventKind::InhibRespawned {
+                inhib_respawned: raw.inhib_respawned.unwrap_or_default(),
+            },
+            "DragonKill" => RiotEventKind::DragonKill {
+                dragon_type: raw.dragon_type.unwrap_or_default(),
+                kill: monster(),
+            },
+            "HeraldKill" => RiotEventKind::HeraldKill(monster()),
+            "BaronKill" => RiotEventKind::BaronKill(monster()),
+            "HordeKill" => RiotEventKind::HordeKill(monster()),
+            "GameEnd" => RiotEventKind::GameEnd {
+                result: raw.result.unwrap_or_default(),
+            },
+            event_name => RiotEventKind::Other { event_name },
+        };
+
+        Self {
+            event_id: raw.event_id,
+            event_time: raw.event_time,
+            kind,
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'a> From<&RealtimeEvent<'a>> for RawEvent<'a> {
+    fn from(event: &RealtimeEvent<'a>) -> Self {
+        let mut raw = RawEvent {
+            event_id: event.event_id,
+            event_name: event.kind.name(),
+            event_time: event.event_time,
+            ..Default::default()
+        };
+
+        let monster = |kill: &RiotMonsterKill<'a>, raw: &mut RawEvent<'a>| {
+            raw.killer_name = Some(kill.killer_name);
+            raw.assisters = Some(kill.assisters.clone());
+            raw.stolen = Some(if kill.stolen { "True" } else { "False" });
+        };
+
+        match &event.kind {
+            RiotEventKind::GameStart
+            | RiotEventKind::MinionsSpawning
+            | RiotEventKind::Other { .. } => {}
+            RiotEventKind::FirstBlood { recipient } => raw.recipient = Some(recipient),
+            RiotEventKind::ChampionKill {
+                killer_name,
+                victim_name,
+                assisters,
+            } => {
+                raw.killer_name = Some(killer_name);
+                raw.victim_name = Some(victim_name);
+                raw.assisters = Some(assisters.clone());
+            }
+            RiotEventKind::Multikill {
+                killer_name,
+                kill_streak,
+            } => {
+                raw.killer_name = Some(killer_name);
+                raw.kill_streak = Some(*kill_streak);
+            }
+            RiotEventKind::Ace { acer, acing_team } => {
+                raw.acer = Some(acer);
+                raw.acing_team = Some(acing_team);
+            }
+            RiotEventKind::FirstBrick { killer_name } => raw.killer_name = Some(killer_name),
+            RiotEventKind::TurretKilled {
+                killer_name,
+                turret_killed,
+                assisters,
+            } => {
+                raw.killer_name = Some(killer_name);
+                raw.turret_killed = Some(turret_killed);
+                raw.assisters = Some(assisters.clone());
+            }
+            RiotEventKind::InhibKilled {
+                killer_name,
+                inhib_killed,
+                assisters,
+            } => {
+                raw.killer_name = Some(killer_name);
+                raw.inhib_killed = Some(inhib_killed);
+                raw.assisters = Some(assisters.clone());
+            }
+            RiotEventKind::InhibRespawningSoon {
+                inhib_respawning_soon,
+            } => raw.inhib_respawning_soon = Some(inhib_respawning_soon),
+            RiotEventKind::InhibRespawned { inhib_respawned } => {
+                raw.inhib_respawned = Some(inhib_respawned)
+            }
+            RiotEventKind::DragonKill { dragon_type, kill } => {
+                raw.dragon_type = Some(dragon_type);
+                monster(kill, &mut raw);
+            }
+            RiotEventKind::HeraldKill(kill)
+            | RiotEventKind::BaronKill(kill)
+            | RiotEventKind::HordeKill(kill) => monster(kill, &mut raw),
+            RiotEventKind::GameEnd { result } => raw.result = Some(result),
+        }
+
+        raw
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de: 'a, 'a> serde::Deserialize<'de> for RealtimeEvent<'a> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        RawEvent::deserialize(deserializer).map(Self::from)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for RealtimeEvent<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        RawEvent::from(self).serialize(serializer)
+    }
+}
+
+impl<'a> RiotEventKind<'a> {
+    /// The `EventName` in Riot's API
+    pub const fn name(&self) -> &'a str {
+        match *self {
+            Self::GameStart => "GameStart",
+            Self::MinionsSpawning => "MinionsSpawning",
+            Self::FirstBlood { .. } => "FirstBlood",
+            Self::ChampionKill { .. } => "ChampionKill",
+            Self::Multikill { .. } => "Multikill",
+            Self::Ace { .. } => "Ace",
+            Self::FirstBrick { .. } => "FirstBrick",
+            Self::TurretKilled { .. } => "TurretKilled",
+            Self::InhibKilled { .. } => "InhibKilled",
+            Self::InhibRespawningSoon { .. } => "InhibRespawningSoon",
+            Self::InhibRespawned { .. } => "InhibRespawned",
+            Self::DragonKill { .. } => "DragonKill",
+            Self::HeraldKill(_) => "HeraldKill",
+            Self::BaronKill(_) => "BaronKill",
+            Self::HordeKill(_) => "HordeKill",
+            Self::GameEnd { .. } => "GameEnd",
+            Self::Other { event_name } => event_name,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(
     feature = "serde",
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "PascalCase")
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotRealtimeEvents<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub events: Box<[RealtimeEvent<'a>]>,
@@ -531,6 +857,7 @@ pub struct RealtimeRequest<'a> {
     serde(rename_all = "camelCase")
 )]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[non_exhaustive]
 pub struct RiotRealtime<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
     pub active_player: RiotActivePlayer<'a>,
@@ -646,6 +973,122 @@ impl RiotAllPlayers<'_> {
     /// reports the disguise's level instead of hers
     pub fn is_disguised_neeko(&self, id: ChampionId) -> bool {
         id == ChampionId::Neeko && self.raw_champion_name != NEEKO_RAW_CHAMPION
+    }
+}
+
+impl<'a> RiotActivePlayer<'a> {
+    /// The active player, without runes and with every other field empty
+    pub fn new(
+        riot_id: &'a str,
+        level: NonZeroU8,
+        abilities: RiotAbilities<'a>,
+        champion_stats: RiotChampionStats<'a>,
+    ) -> Self {
+        Self {
+            riot_id,
+            level,
+            abilities,
+            champion_stats,
+            ..Default::default()
+        }
+    }
+}
+
+impl<'a> RiotAllPlayers<'a> {
+    /// A player with no items, at score zero, and every other field empty
+    pub fn new(champion_name: &'a str, riot_id: &'a str, team: &'a str, level: NonZeroU8) -> Self {
+        Self {
+            champion_name,
+            riot_id,
+            team,
+            level,
+            ..Default::default()
+        }
+    }
+}
+
+impl RiotRune<'_> {
+    /// A rune with no texts
+    pub fn new(id: u32) -> Self {
+        Self {
+            id,
+            ..Default::default()
+        }
+    }
+}
+
+impl RiotScoreboard {
+    pub const fn new(kills: u8, deaths: u8, assists: u16, creep_score: u16) -> Self {
+        Self {
+            kills,
+            deaths,
+            assists,
+            creep_score,
+            ward_score: 0.0,
+        }
+    }
+}
+
+impl RiotItems<'_> {
+    /// One unit of the item, with no texts
+    pub fn new(item_id: u32) -> Self {
+        Self {
+            item_id,
+            count: 1,
+            ..Default::default()
+        }
+    }
+}
+
+impl RiotRealtimeGameData<'_> {
+    pub fn new(game_time: f32, map_number: u8) -> Self {
+        Self {
+            game_time,
+            map_number,
+            ..Default::default()
+        }
+    }
+}
+
+impl<'a> RiotMonsterKill<'a> {
+    pub fn new(killer_name: &'a str, assisters: Box<[&'a str]>, stolen: bool) -> Self {
+        Self {
+            killer_name,
+            assisters,
+            stolen,
+        }
+    }
+}
+
+impl<'a> RealtimeEvent<'a> {
+    pub const fn new(event_id: u32, event_time: f32, kind: RiotEventKind<'a>) -> Self {
+        Self {
+            event_id,
+            event_time,
+            kind,
+        }
+    }
+}
+
+impl<'a> RiotRealtimeEvents<'a> {
+    pub fn new(events: Box<[RealtimeEvent<'a>]>) -> Self {
+        Self { events }
+    }
+}
+
+impl<'a> RiotRealtime<'a> {
+    /// A frame with no events
+    pub fn new(
+        active_player: RiotActivePlayer<'a>,
+        all_players: Box<[RiotAllPlayers<'a>]>,
+        game_data: RiotRealtimeGameData<'a>,
+    ) -> Self {
+        Self {
+            active_player,
+            all_players,
+            events: Default::default(),
+            game_data,
+        }
     }
 }
 

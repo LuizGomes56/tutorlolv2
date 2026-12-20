@@ -381,84 +381,46 @@ fn mega_gnar_uses_melee_item_damage() {
 }
 
 fn live_game() -> RiotRealtime<'static> {
-    let stats = RiotChampionStats {
-        attack_damage: 200.0,
-        ability_power: 100.0,
-        armor: 80.0,
-        magic_resist: 60.0,
-        max_health: 2000.0,
-        current_health: 2000.0,
-        resource_max: 1000.0,
-        resource_value: 1000.0,
-        attack_speed: 1.0,
-        crit_damage: 200.0,
-        // Live API represents percent penetration as the remaining fraction.
-        armor_penetration_percent: 1.0,
-        magic_penetration_percent: 1.0,
-        ..RiotChampionStats::default()
+    let mut stats = RiotChampionStats::default();
+    stats.attack_damage = 200.0;
+    stats.ability_power = 100.0;
+    stats.armor = 80.0;
+    stats.magic_resist = 60.0;
+    stats.max_health = 2000.0;
+    stats.current_health = 2000.0;
+    stats.resource_max = 1000.0;
+    stats.resource_value = 1000.0;
+    stats.attack_speed = 1.0;
+    stats.crit_damage = 200.0;
+    // Live API represents percent penetration as the remaining fraction.
+    stats.armor_penetration_percent = 1.0;
+    stats.magic_penetration_percent = 1.0;
+
+    let player = |name, id, team| {
+        let mut player = RiotAllPlayers::new(name, id, team, NonZeroU8::new(18).unwrap());
+        player.position = "TOP";
+        player
     };
-    let player = |name, id, team| RiotAllPlayers {
-        champion_name: name,
-        raw_champion_name: "",
-        raw_skin_name: "",
-        riot_id: id,
-        team,
-        position: "TOP",
-        level: NonZeroU8::new(18).unwrap(),
-        items: Box::new([]),
-        scores: RiotScoreboard {
-            kills: 0,
-            deaths: 0,
-            assists: 0,
-            creep_score: 0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    RiotRealtime {
-        active_player: RiotActivePlayer {
-            abilities: RiotAbilities {
-                passive: Default::default(),
-                q: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                w: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                e: RiotAbility {
-                    ability_level: 5,
-                    ..Default::default()
-                },
-                r: RiotAbility {
-                    ability_level: 3,
-                    ..Default::default()
-                },
-            },
-            champion_stats: stats,
-            full_runes: RiotFullRunes {
-                general_runes: None,
-                ..Default::default()
-            },
-            level: NonZeroU8::new(18).unwrap(),
-            riot_id: "self",
-            ..Default::default()
-        },
-        all_players: vec![
+    let active = RiotActivePlayer::new(
+        "self",
+        NonZeroU8::new(18).unwrap(),
+        RiotAbilities::from_levels(AbilityLevels {
+            q: 5,
+            w: 5,
+            e: 5,
+            r: 3,
+        }),
+        stats,
+    );
+
+    RiotRealtime::new(
+        active,
+        Box::new([
             player("Gnar", "self", "ORDER"),
             player("Aatrox", "enemy", "CHAOS"),
-        ]
-        .into_boxed_slice(),
-        events: RiotRealtimeEvents {
-            events: Box::new([]),
-        },
-        game_data: RiotRealtimeGameData {
-            game_time: 1800.0,
-            map_number: 11,
-            ..Default::default()
-        },
-    }
+        ]),
+        RiotRealtimeGameData::new(1800.0, 11),
+    )
 }
 
 /// Every item that may be simulated, as candidates of fixed indexes. The items
@@ -622,11 +584,7 @@ fn simulated_purchase_applies_stat_conversion_and_attack_speed_units() {
 #[test]
 fn candidate_pair_is_always_appended_without_duplicating_owned_effects() {
     let mut input = live_game();
-    input.all_players[0].items = vec![RiotItems {
-        item_id: 3115,
-        ..Default::default()
-    }]
-    .into_boxed_slice();
+    input.all_players[0].items = Box::new([RiotItems::new(3115)]);
 
     let out = simulate(&input);
     assert_eq!(out.items_meta[0].kind, ItemId::NashorsTooth);
@@ -651,11 +609,7 @@ fn every_row_has_one_extra_item_pair() {
         let mut input = live_game();
 
         if let Some(item) = owned {
-            input.all_players[0].items = vec![RiotItems {
-                item_id: item.riot_id(),
-                ..Default::default()
-            }]
-            .into_boxed_slice();
+            input.all_players[0].items = Box::new([RiotItems::new(item.riot_id())]);
         }
 
         let out = simulate(&input);
