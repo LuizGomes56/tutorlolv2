@@ -10,6 +10,7 @@ import type {
     ChampionId,
     Ctx,
     CtxFields,
+    CtxVar,
     InitInput,
     MathErrorKind,
 } from "./pkg/math_wasm.js";
@@ -42,10 +43,12 @@ type CtxInput = Ctx | Partial<CtxFields>;
  * which it can't write
  */
 export interface Champion<C extends ChampionId = ChampionId>
-    extends Omit<bindings.Champion, "id" | "eval"> {
+    extends Omit<bindings.Champion, "id" | "eval" | "identifiers"> {
     readonly id: C;
     /** The formula of `ability` at `ctx`: raw damage, before resistances and modifiers */
     eval(ability: ChampionAbilities[C], ctx: CtxInput): number;
+    /** The fields of `Ctx` the formula of `ability` reads */
+    identifiers(ability: ChampionAbilities[C]): CtxVar[];
 }
 
 export declare const Champion: Omit<typeof bindings.Champion, "of" | "eval_ability" | "prototype"> & {

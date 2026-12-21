@@ -1,5 +1,5 @@
 use crate::{
-    Build, BuildContext, BuildOutput, CLIENT_CFG, DOCS_CFG, ENGINE_OR_DOCS_CFG, MayFail,
+    Build, BuildContext, BuildOutput, ENGINE_OR_DOCS_CFG, IDENTIFIERS_CFG, ITEM_TREE_CFG, MayFail,
     generators::parser::{items::Item, map_changes},
     scripts::utils::{BakeExt, ItemOrRuneExt},
 };
@@ -62,13 +62,13 @@ impl Build for Item {
                 riot_id: {id},
                 custom: {custom},
 
-                {CLIENT_CFG}
+                {IDENTIFIERS_CFG}
                 identifiers: {identifiers},
 
                 {ENGINE_OR_DOCS_CFG}
                 builds_from: {builds_from},
 
-                {DOCS_CFG}
+                {ITEM_TREE_CFG}
                 builds_into: {builds_into},
             }};"#,
             upper_id = item_id.to_shouty_snake_case(),

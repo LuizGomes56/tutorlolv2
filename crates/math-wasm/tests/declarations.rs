@@ -65,6 +65,8 @@ impl Declarations {
         declarations.visit::<math::model::Team>();
         declarations.visit::<math::model::ItemRank>();
         declarations.visit::<math::CtxFields>();
+        declarations.visit::<math::CtxVar>();
+        declarations.visit::<math::ComboElement>();
         declarations.champion_abilities();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()

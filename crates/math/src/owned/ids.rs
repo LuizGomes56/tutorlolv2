@@ -211,6 +211,28 @@ impl Champion {
         champion.eval(ability, ctx)
     }
 
+    /// The fields of `Ctx` the formula of `ability` reads, see
+    /// [`crate::ChampionId::identifiers`]. Throws `UnknownAbility` when the
+    /// champion has no such ability
+    #[wasm_bindgen(unchecked_return_type = "CtxVar[]")]
+    pub fn identifiers(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability: JsValue,
+    ) -> Result<JsValue, Error> {
+        let ability = from_js::<types::AbilityId>(ability)?;
+
+        match self.0.index_of_ability(ability) {
+            Some(index) => to_js(self.0.identifiers()[index]),
+            None => Err(self.unknown_ability(ability)),
+        }
+    }
+
+    /// The preset combos of the champion, see [`crate::ChampionId::combos`]
+    #[wasm_bindgen(unchecked_return_type = "ComboElement[][]")]
+    pub fn combos(&self) -> Result<JsValue, Error> {
+        to_js(self.0.combos())
+    }
+
     /// See [`crate::ChampionId::siml_items`]
     pub fn siml_items(
         &self,
@@ -233,6 +255,18 @@ impl Champion {
         #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
     ) -> Result<Vec<Rune>, Error> {
         Ok(classes(self.0.recommended_runes(from_js(position)?), Rune))
+    }
+}
+
+impl Champion {
+    fn unknown_ability(&self, ability: types::AbilityId) -> Error {
+        Error::new(
+            ErrorKind::UnknownAbility {
+                champion: self.0,
+                ability,
+            },
+            format_args!("{:?} has no ability {ability}", self.0),
+        )
     }
 }
 
@@ -274,11 +308,15 @@ impl Item {
         classes(self.0.builds_from(), Item)
     }
 
-    /// See [`crate::ItemId::builds_into`]. Its data exists only with the `yew`
-    /// or `formula-docs` features
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    /// See [`crate::ItemId::builds_into`]
     pub fn builds_into(&self) -> Vec<Item> {
         classes(self.0.builds_into(), Item)
+    }
+
+    /// The fields of `Ctx` the formulas read, see [`crate::ItemId::identifiers`]
+    #[wasm_bindgen(unchecked_return_type = "CtxVar[]")]
+    pub fn identifiers(&self) -> Result<JsValue, Error> {
+        to_js(self.0.identifiers())
     }
 }
 
@@ -288,6 +326,12 @@ impl Rune {
     /// [`crate::RuneId::from_name`]
     pub fn from_name(name: &str) -> Option<Rune> {
         crate::RuneId::from_name(name).map(Self)
+    }
+
+    /// The fields of `Ctx` the formulas read, see [`crate::RuneId::identifiers`]
+    #[wasm_bindgen(unchecked_return_type = "CtxVar[]")]
+    pub fn identifiers(&self) -> Result<JsValue, Error> {
+        to_js(self.0.identifiers())
     }
 
     /// The `[minimum, maximum]` formulas at `ctx`, as [`crate::RuneId::eval`]:

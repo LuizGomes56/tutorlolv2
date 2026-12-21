@@ -219,12 +219,12 @@ impl ChampionId {
         }
     }
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub const fn identifiers(&self) -> &'static [&'static [types::CtxVar]] {
         self.data().identifiers
     }
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(feature = "combos")]
     pub const fn combos(&self) -> &'static [&'static [types::ComboElement]] {
         self.data().combos
     }

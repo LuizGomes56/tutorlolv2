@@ -425,8 +425,6 @@ fn ability_damage(out: &Realtime<'_>, champion: ChampionId, id: AbilityId) -> i3
     out.enemy_damages(0).abilities[index]
 }
 
-// Encodes with bincode, which only the workspace turns on for `math`
-#[cfg(feature = "bincode")]
 #[test]
 fn attrs_round_trip_every_bit_pattern() {
     assert_eq!(core::mem::size_of::<Attrs>(), 1);
@@ -452,11 +450,16 @@ fn attrs_round_trip_every_bit_pattern() {
 
         let json = serde_json::to_string(&attrs).unwrap();
         assert_eq!(serde_json::from_str::<Attrs>(&json).unwrap(), attrs);
-        let config = bincode::config::standard();
-        let encoded = bincode::encode_to_vec(attrs, config).unwrap();
-        let (decoded, used): (Attrs, usize) = bincode::decode_from_slice(&encoded, config).unwrap();
-        assert_eq!(decoded, attrs);
-        assert_eq!(used, encoded.len());
+        // bincode is only on in the workspace, which turns it on for `math`
+        #[cfg(feature = "bincode")]
+        {
+            let config = bincode::config::standard();
+            let encoded = bincode::encode_to_vec(attrs, config).unwrap();
+            let (decoded, used): (Attrs, usize) =
+                bincode::decode_from_slice(&encoded, config).unwrap();
+            assert_eq!(decoded, attrs);
+            assert_eq!(used, encoded.len());
+        }
     }
 
     // Periodic intervals end at 8, leaving codes to the triggers after them

@@ -77,7 +77,7 @@ impl RuneId {
         Self::ZombieWard,
     ];
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub const fn identifiers(&self) -> &'static [types::CtxVar] {
         self.data().identifiers
     }

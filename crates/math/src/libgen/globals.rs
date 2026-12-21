@@ -6,10 +6,12 @@ use {
     },
 };
 
+#[cfg(feature = "identifiers")]
+use types::CtxVar;
 #[cfg(feature = "client-data")]
-use types::{CtxVar, MergeData};
+use types::MergeData;
 
-#[cfg(any(feature = "yew", feature = "formula-docs"))]
+#[cfg(feature = "combos")]
 use types::ComboElement;
 
 #[derive(Copy, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -58,13 +60,13 @@ pub struct Champion {
     pub map_stats: &'static [MapStats],
     pub metadata: &'static [TypeMetadata<AbilityId>],
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(feature = "combos")]
     pub combos: &'static [&'static [ComboElement]],
 
     #[cfg(feature = "client-data")]
     pub merge_data: &'static [MergeData],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [&'static [CtxVar]],
 
     #[cfg(feature = "engine")]
@@ -182,7 +184,7 @@ pub struct Item {
     #[cfg(feature = "engine")]
     pub melee: [Closure; 2],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],
 
     #[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]
@@ -190,7 +192,7 @@ pub struct Item {
     /// The engine reads it to consume components, see [`ItemId::consume_components`]
     pub builds_from: &'static [ItemId],
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(feature = "item-tree")]
     /// Immediate upgrades, without duplicate entries.
     pub builds_into: &'static [ItemId],
 }
@@ -209,7 +211,7 @@ pub struct Rune {
     #[cfg(feature = "engine")]
     pub melee: [Closure; 2],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],
 }
 

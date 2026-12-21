@@ -250,6 +250,8 @@ export type ChampionAbilities = {
 
 export type ChampionId = "Aatrox" | "Ahri" | "Akali" | "Akshan" | "Alistar" | "Ambessa" | "Amumu" | "Anivia" | "Annie" | "Aphelios" | "Ashe" | "AurelionSol" | "Aurora" | "Azir" | "Bard" | "Belveth" | "Blitzcrank" | "Brand" | "Braum" | "Briar" | "Caitlyn" | "Camille" | "Cassiopeia" | "Chogath" | "Corki" | "Darius" | "Diana" | "DrMundo" | "Draven" | "Ekko" | "Elise" | "Evelynn" | "Ezreal" | "Fiddlesticks" | "Fiora" | "Fizz" | "Galio" | "Gangplank" | "Garen" | "Gnar" | "Gragas" | "Graves" | "Gwen" | "Hecarim" | "Heimerdinger" | "Hwei" | "Illaoi" | "Irelia" | "Ivern" | "Janna" | "JarvanIV" | "Jax" | "Jayce" | "Jhin" | "Jinx" | "KSante" | "Kaisa" | "Kalista" | "Karma" | "Karthus" | "Kassadin" | "Katarina" | "Kayle" | "Kayn" | "Kennen" | "Khazix" | "Kindred" | "Kled" | "KogMaw" | "Leblanc" | "LeeSin" | "Leona" | "Lillia" | "Lissandra" | "Locke" | "Lucian" | "Lulu" | "Lux" | "Malphite" | "Malzahar" | "Maokai" | "MasterYi" | "Mel" | "Milio" | "MissFortune" | "MonkeyKing" | "Mordekaiser" | "Morgana" | "Naafiri" | "Nami" | "Nasus" | "Nautilus" | "Neeko" | "Nidalee" | "Nilah" | "Nocturne" | "Nunu" | "Olaf" | "Orianna" | "Ornn" | "Pantheon" | "Poppy" | "Pyke" | "Qiyana" | "Quinn" | "Rakan" | "Rammus" | "RekSai" | "Rell" | "Renata" | "Renekton" | "Rengar" | "Riven" | "Rumble" | "Ryze" | "Samira" | "Sejuani" | "Senna" | "Seraphine" | "Sett" | "Shaco" | "Shen" | "Shyvana" | "Singed" | "Sion" | "Sivir" | "Skarner" | "Smolder" | "Sona" | "Soraka" | "Swain" | "Sylas" | "Syndra" | "TahmKench" | "Taliyah" | "Talon" | "Taric" | "Teemo" | "Thresh" | "Tristana" | "Trundle" | "Tryndamere" | "TwistedFate" | "Twitch" | "Udyr" | "Urgot" | "Varus" | "Vayne" | "Veigar" | "Velkoz" | "Vex" | "Vi" | "Viego" | "Viktor" | "Vladimir" | "Volibear" | "Warwick" | "Xayah" | "Xerath" | "XinZhao" | "Yasuo" | "Yone" | "Yorick" | "Yunara" | "Yuumi" | "Zaahen" | "Zac" | "Zed" | "Zeri" | "Ziggs" | "Zilean" | "Zoe" | "Zyra";
 
+export type ComboElement = { "Ability": AbilityId } | "Attack";
+
 export type ComboError = { "TooLong": number } | { "UnknownAbility": AbilityId } | { "NotOwned": ComboStep } | { "EveryHitListed": ComboStep } | { "TooLarge": number };
 
 /**
@@ -353,6 +355,14 @@ export type CtxTarget = { enemy_armor: number, enemy_bonus_health: number, enemy
  * Only the bits of [`CtxFlags::TARGET`]
  */
 flags: CtxFlags, };
+
+/**
+ * Defines a standard type that implements trait [`core::fmt::Display`]
+ * and is used to create constant closures in the static variables of
+ * this module. For example:
+ * [`CtxVar::QLevel`] is converted to: `ctx.q_level`
+ */
+export type CtxVar = "AbilityPower" | "Armor" | "ArmorPenetrationFlat" | "AttackDamage" | "AttackSpeed" | "BaseAd" | "BaseArmor" | "BaseAttackSpeed" | "BaseHealth" | "BaseMagicResist" | "BaseMana" | "BonusMoveSpeed" | "CurrentHealth" | "CurrentMana" | "Level" | "MagicPenetrationFlat" | "MagicResist" | "MaxHealth" | "MaxMana" | "Stacks" | "ArmorPenetrationPercent" | "CritChance" | "CritDamage" | "MagicPenetrationPercent" | "EnemyArmor" | "EnemyBonusHealth" | "EnemyCurrentHealth" | "EnemyMagicResist" | "EnemyMaxHealth" | "AdaptiveDamage" | "BonusAd" | "BonusArmor" | "BonusAttackSpeed" | "BonusHealth" | "BonusMagicResist" | "BonusMana" | "ELevel" | "EnemyMissingHealthFlat" | "LifeSteal" | "MagicMultiplier" | "MissingHealthRatio" | "PhysicalMultiplier" | "QLevel" | "RLevel" | "RanduinEffect" | "RocksolidEffect" | "SteelcapsEffect" | "Unknown" | "WLevel" | "BonusAttackSpeedRatio" | "TrueMultiplier" | "InfinityEdge";
 
 export type CurrentPlayer = { riot_id: string, base_stats: BasicStats, bonus_stats: BasicStats, current_stats: PlayerStats, level: number, team: Team, adaptive_type: AdaptiveType, position: Position, champion_id: ChampionId, game_map: GameMap, };
 

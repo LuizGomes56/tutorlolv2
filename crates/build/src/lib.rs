@@ -25,10 +25,14 @@ pub mod generators;
 pub mod scripts;
 
 pub const ENGINE_CFG: &str = r#"#[cfg(feature = "engine")]"#;
-/// Client metadata (merge data, identifiers, exceptions), enabled by `yew` and `client-data`.
+/// Client metadata (merge data, exceptions), enabled by `yew` and `client-data`.
 pub const CLIENT_CFG: &str = r#"#[cfg(feature = "client-data")]"#;
-/// Data that the formula docs need, with or without yew.
-pub const DOCS_CFG: &str = r#"#[cfg(any(feature = "yew", feature = "formula-docs"))]"#;
+/// The `Ctx` fields each formula reads. `client-data` turns it on
+pub const IDENTIFIERS_CFG: &str = r#"#[cfg(feature = "identifiers")]"#;
+/// The upgrades of each item. `yew` and `formula-docs` turn it on
+pub const ITEM_TREE_CFG: &str = r#"#[cfg(feature = "item-tree")]"#;
+/// The preset combos of each champion. `yew` and `formula-docs` turn it on
+pub const COMBOS_CFG: &str = r#"#[cfg(feature = "combos")]"#;
 /// Data the engine reads, that the documentation shows as well
 pub const ENGINE_OR_DOCS_CFG: &str =
     r#"#[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]"#;

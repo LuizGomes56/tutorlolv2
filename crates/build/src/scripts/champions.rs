@@ -1,6 +1,7 @@
 use {
     crate::{
-        Build, BuildContext, BuildOutput, CLIENT_CFG, DOCS_CFG, ENGINE_CFG, MayFail,
+        Build, BuildContext, BuildOutput, CLIENT_CFG, COMBOS_CFG, ENGINE_CFG, IDENTIFIERS_CFG,
+        MayFail,
         generators::parser::champions::{Ability, Champion},
         scripts::{
             batch::FormulaDoc,
@@ -124,13 +125,13 @@ impl Build for Champion {
                 {ENGINE_CFG}
                 basic_attack: {basic_attack},
 
-                {DOCS_CFG}
+                {COMBOS_CFG}
                 combos: &[{combos}],
 
                 {CLIENT_CFG}
                 merge_data: {merge_data},
 
-                {CLIENT_CFG}
+                {IDENTIFIERS_CFG}
                 identifiers: &[{identifiers}],
             }};"#,
             stats = cast_f32(&format!("{stats:?}"))?,

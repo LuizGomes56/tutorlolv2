@@ -175,7 +175,7 @@ impl ItemId {
         }
     }
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(feature = "item-tree")]
     pub const fn builds_into(&self) -> &'static [Self] {
         self.data().builds_into
     }
@@ -224,7 +224,7 @@ impl ItemId {
         }
     }
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub const fn identifiers(&self) -> &'static [types::CtxVar] {
         self.data().identifiers
     }
