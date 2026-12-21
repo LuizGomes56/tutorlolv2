@@ -1,6 +1,6 @@
 [package]
 name = "math"
-version = "0.11.0"
+version = "0.13.0"
 edition.workspace = true
 description = "League of Legends static library that evaluates damages of abilities, passives, items, and runes"
 repository.workspace = true
@@ -20,7 +20,7 @@ identifiers = []
 combos = []
 engine = []
 # Highlighted formula docs in any `codec::Markup`. Does not require yew.
-formula-docs = ["dep:codec", "combos"]
+formula-docs = ["dep:codec", "dep:heck", "combos"]
 # TypeScript declarations of the serde forms, see `math::owned`
 ts = ["serde", "types/ts", "dep:ts-rs"]
 # The owned, JavaScript-friendly API of `math::owned`, exported with wasm-bindgen
@@ -38,6 +38,7 @@ wasm = [
 yew = ["dep:yew", "client-data", "combos", "types/dev", "types/yew"]
 
 [dependencies]
+heck = { workspace = true, optional = true }
 bincode = { workspace = true, default-features = false, features = ["alloc", "derive"], optional = true }
 codec = { workspace = true, optional = true }
 const_sized_bit_set = { version = "0.6", default-features = false }

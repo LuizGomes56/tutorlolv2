@@ -8,7 +8,9 @@
     "files": [
         "*.js",
         "*.d.ts",
-        "pkg/"
+        "pkg/",
+        "pkg-debug/",
+        "debug/"
     ],
     "exports": {
         ".": {
@@ -26,13 +28,28 @@
         "./realtime": {
             "types": "./realtime.d.ts",
             "default": "./realtime.js"
+        },
+        "./debug": {
+            "types": "./debug/index.d.ts",
+            "default": "./debug/index.js"
+        },
+        "./debug/calculator": {
+            "types": "./debug/calculator.d.ts",
+            "default": "./debug/calculator.js"
+        },
+        "./debug/model": {
+            "types": "./debug/model.d.ts",
+            "default": "./debug/model.js"
+        },
+        "./debug/realtime": {
+            "types": "./debug/realtime.d.ts",
+            "default": "./debug/realtime.js"
         }
     },
     "scripts": {
-        "build": "npm run build:cargo && npm run build:bindgen && npm run build:opt",
-        "build:cargo": "cargo build -p math-wasm --profile wasm --target wasm32-unknown-unknown",
-        "build:bindgen": "wasm-bindgen --target web --out-dir pkg ../../../target/wasm32-unknown-unknown/wasm/math_wasm.wasm",
-        "build:opt": "wasm-opt -O4 --strip-debug --strip-producers pkg/math_wasm_bg.wasm -o pkg/math_wasm_bg.wasm"
+        "build": "npm run build:release && npm run build:debug",
+        "build:release": "cargo build -p math-wasm --profile wasm --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir pkg ../../../target/wasm32-unknown-unknown/wasm/math_wasm.wasm && wasm-opt -O4 --strip-debug --strip-producers pkg/math_wasm_bg.wasm -o pkg/math_wasm_bg.wasm",
+        "build:debug": "cargo build -p math-wasm --features formula-docs --profile wasm --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir pkg-debug ../../../target/wasm32-unknown-unknown/wasm/math_wasm.wasm && wasm-opt -O4 --strip-debug --strip-producers pkg-debug/math_wasm_bg.wasm -o pkg-debug/math_wasm_bg.wasm && node scripts/debug.js"
     },
     "devDependencies": {
         "binaryen": "^124.0.0"
@@ -43,6 +60,12 @@
             "deno": "./init-node.js",
             "bun": "./init-node.js",
             "default": "./init-none.js"
+        },
+        "#init-debug": {
+            "node": "./debug/init-node.js",
+            "deno": "./debug/init-node.js",
+            "bun": "./debug/init-node.js",
+            "default": "./debug/init-none.js"
         }
     }
 }

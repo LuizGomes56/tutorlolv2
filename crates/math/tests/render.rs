@@ -32,9 +32,6 @@ fn pack_repr_build() -> MayFail {
     html += "\n";
 
     for champion_id in ChampionId::VARIANTS {
-        html += &champion_id.render_generator().unwrap();
-        html += "\n";
-
         for metadata in champion_id.abilities() {
             html += &champion_id.render_fn(metadata.kind)?;
             html += "\n";
@@ -51,11 +48,6 @@ fn pack_repr_build() -> MayFail {
                 EntityId::Rune(v) => (v.render_fn()?, v.render_global()?),
                 _ => unreachable!(),
             };
-
-            if let Some(generator) = value.render_generator() {
-                html.push_str(&generator);
-                html.push('\n');
-            }
 
             html.push_str(&function);
             html.push('\n');

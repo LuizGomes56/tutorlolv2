@@ -188,6 +188,35 @@ impl Markup for Spans {
     }
 }
 
+/// Plain text, without highlighting
+impl Markup for String {
+    fn push(&mut self, _: Option<Class>, text: &str) {
+        self.push_str(text);
+    }
+
+    fn push_raw(&mut self, text: &str) {
+        self.push_str(text);
+    }
+
+    fn append(&mut self, other: &Self) {
+        self.push_str(other);
+    }
+
+    fn width(&self) -> usize {
+        self.chars().count()
+    }
+
+    fn strip_suffix(&mut self, suffix: &str) -> bool {
+        let found = self.ends_with(suffix);
+
+        if found {
+            self.truncate(self.len() - suffix.len());
+        }
+
+        found
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

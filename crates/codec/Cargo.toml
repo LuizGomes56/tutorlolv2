@@ -4,14 +4,12 @@ version = "0.1.0"
 edition.workspace = true
 
 [features]
-# Building the bytecode: highlights Rust sources with `synoptic`, which needs `std`.
-# Reading and rendering it are `no_std`
-build = ["dep:synoptic"]
+# Building the bytecode, which needs `std`. Reading and rendering it are `no_std`
+build = []
 
 [dependencies]
 heck = { workspace = true }
 strum = { workspace = true, features = ["derive"] }
-synoptic = { version = "2.2.9", optional = true }
 types = { workspace = true, default-features = false, features = ["serde", "bincode"] }
 
 [[test]]

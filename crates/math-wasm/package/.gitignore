@@ -1,3 +1,5 @@
-# Written by wasm-bindgen, see README.md
+# Written by wasm-bindgen and scripts/debug.js, see README.md
 pkg/
+pkg-debug/
+debug/
 node_modules/

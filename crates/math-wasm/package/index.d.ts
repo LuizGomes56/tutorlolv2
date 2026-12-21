@@ -13,6 +13,7 @@ import type {
     Ctx,
     CtxFields,
     CtxVar,
+    FormulaOptions,
     InitInput,
     ItemCtx,
     ItemId,
@@ -64,12 +65,15 @@ type ChampionFields<C extends ChampionId, A> = ChampionId extends C
  * can't write
  */
 export interface Champion<C extends ChampionId = ChampionId>
-    extends Omit<bindings.Champion, "id" | "eval" | "identifiers"> {
+    extends Omit<bindings.Champion, "id" | "eval" | "identifiers" | "formula"> {
     readonly id: C;
     /** The formula of `ability` at `ctx`: raw damage, before resistances and modifiers */
     eval<A extends ChampionAbilities[C]>(ability: A, ctx: CtxFor<ChampionFields<C, A>>): number;
     /** The fields of `Ctx` the formula of `ability` reads */
     identifiers(ability: ChampionAbilities[C]): CtxVar[];
+    // Uncommented in `debug/`, which has the formulas, by scripts/debug.js
+    //debug: /** The formula of `ability` as text, in JavaScript unless `options` says otherwise */
+    //debug: formula(ability: ChampionAbilities[C], options?: FormulaOptions): string;
 }
 
 export declare const Champion: Omit<typeof bindings.Champion, "of" | "eval_ability" | "prototype"> &

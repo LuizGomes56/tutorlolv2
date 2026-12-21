@@ -2,8 +2,7 @@
 use crate::{BuildContext, MayFail, context::run_formatter};
 use codec::{FormulaDbBuilder, FormulaSource};
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, io::ErrorKind, path::Path, process::Command};
-use syn::spanned::Spanned;
+use std::{collections::HashMap, process::Command};
 use types::Tag;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,42 +20,6 @@ pub struct EntityDocs {
     pub index: u16,
     pub variant: String,
     pub formulas: Vec<FormulaDoc>,
-    pub generator: Option<String>,
-}
-
-/// Preserve the original source, including comments, instead of rebuilding tokens.
-pub fn generator_impl(source: &str) -> MayFail<String> {
-    let file = syn::parse_file(source)?;
-
-    let item = file
-        .items
-        .iter()
-        .find(|item| {
-            matches!(item,
-                syn::Item::Impl(item) if item.trait_.as_ref().is_some_and(|(path, _)|
-                    path.segments.last().is_some_and(|s| s.ident == "Generator"))
-            )
-        })
-        .ok_or("Generator source has no generator implementation block")?;
-
-    Ok(source[item.span().byte_range()].to_owned())
-}
-
-pub fn read_generator(root: &Path, tag: Tag, variant: &str) -> MayFail<Option<String>> {
-    use heck::ToSnakeCase;
-
-    let path = root
-        .join(crate::generators::utils::generator_directory(tag))
-        .join(variant.to_snake_case())
-        .with_extension("rs");
-
-    match std::fs::read_to_string(&path) {
-        Ok(source) => generator_impl(&source)
-            .map(Some)
-            .map_err(|e| format!("Invalid generator documentation {path:?}: {e}").into()),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("Unable to read generator documentation {path:?}: {e}").into()),
-    }
 }
 
 impl BuildContext {

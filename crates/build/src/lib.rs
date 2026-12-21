@@ -4,17 +4,16 @@ use crate::{
         MapValueExt, Parser, champions::ChampionParser, items::ItemParser, runes::RuneParser,
     },
     scripts::{
-        batch::{EntityDocs, FormulaDoc, read_generator},
+        batch::{EntityDocs, FormulaDoc},
         finish::{eval_abilities, eval_items_or_runes},
     },
 };
-use codec::{Class, ClassOverride, FormulaDbBuilder, GeneratorDbBuilder};
+use codec::FormulaDbBuilder;
 use heck::ToSnakeCase;
 use rayon::prelude::*;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{collections::BTreeMap, fmt::Write, process::Command, str::FromStr};
-use strum::VariantNames;
-use types::{AbilityName, AttackType, CtxVar, MapMode, Tag};
+use types::{CtxVar, MapMode, Tag};
 use wiki::JsonRead;
 
 pub use context::{BuildContext, project_root};
@@ -115,7 +114,6 @@ impl BuildContext {
                     index: index.try_into()?,
                     variant: (*id).into(),
                     formulas: output.formulas,
-                    generator: read_generator(&self.root, tag, id)?,
                 });
             }
 
@@ -369,13 +367,6 @@ impl BuildContext {
     pub fn build_docs(&self, docs: &mut [EntityDocs], counts: [u16; 3]) -> MayFail {
         self.format_formulas(docs)?;
 
-        let overrides = [AttackType::VARIANTS, AbilityName::VARIANTS]
-            .into_iter()
-            .flatten()
-            .map(|&text| ClassOverride::new(text, Class::Constant))
-            .collect::<Vec<_>>();
-
-        let mut generators = GeneratorDbBuilder::new(counts[0], counts[1], counts[2], &overrides);
         let mut formulas = FormulaDbBuilder::new(
             counts[0],
             counts[1],
@@ -386,25 +377,9 @@ impl BuildContext {
 
         for doc in docs.iter() {
             doc.pack_formulas(&mut formulas)?;
-
-            if let Some(source) = &doc.generator {
-                generators
-                    .push(doc.tag.entity_kind(), doc.index, source)
-                    .map_err(|e| {
-                        format!(
-                            "Packing {} generator {}: {e}",
-                            doc.tag.as_ref(),
-                            doc.variant
-                        )
-                    })?;
-            }
         }
 
         wiki::write(self.out.join("formulas.bin"), formulas.finish()?)?;
-        wiki::write(
-            self.out.join("generator.bin"),
-            generators.finish_with_stats()?.bytes,
-        )?;
 
         // A lossless, inspectable sidecar for tooling; never read back as a build input.
         wiki::write(

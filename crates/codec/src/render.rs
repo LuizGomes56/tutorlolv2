@@ -34,6 +34,18 @@ pub enum Class {
     Bracket3,
 }
 
+/// The language a formula is rendered in
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Language {
+    /// As the generated Rust functions read: `match level { ..8 => 35.0, … }`
+    #[default]
+    Rust,
+    /// An expression that runs where `ctx` is in scope. A `match` becomes a
+    /// `switch` in an arrow function called at once, as a `switch` is not an
+    /// expression: `(() => { switch (true) { case ctx.level < 8: return 35; … } })()`
+    JavaScript,
+}
+
 impl Class {
     pub const fn bracket(depth: usize) -> Self {
         match depth % 3 {
@@ -301,7 +313,9 @@ impl<'a> FormulaDb<'a> {
         FR: FnMut(u8) -> FnBuilder,
     {
         let mut emit = |out: &mut String, _: Option<Class>, text: &str| out.push_str(text);
+
         self.render_formula(
+            Language::Rust,
             formula_id,
             &mut ctx_name,
             &mut map_name,
@@ -330,6 +344,32 @@ impl<'a> FormulaDb<'a> {
     pub fn render_formula_markup<M, FC, FM, FR>(
         &self,
         formula_id: u16,
+        ctx_name: FC,
+        map_name: FM,
+        local_ref_name: FR,
+    ) -> Result<M, Error>
+    where
+        M: Markup,
+        FC: FnMut(u8) -> String,
+        FM: FnMut(u8) -> String,
+        FR: FnMut(u8) -> FnBuilder,
+    {
+        self.render_formula_in(
+            Language::Rust,
+            formula_id,
+            ctx_name,
+            map_name,
+            local_ref_name,
+        )
+    }
+
+    /// Renders a formula in `language` into any [`Markup`]. In JavaScript, a
+    /// formula another one refers to is written `fn_struct.fn_type(ctx)`, so
+    /// `local_ref_name` gives the names of the functions there
+    pub fn render_formula_in<M, FC, FM, FR>(
+        &self,
+        language: Language,
+        formula_id: u16,
         mut ctx_name: FC,
         mut map_name: FM,
         mut local_ref_name: FR,
@@ -343,18 +383,22 @@ impl<'a> FormulaDb<'a> {
         let mut markup = M::default();
         // The renderer threads a `String` through; this sink ignores it and writes `markup`.
         let mut emit = |_: &mut String, class: Option<Class>, text: &str| markup.push(class, text);
+
         self.render_formula(
+            language,
             formula_id,
             &mut ctx_name,
             &mut map_name,
             &mut local_ref_name,
             &mut emit,
         )?;
+
         Ok(markup)
     }
 
     fn render_formula(
         &self,
+        language: Language,
         formula_id: u16,
         ctx_name: &mut dyn FnMut(u8) -> String,
         map_name: &mut dyn FnMut(u8) -> String,
@@ -376,6 +420,9 @@ impl<'a> FormulaDb<'a> {
             emit,
             bracket_stack: Vec::new(),
             axis_scope: false,
+            language,
+            silent: false,
+            extra_indent: 0,
         };
 
         renderer.expr(&mut cursor, &mut out)?;
@@ -496,10 +543,25 @@ struct FormulaRenderer<'db, 'bytes, 'cb> {
     emit: &'cb mut dyn FnMut(&mut String, Option<Class>, &str),
     bracket_stack: Vec<Class>,
     axis_scope: bool,
+    language: Language,
+    /// Reads without writing, to look ahead at the patterns of a match
+    silent: bool,
+    /// Added to every indent, as a JavaScript `switch` nests deeper than a `match`
+    extra_indent: u8,
 }
 
 impl FormulaRenderer<'_, '_, '_> {
     fn expr(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        match self.language {
+            Language::Rust => self.rust_expr(cursor, out),
+            Language::JavaScript => self.js_expr(cursor, out),
+        }
+    }
+
+    /// An expression as Rust writes it. The operands of numbers, groups,
+    /// negations and binary operators go through [`Self::expr`], so JavaScript
+    /// renders those through here too
+    fn rust_expr(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
         let opcode = cursor.u8()?;
         match opcode {
             OP_NUM_U8 => {
@@ -656,42 +718,53 @@ impl FormulaRenderer<'_, '_, '_> {
                 self.expr(cursor, out)?;
             }
             OP_BIN_BASE..=OP_BIN_MAX => {
-                let operator = match opcode & 0x03 {
-                    0 => "+",
-                    1 => "-",
-                    2 => "*",
-                    3 => "/",
-                    _ => unreachable!(),
-                };
-
-                let break_kind = (opcode >> 2) & 0x03;
-                let indent = if break_kind == 0 { 0 } else { cursor.u8()? };
-                self.expr(cursor, out)?;
-
-                match break_kind {
-                    0 => {
-                        self.raw(out, " ");
-                        self.raw(out, operator);
-                        self.raw(out, " ");
-                    }
-                    1 => {
-                        self.raw(out, "\n");
-                        self.indent(out, indent);
-                        self.raw(out, operator);
-                        self.raw(out, " ");
-                    }
-                    2 => {
-                        self.raw(out, " ");
-                        self.raw(out, operator);
-                        self.raw(out, "\n");
-                        self.indent(out, indent);
-                    }
-                    _ => return Err(Error::Corrupt("reserved binary break kind")),
-                }
-                self.expr(cursor, out)?;
+                cursor.pos -= 1;
+                self.binary(cursor, out)?;
             }
             _ => return Err(Error::Corrupt("unknown expression opcode")),
         }
+        Ok(())
+    }
+
+    fn binary(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        let opcode = cursor.u8()?;
+
+        let operator = match opcode & 0x03 {
+            0 => "+",
+            1 => "-",
+            2 => "*",
+            3 => "/",
+            _ => unreachable!(),
+        };
+
+        let break_kind = (opcode >> 2) & 0x03;
+        let indent = if break_kind == 0 { 0 } else { cursor.u8()? };
+
+        self.expr(cursor, out)?;
+
+        match break_kind {
+            0 => {
+                self.raw(out, " ");
+                self.raw(out, operator);
+                self.raw(out, " ");
+            }
+            1 => {
+                self.raw(out, "\n");
+                self.indent(out, indent);
+                self.raw(out, operator);
+                self.raw(out, " ");
+            }
+            2 => {
+                self.raw(out, " ");
+                self.raw(out, operator);
+                self.raw(out, "\n");
+                self.indent(out, indent);
+            }
+            _ => return Err(Error::Corrupt("reserved binary break kind")),
+        }
+
+        self.expr(cursor, out)?;
+
         Ok(())
     }
 
@@ -1001,11 +1074,15 @@ impl FormulaRenderer<'_, '_, '_> {
     }
 
     fn styled(&mut self, out: &mut String, class: Class, text: &str) {
-        (self.emit)(out, Some(class), text);
+        if !self.silent {
+            (self.emit)(out, Some(class), text);
+        }
     }
 
     fn raw(&mut self, out: &mut String, text: &str) {
-        (self.emit)(out, None, text);
+        if !self.silent {
+            (self.emit)(out, None, text);
+        }
     }
 
     fn open_bracket(&mut self, out: &mut String, text: &str) {
@@ -1021,7 +1098,7 @@ impl FormulaRenderer<'_, '_, '_> {
     }
 
     fn indent(&mut self, out: &mut String, units: u8) {
-        for _ in 0..units as usize * 2 {
+        for _ in 0..(units as usize + self.extra_indent as usize) * 2 {
             self.raw(out, " ");
         }
     }
@@ -1031,6 +1108,478 @@ impl FormulaRenderer<'_, '_, '_> {
     }
 }
 
+/// A match in JavaScript: its subject, and whether every pattern is one value,
+/// so that `switch (subject)` can list them as they are
+struct JsSubject {
+    name: String,
+    /// `as u8` in Rust
+    cast: bool,
+    exact: bool,
+}
+
+impl FormulaRenderer<'_, '_, '_> {
+    fn js_expr(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        let opcode = cursor.u8()?;
+
+        match opcode {
+            OP_AXIS => {
+                if !self.axis_scope {
+                    return Err(Error::Corrupt("axis outside numeric table"));
+                }
+
+                self.styled(out, Class::Variable, "axis");
+            }
+            OP_MAX | OP_MAX_ZERO => {
+                self.styled(out, Class::Type, "Math");
+                self.raw(out, ".");
+                self.styled(out, Class::Function, "max");
+                self.open_bracket(out, "(");
+
+                // Rust groups the receiver of `.max`, an argument here
+                if cursor.bytes.get(cursor.pos) == Some(&OP_GROUP) {
+                    cursor.pos += 1;
+                }
+
+                self.expr(cursor, out)?;
+                self.raw(out, ", ");
+
+                match opcode {
+                    OP_MAX => self.expr(cursor, out)?,
+                    _ => self.styled(out, Class::Number, "0"),
+                }
+
+                self.close_bracket(out, ")");
+            }
+            OP_NUMERIC_TABLE => {
+                if self.axis_scope {
+                    return Err(Error::Corrupt("nested numeric table"));
+                }
+
+                let count = cursor.u8()?;
+
+                self.js_open_closure(out);
+                self.styled(out, Class::Keyword, "const");
+                self.raw(out, " ");
+                self.styled(out, Class::Variable, "axis");
+                self.raw(out, " = ");
+                self.expr(cursor, out)?;
+                self.raw(out, "; ");
+                self.axis_scope = true;
+
+                for _ in 0..count {
+                    self.styled(out, Class::Control, "if");
+                    self.raw(out, " ");
+                    self.open_bracket(out, "(");
+                    self.styled(out, Class::Variable, "axis");
+                    self.raw(out, " < ");
+                    self.expr(cursor, out)?;
+                    self.close_bracket(out, ")");
+                    self.raw(out, " ");
+                    self.js_return(cursor, out)?;
+                    self.raw(out, " ");
+                }
+
+                self.js_return(cursor, out)?;
+                self.axis_scope = false;
+                self.js_close_closure(out);
+            }
+            OP_CTX => {
+                let name = (self.ctx_name)(cursor.u8()?);
+                self.js_ctx(out, &name);
+            }
+            OP_REF_LOCAL => {
+                let fn_builder = (self.local_ref_name)(cursor.u8()?);
+                self.styled(out, Class::Variable, &fn_builder.fn_struct);
+                self.raw(out, ".");
+                self.styled(out, Class::Function, &fn_builder.fn_type);
+                self.open_bracket(out, "(");
+                self.styled(out, Class::Variable, "ctx");
+                self.close_bracket(out, ")");
+            }
+            OP_MATCH_INLINE | OP_MATCH_BLOCK => {
+                let id = cursor.u8()?;
+                let layout = self.layout(opcode == OP_MATCH_BLOCK, cursor)?;
+                let bytes = self.db.match_bytes(id)?;
+                let mut arms = Cursor::new(bytes);
+                let ctx = arms.u8()?;
+                let flags = arms.u8()?;
+                let count = arms.u8()?;
+                let subject = self.js_scan(ctx, flags & 1 != 0, count, arms, false)?;
+
+                self.js_switch(&subject, count, layout, &mut arms, out, false)?;
+
+                if !arms.is_eof() {
+                    return Err(Error::Corrupt("match has trailing bytes"));
+                }
+            }
+            OP_EXPR_MATCH_INLINE | OP_EXPR_MATCH_BLOCK => {
+                let layout = self.layout(opcode == OP_EXPR_MATCH_BLOCK, cursor)?;
+                let ctx = cursor.u8()?;
+                let flags = cursor.u8()?;
+
+                if flags > 1 {
+                    return Err(Error::Corrupt("unknown expression match flags"));
+                }
+
+                let count = cursor.u8()?;
+
+                if count == 0 {
+                    return Err(Error::Corrupt("empty expression match"));
+                }
+
+                let subject = self.js_scan(ctx, flags == 1, count, *cursor, true)?;
+
+                self.js_switch(&subject, count, layout, cursor, out, true)?;
+            }
+            OP_MAP_MATCH_INLINE | OP_MAP_MATCH_BLOCK => {
+                let layout = self.layout(opcode == OP_MAP_MATCH_BLOCK, cursor)?;
+                let count = cursor.u8()?;
+
+                self.js_open_switch(out, layout, |this, out| this.js_ctx(out, "map"));
+
+                for index in 0..=count {
+                    self.js_case_start(out, layout);
+
+                    if index < count {
+                        let name = (self.map_name)(cursor.u8()?);
+
+                        self.styled(out, Class::Control, "case");
+                        self.raw(out, " ");
+                        self.styled(out, Class::String, &format!("\"{name}\""));
+                        self.raw(out, ": ");
+                    } else {
+                        self.styled(out, Class::Control, "default");
+                        self.raw(out, ": ");
+                    }
+
+                    self.js_arm_body(cursor, out)?;
+                }
+
+                self.js_close_switch(out, layout);
+            }
+            // A match is a call here, which needs no parentheses
+            OP_GROUP
+                if matches!(
+                    cursor.bytes.get(cursor.pos),
+                    Some(
+                        &(OP_MATCH_INLINE
+                            | OP_MATCH_BLOCK
+                            | OP_EXPR_MATCH_INLINE
+                            | OP_EXPR_MATCH_BLOCK
+                            | OP_MAP_MATCH_INLINE
+                            | OP_MAP_MATCH_BLOCK)
+                    )
+                ) =>
+            {
+                self.expr(cursor, out)?;
+            }
+            // The rest reads the same in both languages
+            _ => {
+                cursor.pos -= 1;
+                self.rust_expr(cursor, out)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn layout(&mut self, block: bool, cursor: &mut Cursor<'_>) -> Result<MatchRenderLayout, Error> {
+        Ok(match block {
+            true => MatchRenderLayout::Block {
+                arm_indent_units: cursor.u8()?,
+                close_indent_units: cursor.u8()?,
+            },
+            false => MatchRenderLayout::Inline,
+        })
+    }
+
+    /// `ctx.name`, as every variable is a field of the context in JavaScript
+    fn js_ctx(&mut self, out: &mut String, name: &str) {
+        self.styled(out, Class::Variable, "ctx");
+        self.raw(out, ".");
+        self.styled(out, Class::Variable, name);
+    }
+
+    /// Reads the patterns ahead, without writing them
+    fn js_scan(
+        &mut self,
+        ctx: u8,
+        cast: bool,
+        count: u8,
+        mut cursor: Cursor<'_>,
+        expression_arms: bool,
+    ) -> Result<JsSubject, Error> {
+        let name = (self.ctx_name)(ctx);
+        let silent = core::mem::replace(&mut self.silent, true);
+        let mut exact = true;
+        let mut scratch = String::new();
+        let mut result = Ok(());
+
+        for _ in 0..count {
+            let pattern = match cursor.u8() {
+                Ok(pattern) => pattern,
+                Err(error) => {
+                    result = Err(error);
+                    break;
+                }
+            };
+
+            exact &= pattern == 0;
+            result = self
+                .render_pattern(&mut cursor, &mut scratch, pattern)
+                .and_then(|_| match expression_arms {
+                    true => self.js_skip_arm(&mut cursor, &mut scratch),
+                    false => self.render_encoded_number(&mut cursor, &mut scratch),
+                });
+
+            if result.is_err() {
+                break;
+            }
+        }
+
+        self.silent = silent;
+        result?;
+
+        Ok(JsSubject { name, cast, exact })
+    }
+
+    fn js_skip_arm(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        match cursor.u8()? {
+            0 | 2 => self.expr(cursor, out),
+            1 => {
+                cursor.u8()?;
+                cursor.u8()?;
+                self.expr(cursor, out)
+            }
+            _ => Err(Error::Corrupt("unknown expression arm body")),
+        }
+    }
+
+    fn js_switch(
+        &mut self,
+        subject: &JsSubject,
+        count: u8,
+        layout: MatchRenderLayout,
+        cursor: &mut Cursor<'_>,
+        out: &mut String,
+        expression_arms: bool,
+    ) -> Result<(), Error> {
+        self.js_open_switch(out, layout, |this, out| match subject.exact {
+            true => this.js_subject(out, subject),
+            false => this.styled(out, Class::Boolean, "true"),
+        });
+
+        for index in 0..count {
+            let pattern = cursor.u8()?;
+
+            self.js_case_start(out, layout);
+            self.styled(out, Class::Control, "case");
+            self.raw(out, " ");
+            self.js_pattern(cursor, out, pattern, subject)?;
+            self.raw(out, ": ");
+
+            // The patterns cover every value only in Rust, where the subject
+            // is an integer: the last arm takes the rest
+            if index + 1 == count {
+                self.styled(out, Class::Control, "default");
+                self.raw(out, ": ");
+            }
+
+            match expression_arms {
+                true => self.js_arm_body(cursor, out)?,
+                false => {
+                    self.styled(out, Class::Control, "return");
+                    self.raw(out, " ");
+                    self.render_encoded_number(cursor, out)?;
+                    self.raw(out, ";");
+                }
+            }
+        }
+
+        self.js_close_switch(out, layout);
+
+        Ok(())
+    }
+
+    /// `ctx.name`, or `Math.trunc(ctx.name)` for `name as u8`
+    fn js_subject(&mut self, out: &mut String, subject: &JsSubject) {
+        if !subject.cast {
+            return self.js_ctx(out, &subject.name);
+        }
+
+        self.styled(out, Class::Type, "Math");
+        self.raw(out, ".");
+        self.styled(out, Class::Function, "trunc");
+        self.open_bracket(out, "(");
+        self.js_ctx(out, &subject.name);
+        self.close_bracket(out, ")");
+    }
+
+    fn js_pattern(
+        &mut self,
+        cursor: &mut Cursor<'_>,
+        out: &mut String,
+        pattern: u8,
+        subject: &JsSubject,
+    ) -> Result<(), Error> {
+        if subject.exact {
+            return self.render_pattern(cursor, out, pattern);
+        }
+
+        let bound = |this: &mut Self, out: &mut String, operator: &str, value: u8| {
+            this.js_subject(out, subject);
+            this.raw(out, operator);
+            this.styled(out, Class::Number, &value.to_string());
+        };
+
+        match pattern {
+            0 => bound(self, out, " === ", cursor.u8()?),
+            1 => bound(self, out, " < ", cursor.u8()?),
+            2 => bound(self, out, " <= ", cursor.u8()?),
+            3 | 4 => {
+                let start = cursor.u8()?;
+                let end = cursor.u8()?;
+
+                bound(self, out, " >= ", start);
+                self.raw(out, " && ");
+                bound(self, out, if pattern == 3 { " < " } else { " <= " }, end);
+            }
+            5 => bound(self, out, " >= ", cursor.u8()?),
+            _ => return Err(Error::Corrupt("unknown match pattern")),
+        }
+
+        Ok(())
+    }
+
+    /// `return body;`, whatever the layout of the arm in Rust
+    fn js_arm_body(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        match cursor.u8()? {
+            0 | 2 => {}
+            1 => {
+                cursor.u8()?;
+                cursor.u8()?;
+            }
+            _ => return Err(Error::Corrupt("unknown expression arm body")),
+        }
+
+        self.styled(out, Class::Control, "return");
+        self.raw(out, " ");
+        self.expr(cursor, out)?;
+        self.raw(out, ";");
+
+        Ok(())
+    }
+
+    fn js_return(&mut self, cursor: &mut Cursor<'_>, out: &mut String) -> Result<(), Error> {
+        self.styled(out, Class::Control, "return");
+        self.raw(out, " ");
+        self.expr(cursor, out)?;
+        self.raw(out, ";");
+
+        Ok(())
+    }
+
+    fn js_open_closure(&mut self, out: &mut String) {
+        self.open_bracket(out, "(");
+        self.open_bracket(out, "(");
+        self.close_bracket(out, ")");
+        self.raw(out, " => ");
+        self.open_bracket(out, "{");
+        self.raw(out, " ");
+    }
+
+    fn js_close_closure(&mut self, out: &mut String) {
+        self.raw(out, " ");
+        self.close_bracket(out, "}");
+        self.close_bracket(out, ")");
+        self.open_bracket(out, "(");
+        self.close_bracket(out, ")");
+    }
+
+    /// `(() => { switch (subject) {`, with the cases one per line in a block
+    fn js_open_switch(
+        &mut self,
+        out: &mut String,
+        layout: MatchRenderLayout,
+        subject: impl FnOnce(&mut Self, &mut String),
+    ) {
+        self.open_bracket(out, "(");
+        self.open_bracket(out, "(");
+        self.close_bracket(out, ")");
+        self.raw(out, " => ");
+        self.open_bracket(out, "{");
+
+        match layout {
+            MatchRenderLayout::Inline => self.raw(out, " "),
+            MatchRenderLayout::Block {
+                close_indent_units, ..
+            } => {
+                self.raw(out, "\n");
+                self.indent(out, close_indent_units + 1);
+            }
+        }
+
+        self.styled(out, Class::Control, "switch");
+        self.raw(out, " ");
+        self.open_bracket(out, "(");
+        subject(self, out);
+        self.close_bracket(out, ")");
+        self.raw(out, " ");
+        self.open_bracket(out, "{");
+
+        // The cases sit a level deeper than the arms of the match
+        if let MatchRenderLayout::Block {
+            arm_indent_units,
+            close_indent_units,
+        } = layout
+        {
+            let case = close_indent_units + 2;
+            self.extra_indent += case.saturating_sub(arm_indent_units);
+        }
+    }
+
+    fn js_case_start(&mut self, out: &mut String, layout: MatchRenderLayout) {
+        match layout {
+            MatchRenderLayout::Inline => self.raw(out, " "),
+            MatchRenderLayout::Block {
+                arm_indent_units, ..
+            } => {
+                self.raw(out, "\n");
+                self.indent(out, arm_indent_units);
+            }
+        }
+    }
+
+    fn js_close_switch(&mut self, out: &mut String, layout: MatchRenderLayout) {
+        match layout {
+            MatchRenderLayout::Inline => {
+                self.raw(out, " ");
+                self.close_bracket(out, "}");
+                self.raw(out, " ");
+            }
+            MatchRenderLayout::Block {
+                arm_indent_units,
+                close_indent_units,
+            } => {
+                let case = close_indent_units + 2;
+                self.extra_indent -= case.saturating_sub(arm_indent_units);
+
+                self.raw(out, "\n");
+                self.indent(out, close_indent_units + 1);
+                self.close_bracket(out, "}");
+                self.raw(out, "\n");
+                self.indent(out, close_indent_units);
+            }
+        }
+
+        self.close_bracket(out, "}");
+        self.close_bracket(out, ")");
+        self.open_bracket(out, "(");
+        self.close_bracket(out, ")");
+    }
+}
+
+#[derive(Clone, Copy)]
 struct Cursor<'a> {
     bytes: &'a [u8],
     pos: usize,

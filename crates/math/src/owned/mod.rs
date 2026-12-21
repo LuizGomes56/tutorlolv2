@@ -7,6 +7,8 @@
 //! classes wrapping an owned copy.
 
 pub mod calculator;
+#[cfg(feature = "formula-docs")]
+pub mod docs;
 pub mod error;
 pub mod formulas;
 pub mod ids;
@@ -74,6 +76,36 @@ pub fn ctx(
     #[wasm_bindgen(unchecked_param_type = "Partial<CtxFields>")] fields: JsValue,
 ) -> Result<JsValue, error::Error> {
     to_js(&ctx_from_js(fields)?)
+}
+
+/// Every variable a formula reads, by its name in snake case, as `bonus_ad`,
+/// with `map`, the mode of the map. A formula in JavaScript runs with this as
+/// its `ctx`, and the derived values here, as `bonus_ad`, are those `eval` reads
+#[wasm_bindgen(unchecked_return_type = "CtxVariables")]
+pub fn ctx_variables(
+    #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
+) -> Result<JsValue, error::Error> {
+    to_js(&CtxVariables(ctx_from_js(ctx)?))
+}
+
+/// Writes every variable of a context as a field, see [`ctx_variables`]
+struct CtxVariables(types::Ctx);
+
+impl serde::Serialize for CtxVariables {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        use strum::VariantArray;
+
+        let vars = types::CtxVar::VARIANTS;
+        let mut object = serializer.serialize_struct("CtxVariables", vars.len() + 1)?;
+
+        for var in vars {
+            object.serialize_field(var.to_snake_case(), &self.0.get(*var))?;
+        }
+
+        object.serialize_field("map", &self.0.map)?;
+        object.end()
+    }
 }
 
 /// Writes `value` as a plain JavaScript object. A `None` inside it is `null`, as

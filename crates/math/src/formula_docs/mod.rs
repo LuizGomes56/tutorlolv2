@@ -7,50 +7,13 @@ use alloc::{
     boxed::Box,
     string::{String, ToString},
 };
-use codec::{DamageSlot, FormulaDb, GeneratorDb, Html, Markup, render::FnBuilder};
+use codec::{DamageSlot, FormulaDb, Html, Language, Markup, render::FnBuilder};
+use heck::ToSnakeCase;
 
 pub type MayFail<T = ()> = Result<T, Box<dyn core::error::Error>>;
 
 static PACKED_FORMULAS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/formulas.bin"));
-static PACKED_GENERATORS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/generator.bin"));
 
-#[derive(Clone, Copy)]
-pub struct GeneratorRenderer {
-    db: GeneratorDb<'static>,
-}
-
-impl GeneratorRenderer {
-    pub const fn new() -> Self {
-        Self {
-            db: match GeneratorDb::new(PACKED_GENERATORS) {
-                Ok(db) => db,
-                Err(_) => panic!("invalid embedded generator database"),
-            },
-        }
-    }
-
-    pub fn render<T: CastId>(&self, value: T) -> Option<String> {
-        self.render_markup::<Html, T>(value).map(Html::into_string)
-    }
-
-    pub fn render_markup<M: Markup, T: CastId>(&self, value: T) -> Option<M> {
-        let index = value.index();
-
-        unsafe {
-            self.db
-                .render_markup(T::KIND, index as _)
-                .unwrap_unchecked()
-        }
-    }
-}
-
-impl Default for GeneratorRenderer {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-pub static GENERATOR_RENDERER: GeneratorRenderer = GeneratorRenderer::new();
 pub static FORMULA_RENDERER: FormulaRenderer = FormulaRenderer::new();
 
 #[derive(Clone, Copy)]
@@ -78,6 +41,18 @@ impl FormulaRenderer {
         champion: ChampionId,
         ability_id: AbilityId,
     ) -> MayFail<M> {
+        self.champion_formula_in(Language::Rust, champion, ability_id)
+    }
+
+    /// The formula of `ability_id` in `language`. In JavaScript, the other
+    /// formulas it calls are named as the generated Rust functions are, such as
+    /// `aatrox.q1max(ctx)`
+    pub fn champion_formula_in<M: Markup>(
+        &self,
+        language: Language,
+        champion: ChampionId,
+        ability_id: AbilityId,
+    ) -> MayFail<M> {
         let local = champion
             .index_of_ability(ability_id)
             .ok_or("Unable to locate ability_id")? as u8;
@@ -87,17 +62,28 @@ impl FormulaRenderer {
             .champion_formula_id(champion as _, local)
             .ok_or("Unable to locate formula_id")?;
 
-        Ok(self
-            .db
-            .render_formula_markup(formula_id, Self::ctx_name, Self::map_name, |local| {
+        Ok(self.db.render_formula_in(
+            language,
+            formula_id,
+            Self::ctx_name,
+            Self::map_name,
+            |local| {
                 let ability = &champion.abilities()[local as usize].kind;
 
-                FnBuilder {
-                    fn_struct: champion.debug().to_string(),
-                    fn_type: ability.as_char().to_string(),
-                    fn_tag: <&str>::from(ability.ability_name()).to_string(),
+                match language {
+                    Language::Rust => FnBuilder {
+                        fn_struct: champion.debug().to_string(),
+                        fn_type: ability.as_char().to_string(),
+                        fn_tag: <&str>::from(ability.ability_name()).to_string(),
+                    },
+                    Language::JavaScript => FnBuilder {
+                        fn_struct: champion.debug().to_snake_case(),
+                        fn_type: ability.to_string().to_lowercase(),
+                        fn_tag: String::new(),
+                    },
                 }
-            })?)
+            },
+        )?)
     }
 
     pub fn cast_id_formula<T: CastId>(&self, id: T, slot: DamageSlot) -> MayFail<String> {
@@ -110,6 +96,17 @@ impl FormulaRenderer {
         id: T,
         slot: DamageSlot,
     ) -> MayFail<M> {
+        self.cast_id_formula_in(Language::Rust, id, slot)
+    }
+
+    /// The formula of an item or rune in `language`. In JavaScript, the other
+    /// formulas it calls are named by their slot, such as `ludens_echo.ranged_max(ctx)`
+    pub fn cast_id_formula_in<M: Markup, T: CastId>(
+        &self,
+        language: Language,
+        id: T,
+        slot: DamageSlot,
+    ) -> MayFail<M> {
         let formula_id = self
             .db
             .item_or_rune_formula_id(T::KIND, id.index() as _, slot)
@@ -117,9 +114,12 @@ impl FormulaRenderer {
 
         let fn_struct = id.debug();
 
-        Ok(self
-            .db
-            .render_formula_markup(formula_id, Self::ctx_name, Self::map_name, |local| {
+        Ok(self.db.render_formula_in(
+            language,
+            formula_id,
+            Self::ctx_name,
+            Self::map_name,
+            |local| {
                 let (fn_type, fn_tag) = match DamageSlot::from_u8(local) {
                     Some(DamageSlot::MeleeMin) => ("Melee", "Min"),
                     Some(DamageSlot::MeleeMax) => ("Melee", "Max"),
@@ -128,12 +128,20 @@ impl FormulaRenderer {
                     None => ("Type", "Tag"),
                 };
 
-                FnBuilder {
-                    fn_struct: fn_struct.to_string(),
-                    fn_type: fn_type.to_string(),
-                    fn_tag: fn_tag.to_string(),
+                match language {
+                    Language::Rust => FnBuilder {
+                        fn_struct: fn_struct.to_string(),
+                        fn_type: fn_type.to_string(),
+                        fn_tag: fn_tag.to_string(),
+                    },
+                    Language::JavaScript => FnBuilder {
+                        fn_struct: fn_struct.to_snake_case(),
+                        fn_type: alloc::format!("{fn_type}_{fn_tag}").to_lowercase(),
+                        fn_tag: String::new(),
+                    },
                 }
-            })?)
+            },
+        )?)
     }
 
     /// Name of a mode of a map match, as `Aram`
@@ -149,7 +157,7 @@ impl FormulaRenderer {
             .to_owned()
     }
 
-    const fn damage_slot(attack_type: AttackType, damage_index: DamageIndex) -> DamageSlot {
+    pub const fn damage_slot(attack_type: AttackType, damage_index: DamageIndex) -> DamageSlot {
         DamageSlot::from_u8(2 * attack_type as u8 + damage_index as u8).unwrap()
     }
 }

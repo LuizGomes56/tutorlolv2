@@ -67,8 +67,10 @@ impl Declarations {
         declarations.visit::<math::CtxFields>();
         declarations.visit::<math::CtxVar>();
         declarations.visit::<math::ComboElement>();
+        declarations.visit::<math::owned::docs::FormulaOptions>();
         declarations.champion_abilities();
         declarations.ctx_fields();
+        declarations.ctx_variables();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }
@@ -104,6 +106,25 @@ impl Declarations {
 }
 
 impl Declarations {
+    /// The object `ctx_variables` returns: every `CtxVar` by its name in snake
+    /// case, and the mode of the map
+    fn ctx_variables(&mut self) {
+        use strum::VariantArray;
+
+        let fields = math::CtxVar::VARIANTS
+            .iter()
+            .map(|var| format!("    {}: number;\n", var.to_snake_case()))
+            .collect::<String>();
+
+        self.declared.insert(
+            "CtxVariables".into(),
+            format!(
+                "/** Every variable a formula reads, as `ctx_variables` gives them */\n\
+                 export type CtxVariables = {{\n{fields}    map: MapMode;\n}};\n\n"
+            ),
+        );
+    }
+
     /// The fields of `CtxFields` each formula reads, so that TypeScript asks for
     /// them in `eval`: by champion and ability, by item and by rune
     fn ctx_fields(&mut self) {

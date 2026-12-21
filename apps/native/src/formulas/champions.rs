@@ -17,7 +17,7 @@ use gpui::{
     Context, Div, Entity, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, prelude::*, px, rgb,
 };
-use math::{CastId, ChampionId, Position};
+use math::{ChampionId, Position};
 use strum::VariantArray;
 
 /// `table tr { height: 48px }`.
@@ -28,7 +28,6 @@ pub struct ChampionFormulas {
     selector: Entity<Selector<ChampionId>>,
     global: Highlighted,
     functions: Vec<Highlighted>,
-    generator: Option<Highlighted>,
     _selected: Subscription,
 }
 
@@ -47,7 +46,6 @@ impl ChampionFormulas {
             selector,
             global: Highlighted::plain(""),
             functions: Vec::new(),
-            generator: None,
             _selected: selected,
         };
 
@@ -63,10 +61,6 @@ impl ChampionFormulas {
             .iter()
             .map(|meta| champion.render_fn_markup::<Spans>(meta.kind).into())
             .collect();
-
-        self.generator = champion
-            .render_generator_markup::<Spans>()
-            .map(|spans| Highlighted::new(&spans));
     }
 
     /// The "Recommended items and runes per position" table.
@@ -191,7 +185,5 @@ impl Render for ChampionFormulas {
             .child(h2("Abilities virtual definiton"))
             .child(h2("Internal ability functions"))
             .children(self.functions.iter().cloned().map(Code))
-            .child(h2("Champion generator implementation"))
-            .children(self.generator.clone().map(Code))
     }
 }

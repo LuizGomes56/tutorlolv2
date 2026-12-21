@@ -541,6 +541,63 @@ flags: CtxFlags, };
  */
 export type CtxVar = "AbilityPower" | "Armor" | "ArmorPenetrationFlat" | "AttackDamage" | "AttackSpeed" | "BaseAd" | "BaseArmor" | "BaseAttackSpeed" | "BaseHealth" | "BaseMagicResist" | "BaseMana" | "BonusMoveSpeed" | "CurrentHealth" | "CurrentMana" | "Level" | "MagicPenetrationFlat" | "MagicResist" | "MaxHealth" | "MaxMana" | "Stacks" | "ArmorPenetrationPercent" | "CritChance" | "CritDamage" | "MagicPenetrationPercent" | "EnemyArmor" | "EnemyBonusHealth" | "EnemyCurrentHealth" | "EnemyMagicResist" | "EnemyMaxHealth" | "AdaptiveDamage" | "BonusAd" | "BonusArmor" | "BonusAttackSpeed" | "BonusHealth" | "BonusMagicResist" | "BonusMana" | "ELevel" | "EnemyMissingHealthFlat" | "LifeSteal" | "MagicMultiplier" | "MissingHealthRatio" | "PhysicalMultiplier" | "QLevel" | "RLevel" | "RanduinEffect" | "RocksolidEffect" | "SteelcapsEffect" | "Unknown" | "WLevel" | "BonusAttackSpeedRatio" | "TrueMultiplier" | "InfinityEdge";
 
+/** Every variable a formula reads, as `ctx_variables` gives them */
+export type CtxVariables = {
+    ability_power: number;
+    armor: number;
+    armor_penetration_flat: number;
+    attack_damage: number;
+    attack_speed: number;
+    base_ad: number;
+    base_armor: number;
+    base_attack_speed: number;
+    base_health: number;
+    base_magic_resist: number;
+    base_mana: number;
+    bonus_move_speed: number;
+    current_health: number;
+    current_mana: number;
+    level: number;
+    magic_penetration_flat: number;
+    magic_resist: number;
+    max_health: number;
+    max_mana: number;
+    stacks: number;
+    armor_penetration_percent: number;
+    crit_chance: number;
+    crit_damage: number;
+    magic_penetration_percent: number;
+    enemy_armor: number;
+    enemy_bonus_health: number;
+    enemy_current_health: number;
+    enemy_magic_resist: number;
+    enemy_max_health: number;
+    adaptive_damage: number;
+    bonus_ad: number;
+    bonus_armor: number;
+    bonus_attack_speed: number;
+    bonus_health: number;
+    bonus_magic_resist: number;
+    bonus_mana: number;
+    e_level: number;
+    enemy_missing_health_flat: number;
+    life_steal: number;
+    magic_multiplier: number;
+    missing_health_ratio: number;
+    physical_multiplier: number;
+    q_level: number;
+    r_level: number;
+    randuin_effect: number;
+    rocksolid_effect: number;
+    steelcaps_effect: number;
+    unknown: number;
+    w_level: number;
+    bonus_attack_speed_ratio: number;
+    true_multiplier: number;
+    infinity_edge: number;
+    map: MapMode;
+};
+
 export type CurrentPlayer = { riot_id: string, base_stats: BasicStats, bonus_stats: BasicStats, current_stats: PlayerStats, level: number, team: Team, adaptive_type: AdaptiveType, position: Position, champion_id: ChampionId, game_map: GameMap, };
 
 export type DamageLayout = { abilities: number, items: number, runes: number, 
@@ -621,6 +678,27 @@ export type EnemyStats = { armor: number, current_health: number, magic_resist: 
  * to keep the context in two cache lines
  */
 export type Fixed = number;
+
+export type FormulaLanguage = "JavaScript" | "Rust";
+
+/**
+ * How [`Champion::formula`] and the others write a formula
+ */
+export type FormulaOptions = { 
+/**
+ * `"JavaScript"` unless given. A formula in JavaScript is an expression
+ * that reads its variables from `ctx`, as `ctx_variables` gives them, and
+ * calls the formulas it refers to as `aatrox.q1max(ctx)`
+ */
+language?: FormulaLanguage, 
+/**
+ * Highlighted HTML, a `<span class="C{n}">` around each token, rather than text
+ */
+html?: boolean, 
+/**
+ * For an item or a rune: the maximum damage rather than the minimum
+ */
+max?: boolean, };
 
 /**
  * All possible maps and codes that can be played. Most of them are
