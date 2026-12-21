@@ -18,3 +18,6 @@ export type ComboView = (typeof bindings.ComboView)["prototype"];
 
 export declare const DamageTable: typeof bindings.DamageTable;
 export type DamageTable = (typeof bindings.DamageTable)["prototype"];
+
+/** Mirrors `math::model::formulas` */
+export declare const formulas: typeof bindings.formulas;

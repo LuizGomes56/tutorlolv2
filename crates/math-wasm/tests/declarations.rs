@@ -5,7 +5,7 @@
 //! `UPDATE_DECLARATIONS=1` to write it again
 
 use math::{
-    AbilityId, AttackType, Ctx, ItemId, Monster, Position, StatName, TypeMetadata,
+    AbilityId, AttackType, ChampionId, Ctx, ItemId, Monster, Position, StatName, TypeMetadata,
     libgen::globals::MapStats,
     model::{Attacks, Labeled, OutputGame, OwnedInputGame, RangeDamage, Realtime},
     owned::realtime::RiotEvent,
@@ -64,8 +64,39 @@ impl Declarations {
         declarations.visit::<math::model::Dragons>();
         declarations.visit::<math::model::Team>();
         declarations.visit::<math::model::ItemRank>();
+        declarations.visit::<math::CtxFields>();
+        declarations.champion_abilities();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
+    }
+}
+
+impl Declarations {
+    /// The abilities of each champion, by its id, so that TypeScript rejects an
+    /// ability a champion lacks, as `Champion.of("Kayn").eval("Q", ctx)`
+    fn champion_abilities(&mut self) {
+        use strum::VariantArray;
+
+        let champions = ChampionId::VARIANTS
+            .iter()
+            .map(|champion| {
+                let abilities = champion
+                    .metadata()
+                    .iter()
+                    .map(|metadata| format!("{:?}", metadata.kind.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+
+                format!("    {champion:?}: {abilities};\n")
+            })
+            .collect::<String>();
+
+        self.declared.insert(
+            "ChampionAbilities".into(),
+            format!(
+                "/** The abilities of each champion, by its id */\nexport type ChampionAbilities = {{\n{champions}}};\n\n"
+            ),
+        );
     }
 }
 

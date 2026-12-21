@@ -25,13 +25,27 @@ macro_rules! create_eval_struct {
             /// and is used to create constant closures in the static variables of
             /// this module. For example:
             /// [`CtxVar::QLevel`] is converted to: `ctx.q_level`
-            #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, Ord, PartialOrd, strum::FromRepr, strum::EnumIter, strum::VariantArray, strum::EnumCount, strum::EnumString)]
+            #[derive(
+                Copy,
+                Clone,
+                Debug,
+                Eq,
+                Hash,
+                PartialEq,
+                Ord,
+                PartialOrd,
+                strum::FromRepr,
+                strum::EnumIter,
+                strum::VariantArray,
+                strum::EnumCount,
+                strum::EnumString
+            )]
             #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
             #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
             #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
-            #[repr(u8)]
             #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
             #[strum(parse_err_ty = ParseError, parse_err_fn = CtxVar::parse_error)]
+            #[repr(u8)]
             pub enum CtxVar {
                 $(
                     #[strum(serialize = "" $attacker, serialize = "" [<$attacker:camel>])]
@@ -173,6 +187,117 @@ macro_rules! create_eval_struct {
                 $(pub $target: f32,)*
                 /// Only the bits of [`CtxFlags::TARGET`]
                 pub flags: CtxFlags,
+            }
+
+            /// Every input of [`Ctx`] as a plain value: the compact fields as the
+            /// numbers they hold, the ability levels apart and the flags as
+            /// booleans. [`Self::build`] packs them and derives the multipliers.
+            /// Missing fields of its serde form take their [`Self::DEFAULT`], so a
+            /// formula can be evaluated with only the fields it reads
+            #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+            #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize), serde(default))]
+            #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+            pub struct CtxFields {
+                $(pub $attacker: f32,)*
+                $(pub $compact: f32,)*
+                $(pub $target: f32,)*
+                pub q_level: u8,
+                pub w_level: u8,
+                pub e_level: u8,
+                pub r_level: u8,
+                /// Bonus attack speed as a ratio, `0.5` for 50%
+                pub bonus_attack_speed_ratio: f32,
+                /// Damage type adaptive damage resolves to
+                pub adaptive_type: AdaptiveType,
+                /// See [`CtxFlags::INFINITY_EDGE`]
+                pub infinity_edge: bool,
+                /// See [`CtxFlags::STEELCAPS`]
+                pub steelcaps: bool,
+                /// See [`CtxFlags::RANDUIN`]
+                pub randuin: bool,
+                /// See [`CtxFlags::ROCKSOLID`]
+                pub rocksolid: bool,
+                /// See [`CtxFlags::NEGATIVE_RESISTS`]
+                pub negative_resists: bool,
+                pub map: MapMode,
+            }
+
+            impl CtxFields {
+                /// Zero everywhere but the level, `1`, and the critical strike
+                /// damage, `175`, the base of every champion
+                pub const DEFAULT: Self = {
+                    let mut fields = Self::ZERO;
+                    fields.level = 1.0;
+                    fields.crit_damage = 175.0;
+                    fields
+                };
+
+                const ZERO: Self = Self {
+                    $($attacker: 0.0,)*
+                    $($compact: 0.0,)*
+                    $($target: 0.0,)*
+                    q_level: 0,
+                    w_level: 0,
+                    e_level: 0,
+                    r_level: 0,
+                    bonus_attack_speed_ratio: 0.0,
+                    adaptive_type: AdaptiveType::Physical,
+                    infinity_edge: false,
+                    steelcaps: false,
+                    randuin: false,
+                    rocksolid: false,
+                    negative_resists: false,
+                    map: MapMode::Default,
+                };
+
+                /// The context of these fields, with the multipliers of the
+                /// resists alone, as [`Ctx::new`]
+                pub const fn build(&self) -> Ctx {
+                    let attacker = CtxAttacker {
+                        $($attacker: self.$attacker,)*
+                        $($compact: <$compact_ty>::new(self.$compact),)*
+                        ability_levels: AbilityLevels {
+                            q: self.q_level,
+                            w: self.w_level,
+                            e: self.e_level,
+                            r: self.r_level,
+                        },
+                        flags: CtxFlags::attacker(self.adaptive_type, self.infinity_edge),
+                        map: self.map,
+                        bonus_attack_speed_ratio: AttackSpeedRatio::new(self.bonus_attack_speed_ratio),
+                    };
+
+                    let target = CtxTarget {
+                        $($target: self.$target,)*
+                        flags: CtxFlags::target(
+                            self.steelcaps,
+                            self.randuin,
+                            self.rocksolid,
+                            self.negative_resists,
+                        ),
+                    };
+
+                    Ctx::new(&attacker, &target)
+                }
+            }
+
+            impl Default for CtxFields {
+                fn default() -> Self {
+                    Self::DEFAULT
+                }
+            }
+
+            impl From<CtxFields> for Ctx {
+                fn from(fields: CtxFields) -> Self {
+                    fields.build()
+                }
+            }
+
+            impl Ctx {
+                /// [`CtxFields::DEFAULT`], built: level `1` and the base critical
+                /// strike damage. [`Ctx::default`] is zero everywhere instead, as
+                /// the rows of a table start zeroed and read as it
+                pub const DEFAULT: Self = CtxFields::DEFAULT.build();
             }
 
             impl Ctx {

@@ -46,6 +46,24 @@ A realtime frame is its text, its bytes (`Uint8Array`) or its parsed JSON.
 Each `with_` method takes the builder and returns a new one, so the builder it
 was called on can't be used again.
 
+## Formulas
+
+Each ability, item and rune formula is evaluated at a context, `Ctx`. Pass
+only the fields it reads, the rest are zero but `level`, `1`, and
+`crit_damage`, `175`, or a whole context, as `output.damages.ctx(r)` gives it:
+
+```ts
+Champion.of("Lux").eval("Q", { ability_power: 300, q_level: 5 });
+Champion.eval_ability("Aatrox", "Q1Max", { attack_damage: 200, q_level: 3 });
+Item.of("LudensEcho").eval({ ability_power: 300 }, "Ranged"); // [min, max]
+ctx({ enemy_armor: 100 }); // the whole context, multipliers derived
+```
+
+The result is the raw formula, before resistances and modifiers. TypeScript
+checks the ability of a champion it knows: `Champion.of("Kayn").eval("Q", {})`
+is a type error, as Kayn has `QMin` and `QMax`. The other formulas of the
+calculator, such as `tower_damage`, are in `model.formulas`.
+
 ## Errors
 
 Everything throws a `MathError`, an `Error` whose `kind` is a tagged union, so

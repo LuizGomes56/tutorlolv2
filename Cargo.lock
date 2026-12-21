@@ -5318,6 +5318,7 @@ name = "math-wasm"
 version = "0.1.0"
 dependencies = [
  "math",
+ "strum 0.28.0",
  "ts-rs",
 ]
 

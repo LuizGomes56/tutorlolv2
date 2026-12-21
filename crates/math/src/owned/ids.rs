@@ -89,7 +89,7 @@ macro_rules! ids {
 }
 
 use super::error::{Error, ErrorKind};
-use super::{from_js, from_js_id, to_js};
+use super::{ctx_from_js, from_js, from_js_id, to_js};
 use alloc::{string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
 
@@ -168,15 +168,16 @@ impl Champion {
     }
 
     /// The formula of `ability` at `ctx`, as [`crate::ChampionId::eval`]: raw
-    /// damage, before resistances and modifiers. Throws `UnknownAbility` when
+    /// damage, before resistances and modifiers. `ctx` is a whole context, as
+    /// `output.damages.ctx(r)` gives it, or only the fields the formula reads. Throws `UnknownAbility` when
     /// the champion has no such ability
     pub fn eval(
         &self,
         #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability: JsValue,
-        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
     ) -> Result<f32, Error> {
         let ability = from_js::<types::AbilityId>(ability)?;
-        let ctx = from_js::<types::Ctx>(ctx)?;
+        let ctx = ctx_from_js(ctx)?;
 
         match self.0.index_of_ability(ability) {
             Some(_) => Ok(self.0.eval(&ctx, ability)),
@@ -195,7 +196,7 @@ impl Champion {
     pub fn eval_ability(
         #[wasm_bindgen(unchecked_param_type = "ChampionId | Champion | string")] champion: JsValue,
         #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability: JsValue,
-        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
     ) -> Result<f32, Error> {
         let champion = match champion.as_string() {
             Some(name) => Self::from_name(&name).ok_or_else(|| {
@@ -248,10 +249,10 @@ impl Item {
     #[wasm_bindgen(unchecked_return_type = "[number, number]")]
     pub fn eval(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
         #[wasm_bindgen(unchecked_param_type = "AttackType")] attack_type: JsValue,
     ) -> Result<JsValue, Error> {
-        to_js(&self.0.eval(&from_js(ctx)?, from_js(attack_type)?))
+        to_js(&self.0.eval(&ctx_from_js(ctx)?, from_js(attack_type)?))
     }
 
     /// The owned items buying this one consumes, as
@@ -294,10 +295,10 @@ impl Rune {
     #[wasm_bindgen(unchecked_return_type = "[number, number]")]
     pub fn eval(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
         #[wasm_bindgen(unchecked_param_type = "AttackType")] attack_type: JsValue,
     ) -> Result<JsValue, Error> {
-        to_js(&self.0.eval(&from_js(ctx)?, from_js(attack_type)?))
+        to_js(&self.0.eval(&ctx_from_js(ctx)?, from_js(attack_type)?))
     }
 }
 

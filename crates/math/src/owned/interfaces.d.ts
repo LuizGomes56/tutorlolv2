@@ -71,6 +71,183 @@ export type Attrs = { trigger: Trigger, area: boolean, role: AttackRole, };
 
 export type BasicStats = { armor: number, attack_damage: number, attack_speed: number, magic_resist: number, max_health: number, max_mana: number, };
 
+/** The abilities of each champion, by its id */
+export type ChampionAbilities = {
+    Aatrox: "P" | "QMin" | "Q1Min" | "Q2Min" | "Q3Min" | "QMax" | "Q1Max" | "Q2Max" | "Q3Max" | "WMin" | "WMax";
+    Ahri: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Akali: "P" | "Q" | "EMin" | "EMax" | "R1" | "RMin" | "RMax";
+    Akshan: "P" | "QMin" | "QMax" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    Alistar: "Q" | "W" | "EMin" | "EMax";
+    Ambessa: "P" | "QMin" | "Q1Min" | "QMax" | "Q1Max" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
+    Amumu: "Q" | "W" | "E" | "R";
+    Anivia: "QMin" | "QMax" | "EMin" | "EMax" | "RMin" | "RMax";
+    Annie: "Q" | "W" | "E" | "R" | "R1" | "R2";
+    Aphelios: "P1" | "P4" | "P5Min" | "P5Max" | "Q1" | "Q2" | "Q3" | "Q4" | "Q5" | "R" | "R1" | "R4";
+    Ashe: "P" | "QMin" | "QMax" | "W" | "R";
+    AurelionSol: "Q1" | "Q2" | "QMin" | "QMax" | "EMin" | "EMax" | "R" | "R1" | "R2";
+    Aurora: "P" | "QMin" | "Q1Min" | "QMax" | "Q1Max" | "E" | "R";
+    Azir: "Q" | "W" | "E" | "R";
+    Bard: "P" | "Q";
+    Belveth: "Q" | "W" | "EMin" | "EMax" | "R" | "R1";
+    Blitzcrank: "Q" | "E" | "R" | "R1";
+    Brand: "P" | "P1" | "Q" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Braum: "P" | "P1" | "Q" | "R";
+    Briar: "P" | "Q" | "W" | "W1" | "E1" | "E2" | "EMin" | "EMax" | "R";
+    Caitlyn: "P" | "QMin" | "QMax" | "W" | "E" | "R";
+    Camille: "QMin" | "QMax" | "WMin" | "WMax" | "E" | "R";
+    Cassiopeia: "QMin" | "QMax" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
+    Chogath: "Q" | "W" | "EMin" | "EMax" | "R";
+    Corki: "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "RMin" | "RMax";
+    Darius: "PMin" | "PMax" | "QMin" | "QMax" | "W" | "RMin" | "RMax";
+    Diana: "P" | "Q1" | "WMin" | "WMax" | "E" | "R1" | "RMin" | "RMax";
+    DrMundo: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "EMin" | "EMax";
+    Draven: "Q" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    Ekko: "P" | "Q" | "Q1" | "Q2" | "E" | "R";
+    Elise: "Q1" | "Q2" | "W" | "R";
+    Evelynn: "Q1" | "QMin" | "QMax" | "W" | "E" | "E1" | "RMin" | "RMax";
+    Ezreal: "Q" | "W" | "E" | "R";
+    Fiddlesticks: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Fiora: "P" | "Q" | "W" | "E" | "R";
+    Fizz: "Q" | "W" | "W1" | "W2" | "W3" | "E" | "R1" | "RMin" | "RMax";
+    Galio: "P" | "Q" | "WMin" | "WMax" | "E" | "R";
+    Gangplank: "P" | "Q" | "E" | "R1" | "R2" | "RMin" | "RMax";
+    Garen: "Q" | "E1" | "E2" | "E3" | "EMin" | "EMax" | "R";
+    Gnar: "QMin" | "QMax" | "QMega" | "W" | "WMega" | "E" | "EMega" | "RMin" | "RMax";
+    Gragas: "QMin" | "QMax" | "W" | "E" | "R";
+    Graves: "QMin" | "QMax" | "W" | "R" | "R1";
+    Gwen: "P" | "Q1" | "Q2" | "Q3" | "Q4" | "QMin" | "Q5Min" | "QMax" | "Q5Max" | "R1" | "R2" | "RMin" | "RMax";
+    Hecarim: "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
+    Heimerdinger: "Q" | "Q1" | "WMin" | "W1Min" | "WMax" | "W1Max" | "E" | "E1";
+    Hwei: "Q1" | "Q2" | "W1" | "WMin" | "WMax" | "E1" | "E2" | "E3" | "RMin" | "RMax";
+    Illaoi: "P" | "Q" | "WMin" | "WMax" | "R";
+    Irelia: "P" | "Q" | "WMin" | "WMax" | "E" | "R";
+    Ivern: "Q" | "W1" | "W2" | "E" | "R";
+    Janna: "P" | "Q1" | "QMin" | "QMax" | "W";
+    JarvanIV: "P" | "Q" | "E" | "R";
+    Jax: "Q" | "W" | "EMin" | "EMax" | "R" | "R1";
+    Jayce: "Q1" | "QMin" | "QMax" | "WMin" | "W1Min" | "WMax" | "W1Max" | "E";
+    Jhin: "P" | "Q1" | "QMin" | "QMax" | "W" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    Jinx: "Q" | "W" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    KSante: "P" | "Q" | "WMin" | "WMax" | "RMin" | "RMax";
+    Kaisa: "P" | "P1" | "Q1" | "QMin" | "QMax" | "W";
+    Kalista: "Q" | "W" | "E" | "E1";
+    Karma: "Q" | "Q1" | "Q2" | "WMin" | "WMax";
+    Karthus: "QMin" | "QMax" | "EMin" | "EMax" | "R";
+    Kassadin: "Q" | "W" | "W1" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    Katarina: "P" | "Q" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
+    Kayle: "P" | "Q" | "E" | "E1" | "R";
+    Kayn: "QMin" | "QMax" | "W" | "R";
+    Kennen: "Q" | "W" | "W1" | "E" | "RMin" | "RMax";
+    Khazix: "P" | "QMin" | "QMax" | "W" | "E";
+    Kindred: "Q" | "W" | "E";
+    Kled: "QMin" | "Q1Min" | "QMax" | "Q1Max" | "W" | "EMin" | "EMax" | "RMin" | "RMax";
+    KogMaw: "P" | "Q" | "W" | "E" | "RMin" | "RMax";
+    Leblanc: "QMin" | "QMax" | "W" | "E1" | "EMin" | "EMax" | "R1" | "R2" | "R3" | "R4" | "R5" | "R6";
+    LeeSin: "Q1" | "QMin" | "QMax" | "E" | "RMin" | "RMax";
+    Leona: "P" | "Q" | "W" | "E" | "R";
+    Lillia: "P" | "QMin" | "QMax" | "WMin" | "WMax" | "E" | "R";
+    Lissandra: "P" | "Q" | "W" | "E" | "R";
+    Locke: "P" | "Q1" | "Q2" | "Q3" | "QMin" | "QMax" | "E1" | "EMin" | "EMax" | "R";
+    Lucian: "P" | "P1" | "Q" | "W" | "RMin" | "RMax";
+    Lulu: "P" | "Q1" | "QMin" | "QMax" | "E";
+    Lux: "P" | "Q" | "E" | "R";
+    Malphite: "Q" | "W1" | "W2" | "E" | "R";
+    Malzahar: "Q" | "W" | "EMin" | "EMax" | "RMin" | "RMax";
+    Maokai: "Q" | "W" | "EMin" | "EMax" | "R";
+    MasterYi: "P" | "Q1" | "QMin" | "QMax" | "E";
+    Mel: "Q1" | "QMin" | "QMax" | "WMin" | "WMax" | "E" | "E1" | "R";
+    Milio: "P" | "Q";
+    MissFortune: "P" | "Q" | "EMin" | "EMax" | "RMin" | "RMax";
+    MonkeyKing: "Q" | "W" | "E" | "RMin" | "RMax" | "R1Max";
+    Mordekaiser: "P" | "P1" | "QMin" | "QMax" | "E";
+    Morgana: "Q" | "WMin" | "W1Min" | "WMax" | "W1Max" | "RMin" | "RMax";
+    Naafiri: "P" | "Q1" | "QMin" | "QMax" | "EMin" | "EMax" | "R" | "R1";
+    Nami: "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
+    Nasus: "Q" | "E1" | "EMin" | "EMax" | "RMin" | "RMax";
+    Nautilus: "P" | "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "RMin" | "RMax";
+    Neeko: "Q1" | "QMin" | "QMax" | "W" | "E" | "R";
+    Nidalee: "QMin" | "Q1Min" | "Q2Min" | "QMax" | "Q1Max" | "Q2Max" | "W" | "W1" | "W2" | "E";
+    Nilah: "QMin" | "QMax" | "E" | "R1" | "R2" | "RMin" | "RMax";
+    Nocturne: "P" | "Q" | "EMin" | "EMax" | "R";
+    Nunu: "Q" | "WMin" | "WMax" | "E1" | "E2" | "EMin" | "EMax" | "R";
+    Olaf: "Q" | "E";
+    Orianna: "PMin" | "PMax" | "QMin" | "QMax" | "W" | "E" | "R";
+    Ornn: "P" | "Q" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Pantheon: "Q1Min" | "Q2Min" | "Q3Min" | "Q1Max" | "Q2Max" | "Q3Max" | "W" | "W1" | "W2" | "E" | "R1" | "RMin" | "RMax";
+    Poppy: "P" | "QMin" | "QMax" | "W" | "EMin" | "EMax" | "RMin" | "RMax";
+    Pyke: "Q" | "E" | "R" | "R1";
+    Qiyana: "P" | "Q1" | "Q2" | "Q3" | "QMin" | "QMax" | "W" | "E" | "R";
+    Quinn: "P" | "Q" | "E" | "R";
+    Rakan: "Q" | "W" | "R";
+    Rammus: "Q" | "W" | "R";
+    RekSai: "Q1" | "QMin" | "QMax" | "W" | "E" | "E1" | "R";
+    Rell: "Q" | "W" | "W1" | "E" | "RMin" | "RMax";
+    Renata: "P" | "Q" | "E";
+    Renekton: "QMin" | "QMax" | "W" | "WMin" | "WMax" | "EMin" | "E1Min" | "EMax" | "E1Max" | "RMin" | "RMax";
+    Rengar: "Q" | "W" | "E";
+    Riven: "P" | "QMin" | "QMax" | "W" | "RMin" | "RMax";
+    Rumble: "P" | "QMin" | "Q1Min" | "QMax" | "Q1Max" | "EMin" | "E1Min" | "EMax" | "E1Max" | "RMin" | "RMax";
+    Ryze: "Q" | "Q1" | "W" | "E";
+    Samira: "PMin" | "P1Min" | "PMax" | "P1Max" | "Q" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Sejuani: "P" | "Q" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Senna: "P" | "P1" | "Q" | "W" | "R";
+    Seraphine: "P" | "QMin" | "QMax" | "E" | "R";
+    Sett: "P" | "QMin" | "QMax" | "W" | "W2" | "W1Min" | "W2Min" | "W1Max" | "W2Max" | "E" | "RMin" | "RMax";
+    Shaco: "P" | "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "R" | "RMin" | "RMax";
+    Shen: "QMin" | "Q1Min" | "QMax" | "Q1Max" | "E";
+    Shyvana: "Q" | "Q1" | "W" | "E" | "EMin" | "EMax" | "R";
+    Singed: "Q" | "QMin" | "QMax" | "E";
+    Sion: "P" | "QMin" | "QMax" | "W" | "E" | "RMin" | "RMax";
+    Sivir: "Q" | "QMin" | "QMax" | "WMin" | "WMax";
+    Skarner: "P" | "Q" | "QMin" | "QMax" | "W" | "E" | "R";
+    Smolder: "QMin" | "QMax" | "W" | "WMin" | "WMax" | "EMin" | "EMax" | "RMin" | "RMax";
+    Sona: "P" | "Q" | "Q1" | "R";
+    Soraka: "Q" | "EMin" | "EMax";
+    Swain: "Q" | "QMin" | "QMax" | "W" | "E" | "R" | "R1";
+    Sylas: "PMin" | "PMax" | "QMin" | "QMax" | "W" | "E";
+    Syndra: "Q" | "W" | "WMin" | "WMax" | "E" | "R" | "RMin" | "RMax";
+    TahmKench: "P" | "QMin" | "QMax" | "W" | "R";
+    Taliyah: "Q1" | "Q2" | "QMin" | "QMax" | "E" | "E1" | "E2";
+    Talon: "P" | "QMin" | "QMax" | "WMin" | "WMax" | "RMin" | "RMax";
+    Taric: "P" | "E";
+    Teemo: "Q" | "E" | "EMin" | "EMax" | "RMin" | "RMax";
+    Thresh: "Q" | "E" | "E1Min" | "E1Max" | "R";
+    Tristana: "W" | "E" | "E1" | "EMin" | "EMax" | "R";
+    Trundle: "Q" | "R" | "RMin" | "RMax";
+    Tryndamere: "E";
+    TwistedFate: "Q" | "W" | "E";
+    Twitch: "PMin" | "P1Min" | "PMax" | "P1Max" | "E" | "E1" | "EMin" | "EMax";
+    Udyr: "Q" | "QMin" | "QMax" | "RMin" | "RMax";
+    Urgot: "P" | "Q" | "W" | "E" | "R";
+    Varus: "QMin" | "Q1Min" | "QMax" | "Q1Max" | "W" | "W2" | "WMin" | "W1Min" | "WMax" | "W1Max" | "E" | "R";
+    Vayne: "Q" | "W" | "E" | "EMin" | "EMax";
+    Veigar: "Q" | "W" | "RMin" | "RMax";
+    Velkoz: "P" | "Q" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
+    Vex: "P" | "Q" | "W" | "E" | "RMin" | "RMax";
+    Vi: "QMin" | "QMax" | "W" | "E" | "R";
+    Viego: "Q1" | "Q2" | "QMin" | "QMax" | "W" | "RMin" | "RMax";
+    Viktor: "Q" | "QMin" | "QMax" | "EMin" | "EMax" | "R" | "RMin" | "RMax";
+    Vladimir: "QMin" | "QMax" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
+    Volibear: "P" | "Q" | "W" | "E" | "R";
+    Warwick: "P" | "Q" | "R";
+    Xayah: "QMin" | "Q1Min" | "QMax" | "Q1Max" | "E" | "R";
+    Xerath: "Q" | "WMin" | "WMax" | "E" | "R" | "RMin" | "RMax";
+    XinZhao: "P" | "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "E" | "R";
+    Yasuo: "QMin" | "QMax" | "EMin" | "E1Min" | "EMax" | "E1Max" | "R";
+    Yone: "QMin" | "QMax" | "W" | "E" | "R";
+    Yorick: "P" | "Q" | "E" | "R";
+    Yunara: "Q" | "Q1" | "Q2" | "W" | "W1" | "W2" | "R";
+    Yuumi: "QMin" | "Q1Min" | "QMax" | "Q1Max" | "R" | "RMin" | "RMax";
+    Zaahen: "Q" | "QMin" | "QMax" | "W" | "WMin" | "WMax" | "E" | "EMin" | "EMax" | "R";
+    Zac: "QMin" | "QMax" | "W" | "E" | "R" | "RMin" | "RMax";
+    Zed: "P" | "QMin" | "QMax" | "E" | "R";
+    Zeri: "PMin" | "PMax" | "Q1" | "QMin" | "QMax" | "W" | "W1" | "E" | "R";
+    Ziggs: "P" | "Q" | "W" | "E" | "EMin" | "EMax" | "RMin" | "RMax";
+    Zilean: "Q";
+    Zoe: "P" | "QMin" | "QMax" | "WMin" | "WMax" | "EMin" | "EMax";
+    Zyra: "P" | "Q" | "E" | "R";
+};
+
 export type ChampionId = "Aatrox" | "Ahri" | "Akali" | "Akshan" | "Alistar" | "Ambessa" | "Amumu" | "Anivia" | "Annie" | "Aphelios" | "Ashe" | "AurelionSol" | "Aurora" | "Azir" | "Bard" | "Belveth" | "Blitzcrank" | "Brand" | "Braum" | "Briar" | "Caitlyn" | "Camille" | "Cassiopeia" | "Chogath" | "Corki" | "Darius" | "Diana" | "DrMundo" | "Draven" | "Ekko" | "Elise" | "Evelynn" | "Ezreal" | "Fiddlesticks" | "Fiora" | "Fizz" | "Galio" | "Gangplank" | "Garen" | "Gnar" | "Gragas" | "Graves" | "Gwen" | "Hecarim" | "Heimerdinger" | "Hwei" | "Illaoi" | "Irelia" | "Ivern" | "Janna" | "JarvanIV" | "Jax" | "Jayce" | "Jhin" | "Jinx" | "KSante" | "Kaisa" | "Kalista" | "Karma" | "Karthus" | "Kassadin" | "Katarina" | "Kayle" | "Kayn" | "Kennen" | "Khazix" | "Kindred" | "Kled" | "KogMaw" | "Leblanc" | "LeeSin" | "Leona" | "Lillia" | "Lissandra" | "Locke" | "Lucian" | "Lulu" | "Lux" | "Malphite" | "Malzahar" | "Maokai" | "MasterYi" | "Mel" | "Milio" | "MissFortune" | "MonkeyKing" | "Mordekaiser" | "Morgana" | "Naafiri" | "Nami" | "Nasus" | "Nautilus" | "Neeko" | "Nidalee" | "Nilah" | "Nocturne" | "Nunu" | "Olaf" | "Orianna" | "Ornn" | "Pantheon" | "Poppy" | "Pyke" | "Qiyana" | "Quinn" | "Rakan" | "Rammus" | "RekSai" | "Rell" | "Renata" | "Renekton" | "Rengar" | "Riven" | "Rumble" | "Ryze" | "Samira" | "Sejuani" | "Senna" | "Seraphine" | "Sett" | "Shaco" | "Shen" | "Shyvana" | "Singed" | "Sion" | "Sivir" | "Skarner" | "Smolder" | "Sona" | "Soraka" | "Swain" | "Sylas" | "Syndra" | "TahmKench" | "Taliyah" | "Talon" | "Taric" | "Teemo" | "Thresh" | "Tristana" | "Trundle" | "Tryndamere" | "TwistedFate" | "Twitch" | "Udyr" | "Urgot" | "Varus" | "Vayne" | "Veigar" | "Velkoz" | "Vex" | "Vi" | "Viego" | "Viktor" | "Vladimir" | "Volibear" | "Warwick" | "Xayah" | "Xerath" | "XinZhao" | "Yasuo" | "Yone" | "Yorick" | "Yunara" | "Yuumi" | "Zaahen" | "Zac" | "Zed" | "Zeri" | "Ziggs" | "Zilean" | "Zoe" | "Zyra";
 
 export type ComboError = { "TooLong": number } | { "UnknownAbility": AbilityId } | { "NotOwned": ComboStep } | { "EveryHitListed": ComboStep } | { "TooLarge": number };
@@ -124,6 +301,43 @@ map: MapMode,
  * Bonus attack speed ratio, packed into the existing two-byte padding.
  */
 bonus_attack_speed_ratio: AttackSpeedRatio, };
+
+/**
+ * Every input of [`Ctx`] as a plain value: the compact fields as the
+ * numbers they hold, the ability levels apart and the flags as
+ * booleans. [`Self::build`] packs them and derives the multipliers.
+ * Missing fields of its serde form take their [`Self::DEFAULT`], so a
+ * formula can be evaluated with only the fields it reads
+ */
+export type CtxFields = { ability_power: number, armor: number, armor_penetration_flat: number, attack_damage: number, attack_speed: number, base_ad: number, base_armor: number, base_attack_speed: number, base_health: number, base_magic_resist: number, base_mana: number, bonus_move_speed: number, current_health: number, current_mana: number, level: number, magic_penetration_flat: number, magic_resist: number, max_health: number, max_mana: number, stacks: number, armor_penetration_percent: number, crit_chance: number, crit_damage: number, magic_penetration_percent: number, enemy_armor: number, enemy_bonus_health: number, enemy_current_health: number, enemy_magic_resist: number, enemy_max_health: number, q_level: number, w_level: number, e_level: number, r_level: number, 
+/**
+ * Bonus attack speed as a ratio, `0.5` for 50%
+ */
+bonus_attack_speed_ratio: number, 
+/**
+ * Damage type adaptive damage resolves to
+ */
+adaptive_type: AdaptiveType, 
+/**
+ * See [`CtxFlags::INFINITY_EDGE`]
+ */
+infinity_edge: boolean, 
+/**
+ * See [`CtxFlags::STEELCAPS`]
+ */
+steelcaps: boolean, 
+/**
+ * See [`CtxFlags::RANDUIN`]
+ */
+randuin: boolean, 
+/**
+ * See [`CtxFlags::ROCKSOLID`]
+ */
+rocksolid: boolean, 
+/**
+ * See [`CtxFlags::NEGATIVE_RESISTS`]
+ */
+negative_resists: boolean, map: MapMode, };
 
 /**
  * Booleans and the adaptive type behind the multipliers of [`Ctx`], packed

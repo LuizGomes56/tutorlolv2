@@ -8,11 +8,12 @@
 
 pub mod calculator;
 pub mod error;
+pub mod formulas;
 pub mod ids;
 pub mod model;
 pub mod realtime;
 
-use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
+use wasm_bindgen::{JsCast, JsValue, prelude::wasm_bindgen};
 
 /// The types of the plain objects, generated from the Rust types by
 /// `crates/math-wasm/tests/declarations.rs`
@@ -31,17 +32,48 @@ extern "C" {
 
     #[wasm_bindgen(method, getter, structural)]
     fn id(this: &WithId) -> JsValue;
+
+    /// Any object with `multipliers`, as a whole [`types::Ctx`]
+    type WithMultipliers;
+
+    #[wasm_bindgen(method, getter, structural)]
+    fn multipliers(this: &WithMultipliers) -> JsValue;
 }
 
 /// Reads an id given either as itself, as `"Ahri"`, or as any object with an
 /// `id`, as the class `Champion`, so methods take either
 fn from_js_id<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, error::Error> {
-    use wasm_bindgen::JsCast;
-
     match value.is_object() {
         true => from_js(value.unchecked_into::<WithId>().id()),
         false => from_js(value),
     }
+}
+
+/// Reads a context given either whole, as tables give it, or as some of its
+/// [`types::CtxFields`], the rest taking their defaults. Only a whole context
+/// has `multipliers`
+fn ctx_from_js(value: JsValue) -> Result<types::Ctx, error::Error> {
+    let whole = value.is_object()
+        && !value
+            .unchecked_ref::<WithMultipliers>()
+            .multipliers()
+            .is_undefined();
+
+    match whole {
+        true => from_js(value),
+        false if value.is_undefined() => Ok(types::Ctx::DEFAULT),
+        false => from_js::<types::CtxFields>(value).map(|fields| fields.build()),
+    }
+}
+
+/// The context of `fields`: the compact fields packed, the flags set and the
+/// multipliers of the resists derived. Missing fields take their defaults:
+/// zero, but `level`, `1`, and `crit_damage`, `175`. See [`types::CtxFields`]
+#[wasm_bindgen(unchecked_return_type = "Ctx")]
+pub fn ctx(
+    #[wasm_bindgen(unchecked_param_type = "Partial<CtxFields>")] fields: JsValue,
+) -> Result<JsValue, error::Error> {
+    to_js(&ctx_from_js(fields)?)
 }
 
 /// Writes `value` as a plain JavaScript object. A `None` inside it is `null`, as

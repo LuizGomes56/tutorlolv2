@@ -1,0 +1,59 @@
+//! [`CtxFields`] builds a [`Ctx`] from plain values, and its serde form needs only
+//! the fields a formula reads
+
+use types::{AdaptiveType, Ctx, CtxFields, CtxFlags};
+
+#[test]
+fn default_is_level_one_with_base_crit_damage() {
+    let ctx = Ctx::DEFAULT;
+
+    assert_eq!(ctx, CtxFields::DEFAULT.build());
+    assert_eq!(CtxFields::default(), CtxFields::DEFAULT);
+    // Rows of a table start zeroed, and read as `Ctx::default()`
+    assert_eq!(Ctx::default().level, 0.0);
+    assert_eq!(ctx.level, 1.0);
+    assert_eq!(ctx.crit_damage(), 175.0);
+    assert_eq!(ctx.ability_power, 0.0);
+    assert_eq!(ctx.multipliers.physical, 1.0);
+    assert_eq!(ctx.multipliers.magic, 1.0);
+}
+
+#[test]
+fn build_packs_fields_and_derives_multipliers() {
+    let ctx = CtxFields {
+        q_level: 3,
+        r_level: 2,
+        crit_chance: 25.0,
+        enemy_armor: 100.0,
+        adaptive_type: AdaptiveType::Magic,
+        infinity_edge: true,
+        steelcaps: true,
+        ..CtxFields::DEFAULT
+    }
+    .build();
+
+    assert_eq!(ctx.q_level(), 3.0);
+    assert_eq!(ctx.r_level(), 2.0);
+    assert_eq!(ctx.crit_chance(), 25.0);
+    assert!((ctx.multipliers.physical - 0.5).abs() < 1e-6);
+    assert_eq!(ctx.multipliers.magic, 1.0);
+    assert!(ctx.flags.contains(CtxFlags::MAGIC_ADAPTIVE));
+    assert!(ctx.flags.contains(CtxFlags::INFINITY_EDGE));
+    assert!(ctx.flags.contains(CtxFlags::STEELCAPS));
+    assert!(!ctx.flags.contains(CtxFlags::RANDUIN));
+}
+
+#[test]
+fn missing_serde_fields_take_their_defaults() {
+    let fields: CtxFields =
+        serde_json::from_str(r#"{ "ability_power": 300, "q_level": 5 }"#).unwrap();
+
+    assert_eq!(
+        fields,
+        CtxFields {
+            ability_power: 300.0,
+            q_level: 5,
+            ..CtxFields::DEFAULT
+        }
+    );
+}
