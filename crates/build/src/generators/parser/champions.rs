@@ -60,6 +60,19 @@ pub struct Champion {
 
 impl Parser<WikiChampion, Champion> for ChampionParser {
     const TAG: Tag = Tag::Champions;
+    const LANGUAGES: &str = "cache/riot/champion_languages.json";
+
+    /// Riot's data of each language names champions by their key
+    fn language_key(key: &str, _: &WikiChampion) -> String {
+        key.into()
+    }
+
+    fn more_aliases(key: &str) -> &'static [&'static str] {
+        match key {
+            "Gnar" => &["Mega Gnar"],
+            _ => &[],
+        }
+    }
     const FN: fn(&str) -> Option<fn(WikiChampion) -> MayFail<Box<dyn GeneratorExt<Champion>>>> =
         crate::generators::champions::champion_gen_fn;
 

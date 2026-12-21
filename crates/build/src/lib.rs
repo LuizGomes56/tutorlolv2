@@ -284,7 +284,9 @@ impl BuildContext {
             runes.progress();
         }
 
-        let aliases = champions.aliases(&self.root)?;
+        let aliases = champions.language_aliases(&self.root)?;
+        let item_aliases = items.language_aliases(&self.root)?;
+        let rune_aliases = runes.language_aliases(&self.root)?;
         let recommendations = champions.recommendations(&self.root)?;
         // Words of math's `BitSet`, sized for the largest of the three enums
         let bitset_words = champions
@@ -302,12 +304,12 @@ impl BuildContext {
             || {
                 rayon::join(
                     || {
-                        self.build_code(&items, None, bitset_words, |arms| {
+                        self.build_code(&items, item_aliases, bitset_words, |arms| {
                             eval_items_or_runes(arms, items.tag())
                         })
                     },
                     || {
-                        self.build_code(&runes, None, bitset_words, |arms| {
+                        self.build_code(&runes, rune_aliases, bitset_words, |arms| {
                             eval_items_or_runes(arms, runes.tag())
                         })
                     },

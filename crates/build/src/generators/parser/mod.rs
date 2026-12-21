@@ -256,6 +256,59 @@ where
         self.len() == 0
     }
 
+    /// File of the names of each entity in every language the game client uses,
+    /// written by the wiki crate and keyed by [`Parser::language_key`]
+    const LANGUAGES: &str;
+
+    /// Key of an entity in [`Parser::LANGUAGES`]: its riot id, since Riot's
+    /// data of each language names items and runes by it
+    fn language_key(key: &str, value: &T) -> String {
+        let _ = key;
+        value.riot_id().to_string()
+    }
+
+    /// Names of an entity that no language of Riot's data holds
+    fn more_aliases(key: &str) -> &'static [&'static str] {
+        let _ = key;
+        &[]
+    }
+
+    /// Names of each entity in every language the game client uses, extra
+    /// aliases of [`Parser::name_lookup`]. A missing [`Parser::LANGUAGES`], as in
+    /// bundles made before it was downloaded, keeps the English names only
+    fn language_aliases(&self, root: &Path) -> MayFail<Option<BTreeMap<String, Vec<String>>>> {
+        let path = root.join(Self::LANGUAGES);
+        let names = match std::fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice::<BTreeMap<String, Vec<String>>>(&bytes)
+                .map_err(|e| format!("Invalid languages {path:?}: {e}"))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                println!(
+                    "[{}] {path:?} is missing: names are English only",
+                    Self::TAG.as_ref()
+                );
+                return Ok(None);
+            }
+            Err(e) => return Err(format!("Reading languages {path:?}: {e}").into()),
+        };
+
+        Ok(Some(
+            self.map()
+                .iter()
+                .map(|(key, value)| {
+                    let aliases = names
+                        .get(&Self::language_key(key, value))
+                        .into_iter()
+                        .flatten()
+                        .cloned()
+                        .chain(Self::more_aliases(key).iter().map(|&alias| alias.into()))
+                        .collect();
+
+                    (key.clone(), aliases)
+                })
+                .collect(),
+        ))
+    }
+
     fn name_lookup(&self, extras: Option<BTreeMap<String, Vec<String>>>) -> String {
         let enum_name = Self::TAG.enum_name();
 

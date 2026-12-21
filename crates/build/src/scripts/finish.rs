@@ -5,44 +5,9 @@ use {
         generators::parser::{Parser, champions::ChampionParser},
     },
     std::collections::{BTreeMap, BTreeSet},
-    wiki::JsonRead,
 };
 
 impl ChampionParser {
-    pub fn aliases(
-        &self,
-        root: &std::path::Path,
-    ) -> MayFail<Option<BTreeMap<String, Vec<String>>>> {
-        let map = self.map();
-
-        let languages = BTreeMap::<String, BTreeSet<String>>::from_file(
-            root.join("cache/riot/champion_languages.json"),
-        )?;
-
-        let alias = map
-            .keys()
-            .map(|champion_id| {
-                (
-                    champion_id.clone(),
-                    languages
-                        .get(champion_id)
-                        .cloned()
-                        .unwrap_or_else(|| {
-                            eprintln!("languages[{champion_id}] does not exist");
-
-                            Default::default()
-                        })
-                        .iter()
-                        .cloned()
-                        .chain((champion_id == "Gnar").then_some("Mega Gnar".into()))
-                        .collect::<Vec<_>>(),
-                )
-            })
-            .collect();
-
-        Ok(Some(alias))
-    }
-
     pub fn recommendations(&self, root: &std::path::Path) -> MayFail<String> {
         let path = root.join("cache/app/recommendations.json");
 

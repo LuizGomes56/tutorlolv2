@@ -68,6 +68,8 @@ impl BuildContext {
             "cache/riot/items.json",
             "cache/riot/runes.json",
             "cache/riot/champion_languages.json",
+            "cache/riot/item_languages.json",
+            "cache/riot/rune_languages.json",
             "cache/app/recommendations.json",
         ]
         .into_iter()
@@ -75,10 +77,12 @@ impl BuildContext {
             let mut path = self.root.join(path);
 
             // Cargo repeatedly rebuilds for nonexistent paths. Watch the nearest
-            // existing parent until the optional recommendations and map changes
-            // files appear.
+            // existing parent until the optional recommendations, map changes and
+            // item and rune languages files appear.
             if path.ends_with("cache/app/recommendations.json")
                 || path.ends_with("cache/wiki/map_changes/full.json")
+                || path.ends_with("cache/riot/item_languages.json")
+                || path.ends_with("cache/riot/rune_languages.json")
             {
                 while !path.exists() && path != self.root {
                     path.pop();
