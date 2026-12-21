@@ -66,6 +66,7 @@ impl Declarations {
         declarations.visit::<math::model::ItemRank>();
         declarations.visit::<math::CtxFields>();
         declarations.visit::<math::CtxVar>();
+        declarations.visit::<math::model::Modifiers>();
         declarations.visit::<math::ComboElement>();
         declarations.visit::<math::owned::docs::FormulaOptions>();
         declarations.champion_abilities();

@@ -13,7 +13,7 @@ pub struct DamageTableMut<'a> {
     values: &'a mut [i32],
     attackers: &'a mut [CtxAttacker],
     targets: &'a mut [CtxTarget],
-    multipliers: &'a mut [DamageMultipliers],
+    modifiers: &'a mut [Modifiers],
 }
 
 impl<'a> DamageTableMut<'a> {
@@ -28,7 +28,7 @@ impl<'a> DamageTableMut<'a> {
         values: &'a mut [i32],
         attackers: &'a mut [CtxAttacker],
         targets: &'a mut [CtxTarget],
-        multipliers: &'a mut [DamageMultipliers],
+        modifiers: &'a mut [Modifiers],
     ) -> Self {
         assert!(!attackers.is_empty(), "at least one attacker is required");
 
@@ -42,14 +42,14 @@ impl<'a> DamageTableMut<'a> {
             .expect("damage values length overflow");
 
         assert!(values.len() == len, "damage values do not match the layout");
-        assert!(multipliers.len() == rows, "one set of multipliers per row");
+        assert!(modifiers.len() == rows, "one set of modifiers per row");
 
         Self {
             layout,
             values,
             attackers,
             targets,
-            multipliers,
+            modifiers,
         }
     }
 
@@ -66,27 +66,33 @@ impl<'a> DamageTableMut<'a> {
 
     /// Context the row was evaluated with
     pub const fn ctx(&self, r: usize) -> Ctx {
-        Self::read_ctx(self.attackers, self.targets, self.multipliers, r)
+        Self::read_ctx(self.attackers, self.targets, self.modifiers, r)
     }
 
     const fn read_ctx(
         attackers: &[CtxAttacker],
         targets: &[CtxTarget],
-        multipliers: &[DamageMultipliers],
+        modifiers: &[Modifiers],
         r: usize,
     ) -> Ctx {
         Ctx::new(
             &attackers[r % attackers.len()],
             &targets[r / attackers.len()],
         )
-        .with_multipliers(multipliers[r])
+        .with_multipliers(modifiers[r].damages.multipliers())
     }
 
-    /// Stores the parts of the context of a row. Rows must be filled with the
-    /// first target first, and each target with its first attacker state
-    /// first: each part is written at its first row only
+    /// Modifiers the damages of a row were multiplied by, see [`DamageTable::modifiers`]
+    pub const fn modifiers(&self, r: usize) -> Modifiers {
+        self.modifiers[r]
+    }
+
+    /// Stores the parts of the context of a row and its modifiers, whose
+    /// multipliers the context must carry. Rows must be filled with the first
+    /// target first, and each target with its first attacker state first: each
+    /// part is written at its first row only
     #[cfg(feature = "engine")]
-    pub(crate) const fn set_ctx(&mut self, r: usize, ctx: &Ctx) {
+    pub(crate) const fn set_ctx(&mut self, r: usize, ctx: &Ctx, modifiers: Modifiers) {
         let (attacker, target) = self.parts(r);
 
         if target == 0 {
@@ -98,7 +104,7 @@ impl<'a> DamageTableMut<'a> {
         }
 
         // They depend on both the attacker and the target, so each row has its own
-        self.multipliers[r] = ctx.multipliers;
+        self.modifiers[r] = modifiers;
     }
 
     pub const fn layout(&self) -> DamageLayout {
@@ -141,7 +147,7 @@ impl<'a> DamageTableMut<'a> {
             values: self.values,
             attackers: self.attackers,
             targets: self.targets,
-            multipliers: self.multipliers,
+            modifiers: self.modifiers,
         }
         .into_row_mut(r)
     }
@@ -187,7 +193,7 @@ impl DamageTable {
             values: unsafe { Box::new_zeroed_slice(rows * layout.stride()).assume_init() },
             attackers: unsafe { Box::new_zeroed_slice(rows_per_target).assume_init() },
             targets: unsafe { Box::new_zeroed_slice(targets).assume_init() },
-            multipliers: alloc::vec![DamageMultipliers::ONE; rows].into_boxed_slice(),
+            modifiers: alloc::vec![const { Modifiers::default() }; rows].into_boxed_slice(),
         }
     }
 
@@ -198,7 +204,7 @@ impl DamageTable {
             values: &mut self.values,
             attackers: &mut self.attackers,
             targets: &mut self.targets,
-            multipliers: &mut self.multipliers,
+            modifiers: &mut self.modifiers,
         }
     }
 
@@ -212,14 +218,24 @@ impl DamageTable {
 
     /// Context the row was evaluated with.
     pub const fn ctx(&self, r: usize) -> Ctx {
-        DamageTableMut::read_ctx(&self.attackers, &self.targets, &self.multipliers, r)
+        DamageTableMut::read_ctx(&self.attackers, &self.targets, &self.modifiers, r)
+    }
+
+    /// Modifiers the damages of row `r` were multiplied by. An ability deals
+    /// `round(modifiers.damages.modifier(damage_type) * modifiers.abilities.modifier(ability) * formula)`
+    /// and an item or rune `round(modifiers.damages.modifier(damage_type) * formula)`,
+    /// each formula at [`DamageTable::ctx`]. `damages` holds the resists and
+    /// every bonus of the attacker and the target, as Shadowflame's, and
+    /// `abilities` those to one key, as Axiom Arcanist's to `R`
+    pub const fn modifiers(&self, r: usize) -> Modifiers {
+        self.modifiers[r]
     }
 
     /// Stores the parts shared by a row, checking that previously stored parts
     /// agree with the supplied context in debug builds.
     #[cfg(feature = "engine")]
-    pub(crate) fn set_ctx(&mut self, r: usize, ctx: &Ctx) {
-        self.as_mut().set_ctx(r, ctx);
+    pub(crate) fn set_ctx(&mut self, r: usize, ctx: &Ctx, modifiers: Modifiers) {
+        self.as_mut().set_ctx(r, ctx, modifiers);
 
         debug_assert!(self.ctx(r) == *ctx, "row {r} would not keep its context");
     }
@@ -291,25 +307,25 @@ mod tests {
         // All fields in the context parts are numeric and accept zero.
         let mut attackers: [CtxAttacker; 2] = unsafe { core::mem::zeroed() };
         let mut targets: [CtxTarget; 2] = unsafe { core::mem::zeroed() };
-        let mut multipliers = [DamageMultipliers::ONE; 4];
+        let mut modifiers = [const { Modifiers::default() }; 4];
         let mut table = DamageTableMut::new(
             layout,
             &mut values,
             &mut attackers,
             &mut targets,
-            &mut multipliers,
+            &mut modifiers,
         );
         let mut ctx: Ctx = unsafe { core::mem::zeroed() };
         ctx.attack_damage = 100.0;
         ctx.enemy_armor = 30.0;
-        table.set_ctx(0, &ctx);
+        table.set_ctx(0, &ctx, Modifiers::default());
         ctx.attack_damage = 200.0;
-        table.set_ctx(1, &ctx);
+        table.set_ctx(1, &ctx, Modifiers::default());
         ctx.attack_damage = 100.0;
         ctx.enemy_armor = 60.0;
-        table.set_ctx(2, &ctx);
+        table.set_ctx(2, &ctx, Modifiers::default());
         ctx.attack_damage = 200.0;
-        table.set_ctx(3, &ctx);
+        table.set_ctx(3, &ctx, Modifiers::default());
         assert!(table.ctx(0).attack_damage == 100.0);
         assert!(table.ctx(1).attack_damage == 200.0);
         assert!(table.ctx(2).attack_damage == 100.0);

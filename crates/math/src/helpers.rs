@@ -1619,7 +1619,7 @@ impl DamageTable {
         // Parts of mixed values read the row's multipliers from the context
         let ctx = ctx.with_multipliers(modifiers.damages.multipliers());
 
-        self.set_ctx(r, &ctx);
+        self.set_ctx(r, &ctx, modifiers);
 
         // excludes the reserved candidate pair
         let n_items = data.items.closures.len();

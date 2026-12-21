@@ -8,6 +8,14 @@ export type AbilityId = "P" | "P1" | "P2" | "P3" | "P4" | "P5" | "P6" | "P7" | "
 export type AbilityLevels = { q: number, w: number, e: number, r: number, };
 
 /**
+ * Holds float values that will be multiplied by the damages of each ability
+ * depending on their letters, which can be obtained through the method
+ * [`AbilityId::as_char`] with simple branching. Values of `1.0` mean no modifiers.
+ * Also, [`Key`] can also be used to identify it
+ */
+export type AbilityModifiers = { q: number, w: number, e: number, r: number, };
+
+/**
  * Enum that holds the current adaptive type of some champion, which
  * can be either physical or magic. It is mainly used to determine if runes
  * should deal physical or magic damage, or to convert `Adaptive Force`
@@ -608,6 +616,14 @@ export type DamageLayout = { abilities: number, items: number, runes: number,
 combo: number, };
 
 /**
+ * Holds values that will be multiplied by all damages, depending on their
+ * damage types, defined by the metadata [`crate::DamageType`]. Note
+ * that the value `1.0` means no modifiers, and `global_mod` is applied regardless
+ * of the damage type provided
+ */
+export type DamageModifiers = { adaptive_type: AdaptiveType, physical_mod: number, magic_mod: number, true_mod: number, global_mod: number, };
+
+/**
  * Multiplier of each damage type on one row of a table, everything but the
  * global multiplier and the ability ones: resists, items, runes and the enemy's
  * reductions. Formulas of [`DamageType::Mixed`] values multiply each part by
@@ -628,9 +644,10 @@ values: Array<number>,
  */
 attackers: Array<CtxAttacker>, targets: Array<CtxTarget>, 
 /**
- * Multipliers of each row, which depend on both parts, see [`DamageMultipliers`]
+ * Modifiers of each row, which depend on both parts: every damage of the
+ * row is its formula times them, see [`DamageTable::modifiers`]
  */
-multipliers: Array<DamageMultipliers>, };
+modifiers: Array<Modifiers>, };
 
 /**
  * Defines what is the damage type of some entity.
@@ -1348,6 +1365,8 @@ level_bonuses: Array<MapStatBonus>, };
  * What went wrong, as `MathError.kind`
  */
 export type MathErrorKind = { "InvalidInput": string } | { "InvalidFrame": string } | { "UnrecognizedCurrentPlayer": string } | { "Combo": ComboError } | { "UnknownChampion": string } | { "UnknownAbility": { champion: ChampionId, ability: AbilityId, } } | { "Internal": string };
+
+export type Modifiers = { damages: DamageModifiers, abilities: AbilityModifiers, };
 
 /**
  * Monsters that take the same damage in every column, shown as one row

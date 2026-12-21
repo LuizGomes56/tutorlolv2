@@ -1,4 +1,4 @@
-use math::{Ctx, CtxAttacker, CtxTarget, DamageMultipliers, model::*};
+use math::{Ctx, CtxAttacker, CtxTarget, model::*};
 
 const ROW_VALUES: [i32; 8] = {
     let layout = DamageLayout {
@@ -16,13 +16,13 @@ const ROW_VALUES: [i32; 8] = {
         enemy_armor: 45.0,
         ..unsafe { core::mem::zeroed() }
     }];
-    let mut multipliers = [DamageMultipliers::ONE];
+    let mut modifiers = [const { Modifiers::default() }];
     let mut table = DamageTableMut::new(
         layout,
         &mut values,
         &mut attackers,
         &mut targets,
-        &mut multipliers,
+        &mut modifiers,
     );
     assert!(table.rows() == 1);
     assert!(table.layout().stride() == 8);
@@ -82,6 +82,6 @@ fn borrowed_table_rejects_inconsistent_storage() {
         &mut [0; 3],
         &mut [CtxAttacker::default()],
         &mut [CtxTarget::default()],
-        &mut [DamageMultipliers::ONE],
+        &mut [const { Modifiers::default() }],
     );
 }

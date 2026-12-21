@@ -775,8 +775,9 @@ pub struct DamageTable {
     /// each part once keeps every value that differs between rows
     pub(crate) attackers: Box<[CtxAttacker]>,
     pub(crate) targets: Box<[CtxTarget]>,
-    /// Multipliers of each row, which depend on both parts, see [`DamageMultipliers`]
-    pub(crate) multipliers: Box<[DamageMultipliers]>,
+    /// Modifiers of each row, which depend on both parts: every damage of the
+    /// row is its formula times them, see [`DamageTable::modifiers`]
+    pub(crate) modifiers: Box<[Modifiers]>,
 }
 
 /// View type over the `damages` each holds. One single allocation
