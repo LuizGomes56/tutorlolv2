@@ -310,7 +310,7 @@ impl Item {
 
     /// See [`crate::ItemId::builds_into`]
     pub fn builds_into(&self) -> Vec<Item> {
-        classes(self.0.builds_into(), Item)
+        self.0.builds_into().map(Item).collect()
     }
 
     /// The fields of `Ctx` the formulas read, see [`crate::ItemId::identifiers`]

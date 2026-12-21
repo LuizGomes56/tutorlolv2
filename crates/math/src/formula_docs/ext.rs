@@ -140,7 +140,7 @@ impl ItemId {
         .array_field(
             "builds",
             Class::Type,
-            self.builds_into().iter().map(Self::debug),
+            self.builds_into().map(|item| item.debug()),
         )
         .finish_struct();
 

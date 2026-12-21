@@ -57,3 +57,41 @@ fn missing_serde_fields_take_their_defaults() {
         }
     );
 }
+
+#[test]
+fn every_variable_maps_to_fields_that_exist() {
+    use strum::VariantArray;
+    use types::CtxVar;
+
+    let json = serde_json::to_value(CtxFields::DEFAULT).unwrap();
+    let keys = json.as_object().unwrap();
+    // Their defaults are a valid context, so a formula reading them needs nothing
+    let none = [
+        CtxVar::AdaptiveDamage,
+        CtxVar::PhysicalMultiplier,
+        CtxVar::MagicMultiplier,
+        CtxVar::TrueMultiplier,
+        CtxVar::SteelcapsEffect,
+        CtxVar::RanduinEffect,
+        CtxVar::RocksolidEffect,
+        CtxVar::InfinityEdge,
+        CtxVar::LifeSteal,
+        CtxVar::Unknown,
+    ];
+
+    for var in CtxVar::VARIANTS {
+        let fields = var.fields();
+
+        assert_eq!(fields.is_empty(), none.contains(var), "{var:?}");
+        for field in fields {
+            assert!(
+                keys.contains_key(*field),
+                "{var:?} maps to {field}, not a field"
+            );
+        }
+    }
+
+    assert_eq!(CtxVar::AbilityPower.fields(), ["ability_power"]);
+    assert_eq!(CtxVar::CritChance.fields(), ["crit_chance"]);
+    assert_eq!(CtxVar::BonusAd.fields(), ["attack_damage", "base_ad"]);
+}

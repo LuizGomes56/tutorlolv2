@@ -68,6 +68,7 @@ impl Declarations {
         declarations.visit::<math::CtxVar>();
         declarations.visit::<math::ComboElement>();
         declarations.champion_abilities();
+        declarations.ctx_fields();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }
@@ -99,6 +100,80 @@ impl Declarations {
                 "/** The abilities of each champion, by its id */\nexport type ChampionAbilities = {{\n{champions}}};\n\n"
             ),
         );
+    }
+}
+
+impl Declarations {
+    /// The fields of `CtxFields` each formula reads, so that TypeScript asks for
+    /// them in `eval`: by champion and ability, by item and by rune
+    fn ctx_fields(&mut self) {
+        use strum::VariantArray;
+
+        fn union(vars: &[math::CtxVar]) -> String {
+            let fields = vars
+                .iter()
+                .flat_map(|var| var.fields())
+                .collect::<std::collections::BTreeSet<_>>();
+
+            match fields.is_empty() {
+                true => "never".into(),
+                false => fields
+                    .iter()
+                    .map(|field| format!("{field:?}"))
+                    .collect::<Vec<_>>()
+                    .join(" | "),
+            }
+        }
+
+        let champions = ChampionId::VARIANTS
+            .iter()
+            .map(|champion| {
+                let abilities = champion
+                    .metadata()
+                    .iter()
+                    .zip(champion.identifiers())
+                    .map(|(metadata, vars)| {
+                        format!("{:?}: {}", metadata.kind.to_string(), union(vars))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+
+                format!("    {champion:?}: {{ {abilities} }};\n")
+            })
+            .collect::<String>();
+
+        let items = ItemId::VARIANTS
+            .iter()
+            .map(|item| format!("    {item:?}: {};\n", union(item.identifiers())))
+            .collect::<String>();
+
+        let runes = math::RuneId::VARIANTS
+            .iter()
+            .map(|rune| format!("    {rune:?}: {};\n", union(rune.identifiers())))
+            .collect::<String>();
+
+        for (name, doc, body) in [
+            (
+                "ChampionCtx",
+                "The fields of `CtxFields` each ability of each champion reads",
+                champions,
+            ),
+            (
+                "ItemCtx",
+                "The fields of `CtxFields` the formulas of each item read",
+                items,
+            ),
+            (
+                "RuneCtx",
+                "The fields of `CtxFields` the formulas of each rune read",
+                runes,
+            ),
+        ] {
+            self.declared.insert(
+                name.into(),
+                format!("/** {doc} */\nexport type {name} = {{\n{body}}};\n\n"),
+            );
+        }
     }
 }
 

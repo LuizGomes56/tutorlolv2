@@ -29,8 +29,6 @@ pub const ENGINE_CFG: &str = r#"#[cfg(feature = "engine")]"#;
 pub const CLIENT_CFG: &str = r#"#[cfg(feature = "client-data")]"#;
 /// The `Ctx` fields each formula reads. `client-data` turns it on
 pub const IDENTIFIERS_CFG: &str = r#"#[cfg(feature = "identifiers")]"#;
-/// The upgrades of each item. `yew` and `formula-docs` turn it on
-pub const ITEM_TREE_CFG: &str = r#"#[cfg(feature = "item-tree")]"#;
 /// The preset combos of each champion. `yew` and `formula-docs` turn it on
 pub const COMBOS_CFG: &str = r#"#[cfg(feature = "combos")]"#;
 /// Data the engine reads, that the documentation shows as well

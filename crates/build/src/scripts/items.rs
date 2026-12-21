@@ -1,5 +1,5 @@
 use crate::{
-    Build, BuildContext, BuildOutput, ENGINE_OR_DOCS_CFG, IDENTIFIERS_CFG, ITEM_TREE_CFG, MayFail,
+    Build, BuildContext, BuildOutput, ENGINE_OR_DOCS_CFG, IDENTIFIERS_CFG, MayFail,
     generators::parser::{items::Item, map_changes},
     scripts::utils::{BakeExt, ItemOrRuneExt},
 };
@@ -68,8 +68,6 @@ impl Build for Item {
                 {ENGINE_OR_DOCS_CFG}
                 builds_from: {builds_from},
 
-                {ITEM_TREE_CFG}
-                builds_into: {builds_into},
             }};"#,
             upper_id = item_id.to_shouty_snake_case(),
             identifiers = self.identifiers().as_slice().bake(),
@@ -86,7 +84,6 @@ impl Build for Item {
                 .collect::<Vec<_>>()
                 .join(", "),
             builds_from = item_ids(&self.builds_from),
-            builds_into = item_ids(&self.builds_into),
         )?;
 
         rust.push_str(&self.closures(&plan)?);

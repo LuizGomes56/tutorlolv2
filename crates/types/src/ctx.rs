@@ -110,6 +110,19 @@ macro_rules! create_eval_struct {
                 }
             }
 
+            impl CtxVar {
+                /// The field of [`CtxFields`] of the same name, for a variable
+                /// stored in [`Ctx`]. Empty for a method, see [`CtxVar::fields`]
+                const fn stored_field(&self) -> &'static [&'static str] {
+                    match self {
+                        $(Self::[<$attacker:camel>] => &[stringify!($attacker)],)*
+                        $(Self::[<$compact:camel>] => &[stringify!($compact)],)*
+                        $(Self::[<$target:camel>] => &[stringify!($target)],)*
+                        $(Self::[<$method:camel>] => &[],)*
+                    }
+                }
+            }
+
             impl AsRef<str> for CtxVar {
                 fn as_ref(&self) -> &str {
                     self.as_var()
@@ -786,4 +799,39 @@ impl CtxVar {
         CtxVar::EnemyMagicResist,
         CtxVar::EnemyMaxHealth,
     ];
+}
+
+impl CtxVar {
+    /// The fields of [`CtxFields`] a formula reading this variable needs: its
+    /// own, or those a method derives it from, as `attack_damage` and `base_ad`
+    /// for [`CtxVar::BonusAd`]. Multipliers, item effects and flags need none:
+    /// their defaults are a valid context
+    pub const fn fields(&self) -> &'static [&'static str] {
+        match self {
+            Self::BonusAd => &["attack_damage", "base_ad"],
+            Self::BonusArmor => &["armor", "base_armor"],
+            Self::BonusAttackSpeed => &["attack_speed", "base_attack_speed"],
+            Self::BonusHealth => &["max_health", "base_health"],
+            Self::BonusMagicResist => &["magic_resist", "base_magic_resist"],
+            Self::BonusMana => &["max_mana", "base_mana"],
+            Self::BonusAttackSpeedRatio => &["bonus_attack_speed_ratio"],
+            Self::QLevel => &["q_level"],
+            Self::WLevel => &["w_level"],
+            Self::ELevel => &["e_level"],
+            Self::RLevel => &["r_level"],
+            Self::EnemyMissingHealthFlat => &["enemy_max_health", "enemy_current_health"],
+            Self::MissingHealthRatio => &["current_health", "max_health"],
+            Self::AdaptiveDamage
+            | Self::PhysicalMultiplier
+            | Self::MagicMultiplier
+            | Self::TrueMultiplier
+            | Self::SteelcapsEffect
+            | Self::RanduinEffect
+            | Self::RocksolidEffect
+            | Self::InfinityEdge
+            | Self::LifeSteal
+            | Self::Unknown => &[],
+            _ => self.stored_field(),
+        }
+    }
 }

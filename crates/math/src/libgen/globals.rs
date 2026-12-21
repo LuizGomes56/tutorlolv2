@@ -191,10 +191,6 @@ pub struct Item {
     /// Immediate recipe components, preserving quantities as repeated entries.
     /// The engine reads it to consume components, see [`ItemId::consume_components`]
     pub builds_from: &'static [ItemId],
-
-    #[cfg(feature = "item-tree")]
-    /// Immediate upgrades, without duplicate entries.
-    pub builds_into: &'static [ItemId],
 }
 
 #[derive(Clone, Copy, Debug)]
