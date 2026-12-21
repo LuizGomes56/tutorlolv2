@@ -215,6 +215,8 @@ impl Realtime<'_> {
 
 /// A simulated purchase in [`Realtime::item_ranking`]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ItemRank {
     /// Index in [`Realtime::siml_items`]
     pub index: usize,

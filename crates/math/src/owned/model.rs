@@ -83,6 +83,25 @@ impl OutputGame {
         (e < self.0.enemies.len()).then(|| self.view(L_MSTR + e))
     }
 
+    /// See [`crate::model::OutputGame::enemy_damages`]. `undefined` past the last enemy
+    #[wasm_bindgen(unchecked_return_type = "Damages | undefined")]
+    pub fn enemy_damages(&self, e: usize) -> Result<JsValue, Error> {
+        to_js(&(e < self.0.enemies.len()).then(|| self.0.enemy_damages(e)))
+    }
+
+    /// See [`crate::model::OutputGame::monster_damages`]
+    #[wasm_bindgen(unchecked_return_type = "Damages")]
+    pub fn monster_damages(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "MonsterId | Monster")] monster: JsValue,
+    ) -> Result<JsValue, Error> {
+        to_js(
+            &self
+                .0
+                .monster_damages(from_js_id::<Monster>(monster)? as usize),
+        )
+    }
+
     /// See [`crate::model::OutputGame::monster_view`]
     pub fn monster_view(
         &self,
@@ -162,9 +181,9 @@ impl Realtime {
     }
 
     /// See [`crate::model::Realtime::siml_items`]
-    #[wasm_bindgen(getter, unchecked_return_type = "ItemId[]")]
-    pub fn siml_items(&self) -> Result<JsValue, Error> {
-        to_js(&self.0.get().siml_items)
+    #[wasm_bindgen(getter)]
+    pub fn siml_items(&self) -> Vec<Item> {
+        self.0.get().siml_items.iter().copied().map(Item).collect()
     }
 
     /// See [`crate::model::Realtime::scoreboard`]
@@ -282,9 +301,45 @@ impl Realtime {
     pub fn combo_ranking_items(&self, e: usize) -> Vec<Item> {
         self.0.get().combo_ranking_items(e).map(Item).collect()
     }
+
+    /// See [`crate::model::Realtime::item_ranking`]. Empty past the last enemy
+    #[wasm_bindgen(unchecked_return_type = "ItemRank[]")]
+    pub fn item_ranking(&self, e: usize) -> Result<JsValue, Error> {
+        let realtime = self.0.get();
+
+        match e < realtime.enemies.len() {
+            true => to_js(&realtime.item_ranking(e)),
+            false => to_js(&[] as &[model::ItemRank]),
+        }
+    }
+
+    /// See [`crate::model::Realtime::siml_index`]
+    pub fn siml_index(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "ItemId | Item")] item_id: JsValue,
+    ) -> Result<Option<usize>, Error> {
+        Ok(self.0.get().siml_index(from_js_id(item_id)?))
+    }
+
+    /// See [`crate::model::Realtime::enemy_damages`]. `undefined` past the last enemy
+    #[wasm_bindgen(unchecked_return_type = "Damages | undefined")]
+    pub fn enemy_damages(&self, e: usize) -> Result<JsValue, Error> {
+        let realtime = self.0.get();
+
+        to_js(&(e < realtime.enemies.len()).then(|| realtime.enemy_damages(e)))
+    }
+
+    /// See [`crate::model::Realtime::siml_damages`]. `undefined` past the last
+    /// enemy or simulated purchase
+    #[wasm_bindgen(unchecked_return_type = "Damages | undefined")]
+    pub fn siml_damages(&self, e: usize, i: usize) -> Result<JsValue, Error> {
+        let realtime = self.0.get();
+        let exists = e < realtime.enemies.len() && i < realtime.siml_items.len();
+
+        to_js(&exists.then(|| realtime.siml_damages(e, i)))
+    }
 }
 
-/// The row a view shows. Each is checked when its view is made
 /// Where a [`DamageTable`] is read from
 #[derive(Clone)]
 enum Source {
@@ -343,6 +398,7 @@ impl DamageTable {
     }
 }
 
+/// The row a view shows. Each is checked when its view is made
 enum Row {
     /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
     Game(Rc<model::OutputGame>, usize),

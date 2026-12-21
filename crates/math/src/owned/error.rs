@@ -20,6 +20,13 @@ pub enum ErrorKind {
     UnrecognizedCurrentPlayer(String),
     /// The combo was rejected
     Combo(ComboError),
+    /// No champion has this name, in any language
+    UnknownChampion(String),
+    /// The champion has no such ability
+    UnknownAbility {
+        champion: crate::ChampionId,
+        ability: types::AbilityId,
+    },
     /// A result couldn't be written as a JavaScript value. A bug of this library
     Internal(String),
 }

@@ -63,6 +63,7 @@ impl Declarations {
         declarations.visit::<math::model::DamageLayout>();
         declarations.visit::<math::model::Dragons>();
         declarations.visit::<math::model::Team>();
+        declarations.visit::<math::model::ItemRank>();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }

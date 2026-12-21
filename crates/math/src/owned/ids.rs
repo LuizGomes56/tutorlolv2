@@ -88,8 +88,8 @@ macro_rules! ids {
     };
 }
 
-use super::error::Error;
-use super::{from_js, to_js};
+use super::error::{Error, ErrorKind};
+use super::{from_js, from_js_id, to_js};
 use alloc::{string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
 
@@ -167,6 +167,57 @@ impl Champion {
         crate::ChampionId::from_name(name).map(Self)
     }
 
+    /// The formula of `ability` at `ctx`, as [`crate::ChampionId::eval`]: raw
+    /// damage, before resistances and modifiers. Throws `UnknownAbility` when
+    /// the champion has no such ability
+    pub fn eval(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+    ) -> Result<f32, Error> {
+        let ability = from_js::<types::AbilityId>(ability)?;
+        let ctx = from_js::<types::Ctx>(ctx)?;
+
+        match self.0.index_of_ability(ability) {
+            Some(_) => Ok(self.0.eval(&ctx, ability)),
+            None => Err(Error::new(
+                ErrorKind::UnknownAbility {
+                    champion: self.0,
+                    ability,
+                },
+                format_args!("{:?} has no ability {ability}", self.0),
+            )),
+        }
+    }
+
+    /// As [`Champion::eval`], for a champion given as its id, its class or its
+    /// name in any language the game client uses, as `"아트록스"`
+    pub fn eval_ability(
+        #[wasm_bindgen(unchecked_param_type = "ChampionId | Champion | string")] champion: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+    ) -> Result<f32, Error> {
+        let champion = match champion.as_string() {
+            Some(name) => Self::from_name(&name).ok_or_else(|| {
+                Error::new(
+                    ErrorKind::UnknownChampion(name.clone()),
+                    format_args!("no champion is named {name}"),
+                )
+            })?,
+            None => Self(from_js_id(champion)?),
+        };
+
+        champion.eval(ability, ctx)
+    }
+
+    /// See [`crate::ChampionId::siml_items`]
+    pub fn siml_items(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
+    ) -> Result<Vec<Item>, Error> {
+        Ok(classes(&self.0.siml_items(from_js(position)?), Item))
+    }
+
     /// See [`crate::ChampionId::recommended_items`]
     pub fn recommended_items(
         &self,
@@ -192,6 +243,31 @@ impl Item {
         crate::ItemId::from_name(name).map(Self)
     }
 
+    /// The `[minimum, maximum]` formulas at `ctx`, as [`crate::ItemId::eval`]:
+    /// raw damage, before resistances and modifiers. Zero for one that deals none
+    #[wasm_bindgen(unchecked_return_type = "[number, number]")]
+    pub fn eval(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "AttackType")] attack_type: JsValue,
+    ) -> Result<JsValue, Error> {
+        to_js(&self.0.eval(&from_js(ctx)?, from_js(attack_type)?))
+    }
+
+    /// The owned items buying this one consumes, as
+    /// [`crate::ItemId::consume_components`]. `owned` is not changed
+    pub fn consume_components(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "(ItemId | Item)[]")] owned: Vec<JsValue>,
+    ) -> Result<Vec<Item>, Error> {
+        let mut owned = owned
+            .into_iter()
+            .map(from_js_id)
+            .collect::<Result<Vec<crate::ItemId>, _>>()?;
+
+        Ok(classes(&self.0.consume_components(&mut owned), Item))
+    }
+
     /// See [`crate::ItemId::builds_from`]
     pub fn builds_from(&self) -> Vec<Item> {
         classes(self.0.builds_from(), Item)
@@ -211,6 +287,17 @@ impl Rune {
     /// [`crate::RuneId::from_name`]
     pub fn from_name(name: &str) -> Option<Rune> {
         crate::RuneId::from_name(name).map(Self)
+    }
+
+    /// The `[minimum, maximum]` formulas at `ctx`, as [`crate::RuneId::eval`]:
+    /// raw damage, before resistances and modifiers. Zero for one that deals none
+    #[wasm_bindgen(unchecked_return_type = "[number, number]")]
+    pub fn eval(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Ctx")] ctx: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "AttackType")] attack_type: JsValue,
+    ) -> Result<JsValue, Error> {
+        to_js(&self.0.eval(&from_js(ctx)?, from_js(attack_type)?))
     }
 }
 

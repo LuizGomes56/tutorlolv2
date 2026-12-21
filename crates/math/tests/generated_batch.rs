@@ -61,7 +61,7 @@ fn named_batch_is_const_evaluable() {
             minimum_damage: 0,
             maximum_damage: 0,
         };
-        math::libgen::champions::neeko::neeko_batch(&CTX, MODIFIERS, &mut onhit, &mut values);
+        math::libgen::champions::neeko::batch(&CTX, MODIFIERS, &mut onhit, &mut values);
         (values, onhit)
     };
     let mut values = [0; N];

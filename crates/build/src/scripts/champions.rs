@@ -101,7 +101,7 @@ impl Build for Champion {
             .collect::<Vec<_>>();
 
         let upper_id = champion_id.to_shouty_snake_case();
-        let batch_name = format!("{}_batch", champion_id.to_snake_case());
+        let batch_name = "batch";
 
         write!(
             rust,
@@ -197,8 +197,8 @@ impl Build for Champion {
                 .join(","),
             fn_names = functions.join(","),
             basic_attack = match self.basic_attack {
-                Some(_) => format!("{}_basic_attack", champion_id.to_snake_case()),
-                None => "crate::libgen::basic_attack".into(),
+                Some(_) => "basic_attack",
+                None => "crate::libgen::basic_attack",
             },
         )?;
 
@@ -207,8 +207,7 @@ impl Build for Champion {
 
             write!(
                 rust,
-                "{ENGINE_CFG} pub const fn {}_basic_attack({param}: &types::Ctx) -> f32 {{{rust_formula}}}",
-                champion_id.to_snake_case(),
+                "{ENGINE_CFG} pub const fn basic_attack({param}: &types::Ctx) -> f32 {{{rust_formula}}}",
                 param = ctx_param(&rust_formula)
             )?;
         }
@@ -384,13 +383,9 @@ impl Champion {
             .abilities
             .keys()
             .map(|ability_id| {
-                let discriminant = ability_id.to_string().to_uppercase();
-
-                format!(
-                    "{champion_id}_{discriminant}",
-                    champion_id = self.data.champion_id.to_snake_case(),
-                )
-                .to_lowercase()
+                // The module is the champion, so a function is named by its
+                // ability alone, as `champions::aatrox::q1max`
+                ability_id.to_string().to_lowercase()
             })
             .collect::<Vec<_>>();
 

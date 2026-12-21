@@ -92,10 +92,10 @@ fn ranged_dispatch_uses_the_ranged_formula() {
     let output = item.eval();
     let ranged = output.split("AttackType :: Ranged =>").nth(1).unwrap();
     assert!(
-        ranged.contains("::blade_of_the_ruined_king_ranged("),
+        ranged.contains("::blade_of_the_ruined_king::ranged("),
         "{ranged}"
     );
-    assert!(!ranged.contains("::blade_of_the_ruined_king_melee("));
+    assert!(!ranged.contains("::blade_of_the_ruined_king::melee("));
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn prepared_formulas_keep_functions_that_simplify_to_zero() {
     let source = item.closures(&plan).unwrap();
     let file = syn::parse_file(&source).unwrap();
     assert!(file.items.iter().any(|item| matches!(item,
-        syn::Item::Fn(function) if function.sig.ident == "cancelled_melee")));
+        syn::Item::Fn(function) if function.sig.ident == "melee")));
     assert_eq!(item.formula_docs(&plan).len(), 1);
 }
 

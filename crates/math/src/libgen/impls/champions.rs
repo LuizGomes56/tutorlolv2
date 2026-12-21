@@ -23,6 +23,7 @@ impl ChampionId {
 
         while i < Self::COUNT {
             let data = Self::DATA[i];
+
             sum += data.metadata.len();
             i += 1;
         }
@@ -36,6 +37,7 @@ impl ChampionId {
 
         while i < Self::COUNT {
             let champion = Self::DATA[i];
+
             result[i] = champion.positions;
             i += 1;
         }
@@ -54,13 +56,17 @@ impl ChampionId {
             while j < Position::COUNT {
                 let position = Position::VARIANTS[j];
                 let data = champion_id.recommended_items(position);
+
                 if data.len() > max {
                     max = data.len();
                 }
+
                 j += 1;
             }
+
             i += 1;
         }
+
         max
     };
 
