@@ -384,7 +384,7 @@ impl Champion {
             .abilities
             .keys()
             .map(|ability_id| {
-                let discriminant = ability_id.discriminant().to_uppercase();
+                let discriminant = ability_id.to_string().to_uppercase();
 
                 format!(
                     "{champion_id}_{discriminant}",

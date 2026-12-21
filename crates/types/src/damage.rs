@@ -272,6 +272,7 @@ impl AttackRole {
     derive(serde::Serialize, serde::Deserialize),
     serde(from = "AttrsFields", into = "AttrsFields")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "AttrsFields"))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(transparent)]
 pub struct Attrs(u8);

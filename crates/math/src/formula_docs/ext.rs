@@ -2,7 +2,10 @@ use crate::{
     AbilityId, CastId, ChampionId, DamageIndex, ItemId, Monster, RuneId,
     formula_docs::{FORMULA_RENDERER, FormulaRenderer, MayFail},
 };
-use alloc::{format, string::String};
+use alloc::{
+    format,
+    string::{String, ToString},
+};
 use codec::{Bracket, Class, GenericHighlighter, Html, Markup};
 use types::{AttackType, ComboElement};
 
@@ -24,7 +27,7 @@ impl ChampionId {
             .array_field("positions", Class::Type, self.positions());
 
         for metadata in self.abilities() {
-            let name = metadata.kind.discriminant().to_lowercase();
+            let name = metadata.kind.to_string().to_lowercase();
             let damage = FORMULA_RENDERER.champion_formula_markup(*self, metadata.kind)?;
             h.fragment_field(&name, &damage);
         }

@@ -24,3 +24,7 @@ ts = ["serde", "dep:ts-rs"]
 dev = []
 bake = ["dep:databake"]
 yew = ["dep:yew"]
+
+[dev-dependencies]
+# The JSON form of `AbilityId`, see tests/ability_id.rs
+serde_json = { workspace = true, features = ["std"] }
