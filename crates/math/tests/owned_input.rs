@@ -1,3 +1,7 @@
+//! Every test here encodes with bincode, which only the workspace turns on for
+//! `math`, so `cargo test -p math` and rust-analyzer skip them
+#![cfg(feature = "bincode")]
+
 use core::num::NonZeroU8;
 use math::{model::*, *};
 

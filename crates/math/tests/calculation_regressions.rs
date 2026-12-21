@@ -642,6 +642,8 @@ fn every_row_has_one_extra_item_pair() {
     }
 }
 
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
 #[test]
 fn backend_decoding_rejects_zero_level_but_accepts_255() {
     let config = types::BINCODE_CONFIG;

@@ -425,6 +425,8 @@ fn ability_damage(out: &Realtime<'_>, champion: ChampionId, id: AbilityId) -> i3
     out.enemy_damages(0).abilities[index]
 }
 
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
 #[test]
 fn attrs_round_trip_every_bit_pattern() {
     assert_eq!(core::mem::size_of::<Attrs>(), 1);

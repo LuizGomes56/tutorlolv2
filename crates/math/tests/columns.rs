@@ -89,6 +89,8 @@ fn every_column_has_its_own_index() {
     assert_eq!(Column::from_index(Column::COUNT as u32), None);
 }
 
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
 #[test]
 fn column_sets_save_like_btree_sets() {
     let columns = [
