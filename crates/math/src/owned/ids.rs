@@ -73,10 +73,10 @@ ids! {
         fn name() -> "string";
         fn abilities() -> "TypeMetadata<AbilityId>[]";
         fn number_of_abilities() -> usize;
-        fn index_of_ability(ability_id: "AbilityId") -> "number | null";
+        fn index_of_ability(ability_id: "AbilityId") -> "number | undefined";
         fn stats() -> "WikiStats";
         fn stats_on(game_map: "GameMap") -> "WikiStats";
-        fn map_stats(game_map: "GameMap") -> "MapStats | null";
+        fn map_stats(game_map: "GameMap") -> "MapStats | undefined";
         #[doc = "`level` is 1 or more"]
         fn base_stats(level: "number", is_mega_gnar: "boolean") -> "BasicStats";
         fn avg_stacks(game_time: "number") -> f32;

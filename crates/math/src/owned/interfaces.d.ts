@@ -38,6 +38,25 @@ export type AttackSpeedRatio = number;
 export type AttackType = "Melee" | "Ranged";
 
 /**
+ * Holds the damage of the basic attack, critical strike damage, and onhits
+ */
+export type Attacks = { 
+/**
+ * Damage of the basic attack hit
+ */
+basic_attack: number, 
+/**
+ * Damage of the critical strike. For most champions, it represents a
+ * multipler of 1.75x the damage of the basic attack.
+ */
+critical_strike: number, 
+/**
+ * The onhit damage variant, containing the necessary information to
+ * display it as a range `{min} - {max}`
+ */
+onhit_damage: RangeDamage, };
+
+/**
  * Attributes of an ability, item or rune, packed in one byte so that
  * [`crate::TypeMetadata`] fits in 4 bytes:
  *
@@ -60,6 +79,31 @@ export type ChampionId = "Aatrox" | "Ahri" | "Akali" | "Akshan" | "Alistar" | "A
  * their damage still occupies separate columns. See [`crate::combo`]
  */
 export type ComboStep = { "Ability": AbilityId } | "Attack" | "Crit" | { "Item": ItemId } | { "Rune": RuneId } | "OnhitMin" | "OnhitMax" | "Ignite";
+
+export type Ctx = { ability_power: number, armor: number, armor_penetration_flat: number, attack_damage: number, attack_speed: number, base_ad: number, base_armor: number, base_attack_speed: number, base_health: number, base_magic_resist: number, base_mana: number, bonus_move_speed: number, current_health: number, current_mana: number, level: number, magic_penetration_flat: number, magic_resist: number, max_health: number, max_mana: number, stacks: number, armor_penetration_percent: Fixed, crit_chance: Fixed, crit_damage: Fixed, magic_penetration_percent: Fixed, enemy_armor: number, enemy_bonus_health: number, enemy_current_health: number, enemy_magic_resist: number, enemy_max_health: number, 
+/**
+ * Every per-type multiplier of the row, resists included, see
+ * [`DamageMultipliers`]
+ */
+multipliers: DamageMultipliers, 
+/**
+ * Stored as integers, read as `f32` through methods such as
+ * [`Ctx::q_level`]. Last, so that it adds no padding
+ */
+ability_levels: AbilityLevels, 
+/**
+ * Branches of the derived multipliers, see [`CtxFlags`]
+ */
+flags: CtxFlags, 
+/**
+ * Changes of the game mode, read by the closures it changes. It
+ * fits in the padding after `flags`, so the size is unchanged
+ */
+map: MapMode, 
+/**
+ * Bonus attack speed ratio, packed into the existing two-byte padding.
+ */
+bonus_attack_speed_ratio: AttackSpeedRatio, };
 
 /**
  * Part of [`Ctx`] that comes from the attacker's state. A purchase
@@ -175,6 +219,11 @@ export type GameMap = "Aram" | "Arena" | "DarkStar" | "Dominion" | "Invasion" | 
 export type ItemId = "AbyssalMask" | "AbyssalScepter" | "Actualizer" | "AdaptiveHelm" | "AegisOfTheLegion223105" | "AegisOfTheLegion3105" | "AegisOfTheLegion773105" | "AetherWisp" | "AmplifyingTome" | "AnathemasChains" | "AniMines" | "AnimaEcho" | "Animapocalypse" | "AntiSharkSeaMine" | "AntiTowerSocks" | "AnvilVoucher" | "ArcaneSweeper" | "ArcaneSweeperTrinket" | "ArchangelsStaff" | "ArdentCenser" | "ArmoredAdvance" | "AtmaSImpaler" | "AtmasReckoning" | "AugmentLevel" | "AvariceBlade" | "AxiomArc" | "BFSword" | "BagOfTea" | "BamisCinder" | "BandleJuiceOfHaste" | "BandleJuiceOfPower" | "BandleJuiceOfVitality" | "BandleglassMirror" | "Bandlepipes" | "BannerOfCommand" | "BansheesVeil" | "BaseTurretReinforcedArmorTurretItem" | "Bastionbreaker" | "BattleBunnyCrossbow" | "BattleCatBarrage" | "BearfootChemDispenser" | "BerserkersGreaves" | "BilgewaterCutlass" | "BlackCleaver" | "BlackHoleGauntlet" | "BlackMistScythe" | "BlackSpear" | "BlackfireTorch" | "BladeORang" | "BladeOfTheRuinedKing" | "BlastingWand" | "BlightingJewel" | "BloodlettersCurse" | "Bloodsong" | "Bloodthirster" | "Boots" | "BootsOfMobility" | "BootsOfSpeed" | "BootsOfSwiftness" | "BotLaneQuest" | "BotLaneQuestReward" | "BountyOfWorlds" | "BrambleVest" | "BraveryVoucher" | "BrawlerSGloves" | "BulwarkOfTheMountain" | "BunnyHop" | "BunnyMegaBlast" | "BunnyPrimeBallista" | "CandyCorn" | "CappaJuice" | "CarrotCrash" | "CatalystOfAeons" | "CatalystTheProtector" | "CaulfieldsWarhammer" | "CelestialOpposition" | "ChainVest" | "ChainlacedCrushers" | "ChaliceOfBlessing" | "ChaliceOfHarmony" | "ChempunkChainsword" | "ChemtechPutrifier223011" | "ChemtechPutrifier3011" | "CloakAndDagger" | "CloakOfAgility" | "CloakOfStarryNight" | "ClothArmor" | "ControlWard" | "CorruptingPotion" | "CosmicDrive" | "CrimsonLucidity" | "CrownOfTheShatteredQueen" | "Cruelty" | "Cryptbloom" | "CrystallineBracer" | "CrystallineFlask" | "CrystallineOvergrowth" | "Cull" | "CyclonicSlicers" | "Dagger" | "DarkSeal" | "DarksteelTalons" | "Dawncore" | "DeadMansPlate" | "Deathblade" | "DeathfireGrasp3128" | "DeathfireGrasp773128" | "DeathsDance" | "DeathsDaughter" | "Decapitator" | "DeepFreeze" | "DemonKingsCrown" | "DemonicEmbrace" | "DetonationOrb" | "DiademOfSongs" | "DiamondTippedSpear" | "DisabledRecall" | "DivineSunderer" | "DoransBlade" | "DoransBow" | "DoransHelm" | "DoransRing" | "DoransShield" | "DoubleBunBunBarrage" | "Dragonheart" | "DreamMaker" | "DuskAndDawn" | "DuskbladeOfDraktharr" | "EchoesOfHelia" | "EchoingBatblades" | "Eclipse" | "EdgeOfNight" | "Eggnog" | "EleisasMiracle" | "ElixirOfAgility" | "ElixirOfAvarice" | "ElixirOfBrilliance" | "ElixirOfForce" | "ElixirOfFortitude" | "ElixirOfIron" | "ElixirOfSkill" | "ElixirOfSorcery" | "ElixirOfWrath" | "Emberknife" | "EmblemOfValor" | "EmpyreanPromise" | "EndlessHunger" | "EnhancedLuckyDice" | "EnhancedRecall" | "EnvelopingLight" | "EssenceReaver" | "Evenshroud223001" | "Evenshroud3001" | "Everfrost" | "EvolvedEmbershot" | "ExecutionersCalling" | "ExperimentalHexplate" | "ExplorerSWard" | "ExplosiveEmbrace" | "EyeOfTheHerald" | "FaerieCharm" | "FarsightAlteration" | "FatedAshes" | "FcLimitedExpress" | "FeralFlare" | "FiendhunterBolts" | "FiendishCodex" | "Fimbulwinter" | "FinalCityTransit" | "FireAtWill" | "Flesheater" | "ForbiddenIdol" | "ForceOfEntropy" | "ForceOfNature" | "ForeverForward" | "Fortification1501" | "Fortification1521" | "FortificationAram" | "Frostfang" | "FrozenHeart" | "FrozenMallet4014" | "FrozenMallet773022" | "Fulmination" | "Galeforce" | "GamblersBlade" | "GangplankPlaceholder" | "GargoyleStoneplate" | "GatlingBunnyGuns" | "Ghostcrawlers" | "GiantsBelt" | "GlacialBuckler" | "GlacialShroud" | "GlowingMote" | "GluttonousGreaves" | "GoldStatAnvilVoucher" | "GoldenSpatula" | "Goredrinker" | "GrizzlySmash" | "GuardianAngel" | "GuardiansAmulet" | "GuardiansBlade" | "GuardiansDirk" | "GuardiansHammer" | "GuardiansHorn" | "GuardiansOrb" | "GuardiansShroud" | "GuidingHex" | "GuinsoosRageblade" | "GunmetalGreaves" | "Gusto" | "GustwalkerHatchling" | "Hailblade" | "Hamstringer" | "HarrowingCrescent" | "HauntingGuise" | "HealthPotion" | "HeartOfGold" | "HearthboundAxe" | "Heartsteel" | "HellfireHatchet" | "HemomancersHelm" | "HexCoreMk1" | "HexCoreMk2" | "HexboltCompanion" | "Hexdrinker" | "HexopticsC44" | "HextechAlternator" | "HextechGunblade" | "HextechRevolver" | "HextechRocketbelt" | "HollowRadiance" | "HoppedUpHex" | "HorizonFocus" | "Hubris" | "Hullbreaker" | "HunterSMachete" | "IceblastArmor" | "IcebornGauntlet" | "ImmortalPath" | "ImmortalShieldbow" | "ImperialMandate" | "InfinityEdge" | "InnervatingLocket" | "IonianBootsOfLucidity" | "IonicSpark" | "IronspikeWhip" | "JakShoTheProtean" | "JarvanIs" | "JinxSTriNamite" | "JuiceOfHaste" | "JuiceOfPower" | "JuiceOfVitality" | "JungleQuest" | "JungleQuestReward1205" | "JungleQuestReward1209" | "JungleQuestReward1210" | "JungleQuestReward1211" | "KaenicRookern" | "KalistaSBlackSpear3599" | "KalistaSBlackSpear3600" | "Kindlegem" | "KinkouJitte" | "KircheisShard" | "KnightsVow" | "KrakenSlayer" | "LastWhisper" | "LeechingLeer" | "LegendaryAssassinItem" | "LegendaryFighterItem" | "LegendaryMageItem" | "LegendaryMarksmanItem" | "LegendarySupportItem" | "LegendaryTankItem" | "Leviathan" | "LiandrySAnguish" | "LiandrysTorment" | "LichBane" | "Lifeline" | "LifewellPendant" | "LightOfTheLion" | "LightningBraid" | "LightningRod" | "LionessSLament" | "LockedWeaponSlot" | "LocketOfTheIronSolari" | "LongSword" | "LordDominiksRegards" | "LostChapter" | "LoverSRicochet" | "LucentSingularity" | "LuckyDice" | "LuckyPick" | "LudensEcho" | "MadredSBloodrazor" | "MadredSRazors" | "Malady" | "Malignance" | "ManaManipulator" | "ManaPotion" | "Manamune" | "MawOfMalmortius" | "MejaisSoulstealer" | "MeowMeow" | "MercurialScimitar" | "MercurysTreads" | "MidLaneQuest" | "MidLaneQuestReward" | "MikaelSCrucible" | "MikaelsBlessing" | "MinionDematerializer" | "MirageBlade" | "MobilityBoots" | "MoonflairSpellblade" | "MoonstoneRenewer" | "Morellonomicon" | "MortalReminder" | "MosstomperSeedling" | "Multitool" | "Muramana" | "NashorsTooth" | "NavoriFlickerblade" | "NavoriFlickerblades" | "NeedlesslyLargeRod" | "NegatronCloak" | "NeverendingMobstomper" | "NightHarvester" | "NinjaTabi" | "Noonquiver" | "NullMagicMantle" | "OblivionOrb" | "ObsidianCleaver" | "ObsidianEdge" | "Ohmwrecker" | "OhmwreckerTurretItem" | "Opportunity226701" | "Opportunity6701" | "OracleLens" | "OracleSElixir" | "Overcharged" | "OvererchargedHa" | "Overgrowth" | "OverlordsBloodmail" | "OwOBlaster" | "PartyFavor" | "PauldronsOfWhiterock" | "PawPrintPoisoner" | "PenetratingBullets1500" | "PenetratingBullets771500" | "PerfectHexCore" | "Perplexity" | "Phage" | "PhantomDancer" | "PhilosopherSStone" | "PhreakishGusto" | "Pickaxe" | "PillorySwipe" | "PlatedSteelcaps" | "PoroSnax" | "PrismaticItem" | "PrismaticStatVoucher" | "ProfaneHydra" | "ProtoplasmHarness" | "PrototypeHexCore" | "ProwlersClaw" | "PrumbisSElectrocarver" | "Puppeteer" | "PyromancersCloak" | "QuadORang" | "QuestBot" | "QuestJungle" | "QuestMid" | "QuestSupport" | "QuestTop" | "QuicksilverSash" | "RabadonsDeathcap" | "RadiantField" | "RadiantVirtue" | "Rageknife" | "RaiseMorale" | "RanduinsOmen" | "RapidFirecannon" | "RapidRabbitRaindown" | "RavenousHydra" | "RealityFracture" | "ReapersToll" | "Recall2001" | "Recall772001" | "Rectrix" | "RecurveBow" | "RedTrinket" | "Redemption" | "RefillablePotion" | "Regicide" | "ReinforcedArmor1502" | "ReinforcedArmor1505" | "ReinforcedArmor1506" | "ReinforcedArmorTurretItem" | "RejuvenationBead" | "RelicShield" | "Reverberation" | "Riftmaker" | "RiteOfRuin" | "RodOfAges" | "RubyCrystal" | "RubySightstone" | "RunaansHurricane" | "Runecarver" | "Runeglaive" | "RunesteelSpaulders" | "RunicBulwark" | "RunicCompass" | "RylaisCrystalScepter" | "SanguineBlade" | "SanguineGift" | "SapphireCrystal" | "SavageSlice" | "ScarecrowEffigy" | "ScorchclawPup" | "ScoutingAhead" | "ScoutsSlingshot" | "SearingShortbow" | "SeekersArmguard" | "SeraphsEmbrace" | "SerpentsFang" | "SerratedDirk" | "SeryldasGrudge" | "Shadowflame" | "ShardOfTrueIce3853" | "ShardOfTrueIce773092" | "Shardblade" | "ShatteredArmguard" | "Sheen" | "ShieldOfMoltenStone" | "ShieldOfTheRakkor" | "ShieldSlam" | "ShurelyaSReverie" | "ShurelyasBattlesong" | "ShusheiSManaJug" | "SightWard" | "Sightstone" | "SilvermereDawn226035" | "SilvermereDawn6035" | "SinEater" | "SlightlyMagicalBoots" | "SlightlyMagicalFootwear" | "SmallPartyFavor" | "SolsticeSleigh" | "SorcerersShoes" | "SoulShroud" | "SoundWave" | "SpearOfShojin" | "SpectralCutlass" | "SpectralSickle" | "SpectresCowl" | "SpellslingersShoes" | "SpellthiefSEdge" | "SpiritOfTheAncientGolem" | "SpiritOfTheElderLizard" | "SpiritOfTheSpectralWraith" | "SpiritStone" | "SpiritVisage" | "StackOfSunfireCapes" | "StaffOfFlowingWater" | "StarkSFervor" | "StatBonus220000" | "StatBonus6032" | "StatBonusAramMayhem" | "StatBonusArena" | "StatikkShiv" | "StatikkSword" | "StealthWard" | "SteelShoulderguards" | "SteelSigil" | "SteelTempest" | "SteraksGage" | "Stinger" | "StirringWardstone" | "Stormrazor" | "Stormsurge" | "Stridebreaker" | "StructureBounty1516" | "StructureBounty1517" | "StructureBounty1518" | "StructureBounty1519" | "SunderedSky" | "SunfireAegis" | "SunfireCape" | "SuperMechArmor" | "SuperMechPowerField" | "SupportQuest" | "SupportQuestReward" | "Swiftmarch" | "SwordOfBlossomingDawn" | "SwordOfTheDivine" | "SwordOfTheOccult" | "SymbioticSoles" | "SynchronizedSouls" | "TIBBERS" | "TIBBERSBEEGEdition" | "TalismanOfAscension" | "TargonSBuckler" | "TearOfTheGoddess" | "TempestSGauntlet" | "TentacleSlam" | "Terminus" | "TheAnnihilator" | "TheBlackCleaver" | "TheBloodthirster" | "TheBrutalizer" | "TheCollector" | "TheGoldenSpatula" | "Thornmail" | "Tiamat" | "TitanicHydra" | "TopLaneQuest1200" | "TopLaneQuest1222" | "TopLaneQuestReward" | "TotalBiscuitOfEverlastingWill" | "TotalBiscuitOfRejuvenation" | "TowerPowerUp" | "Trailblazer223002" | "Trailblazer3002" | "Trailblazer323002" | "TrinityForce" | "Tunneler" | "TurboChemtank" | "TurretPlating" | "TwilightsEdge" | "TwinMask" | "TwinShadows" | "UltraHydra" | "UmbralGlaive" | "UnceasingCyclone" | "UnendingDespair" | "UnleashedTeleportTopLaneQuestReward" | "UwUBlaster" | "VampiricScepter" | "Vanguard" | "VayneSChromablades" | "VeigarsTalismanOfAscension" | "VerdantBarrier" | "VigilantWardstone" | "VisionWard" | "VoidImmolation" | "VoidStaff" | "VoltaicCyclosword" | "VortexGlove" | "WanderingStorms" | "WardensEye" | "WardensMail" | "WarmogsArmor" | "WatchfulWardstone" | "WhisperingCirclet" | "WillOfTheAncients" | "WingedDagger" | "WingedMoonplate" | "WintersApproach" | "WitsEnd" | "WoogletsWitchcap" | "WordlessPromise" | "WorldAtlas" | "WriggleSLantern" | "YellowTrinket" | "YoumuusGhostblade" | "YourCut" | "YunTalWildarrows" | "YuumiBot" | "YuumiBotFinalFinal" | "ZazZaksRealmspike" | "Zeal" | "ZekesConvergence" | "Zephyr" | "ZhonyasHourglass" | "ZzRotPortal";
 
 /**
+ * A damage and the metadata of what deals it
+ */
+export type Labeled<T, D> = { metadata: TypeMetadata<T>, damage: D, };
+
+/**
  * Set of game mode changes that closures apply, as stored in [`Ctx`]. Several
  * maps share one, as ARAM and ARAM: Mayhem. The first variant is zero, so a
  * zeroed context, as the rows of an output table before they are written,
@@ -204,6 +253,8 @@ stats: WikiStats,
  * Additive stat progressions, independent of ordinary champion growth.
  */
 level_bonuses: Array<MapStatBonus>, };
+
+export type Monster = "AncientKrug" | "Atakhan" | "BaronNashor" | "BlueSentinel" | "CasterMinion" | "ChemtechDrake" | "CloudDrake" | "CrimsonRaptor" | "ElderDragon" | "GreaterMurkWolf" | "Gromp" | "HextechDrake" | "InfernalDrake" | "Krug" | "MeleeMinion" | "MiniKrug" | "MountainDrake" | "MurkWolf" | "OceanDrake" | "Raptor" | "RedBrambleback" | "RiftHerald" | "RiftHeraldMercenary" | "RiftScuttler" | "SiegeMinion" | "SuperMinion" | "Voidgrub" | "Voidmite";
 
 export type OutputCurrentPlayer = { current_stats: PlayerStats, base_stats: BasicStats, bonus_stats: BasicStats, adaptive_type: AdaptiveType, champion_id: ChampionId, level: number, };
 
@@ -248,6 +299,8 @@ move_speed: number, };
  * it is set to [`Position::Top`].
  */
 export type Position = "Top" | "Jungle" | "Middle" | "Bottom" | "Support";
+
+export type RangeDamage = { minimum_damage: number, maximum_damage: number, };
 
 export type RuneId = "AbilityHaste" | "AbsoluteFocus" | "AbsorbLife" | "AdaptiveForce" | "Aftershock" | "ApproachVelocity" | "ArcaneComet" | "AttackSpeed" | "AxiomArcanist" | "BiscuitDelivery" | "BonePlating" | "CashBack" | "Celerity" | "CelestialBody" | "CheapShot" | "Chrysalis" | "Conditioning" | "Conqueror" | "CosmicInsight" | "CoupDeGrace" | "CutDown" | "DarkHarvest" | "DeathfireTouch" | "DeepWard" | "Demolish" | "Electrocute" | "EyeballCollection" | "FirstStrike" | "FleetFootwork" | "FontOfLife" | "FutureSMarket" | "GatheringStorm" | "GhostPoro" | "GlacialAugment" | "GraspOfTheUndying" | "GrislyMementos" | "Guardian" | "HailOfBlades" | "Health" | "HealthScaling" | "HextechFlashtraption" | "IngeniousHunter" | "IronSkin" | "JackOfAllTrades" | "Kleptomancy" | "LastStand" | "LegendAlacrity" | "LegendBloodline" | "LegendHaste" | "LegendTenacity" | "LethalTempo" | "MagicalFootwear" | "ManaflowBand" | "MinionDematerializer" | "MirrorShell" | "MoveSpeed" | "NimbusCloak" | "NullifyingOrb" | "Overgrowth" | "Overheal" | "PerfectTiming" | "PhaseRush" | "Predator" | "PresenceOfMind" | "PressTheAttack" | "PrototypeOmnistone" | "RavenousHunter" | "RelentlessHunter" | "Revitalize" | "Scorch" | "SecondWind" | "ShieldBash" | "SixthSense" | "StormraiderSSurge" | "SuddenImpact" | "SummonAery" | "TasteOfBlood" | "TenacityAndSlowResist" | "TheUltimateHat" | "TimeWarpTonic" | "Transcendence" | "TreasureHunter" | "TripleTonic" | "Triumph" | "UltimateHunter" | "Unflinching" | "UnsealedSpellbook" | "Waterwalking" | "ZombieWard";
 

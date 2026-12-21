@@ -5,9 +5,9 @@
 //! `UPDATE_DECLARATIONS=1` to write it again
 
 use math::{
-    AbilityId, AttackType, Position, StatName, TypeMetadata,
+    AbilityId, AttackType, Ctx, ItemId, Monster, Position, StatName, TypeMetadata,
     libgen::globals::MapStats,
-    model::{OutputGame, OwnedInputGame},
+    model::{Attacks, Labeled, OutputGame, OwnedInputGame, RangeDamage},
 };
 use std::{
     any::TypeId,
@@ -45,6 +45,12 @@ impl Declarations {
         declarations.visit::<AttackType>();
         declarations.visit::<Position>();
         declarations.visit::<StatName>();
+        // Returned by the views of `math::owned::model`
+        declarations.visit::<Labeled<AbilityId, i32>>();
+        declarations.visit::<Labeled<ItemId, RangeDamage>>();
+        declarations.visit::<Attacks>();
+        declarations.visit::<Ctx>();
+        declarations.visit::<Monster>();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }

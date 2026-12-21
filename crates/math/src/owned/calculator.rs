@@ -10,5 +10,5 @@ pub fn calculator(
 ) -> Result<OutputGame, JsValue> {
     let game = from_js::<OwnedInputGame>(game)?;
 
-    Ok(OutputGame(game.calculate()))
+    Ok(OutputGame::from(game.calculate()))
 }
