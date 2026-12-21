@@ -525,6 +525,8 @@ pub struct RiotRealtimeGameData<'a> {
 /// A kill of an epic monster. `stolen` is when the killer's team didn't
 /// damage it the most
 #[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotMonsterKill<'a> {
@@ -536,6 +538,8 @@ pub struct RiotMonsterKill<'a> {
 /// What happened in a [`RealtimeEvent`], with the fields of each `EventName`.
 /// Names are Riot IDs, or internal names for structures and minions
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub enum RiotEventKind<'a> {

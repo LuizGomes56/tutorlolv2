@@ -258,7 +258,7 @@ stats: WikiStats,
  */
 level_bonuses: Array<MapStatBonus>, };
 
-export type Monster = "AncientKrug" | "Atakhan" | "BaronNashor" | "BlueSentinel" | "CasterMinion" | "ChemtechDrake" | "CloudDrake" | "CrimsonRaptor" | "ElderDragon" | "GreaterMurkWolf" | "Gromp" | "HextechDrake" | "InfernalDrake" | "Krug" | "MeleeMinion" | "MiniKrug" | "MountainDrake" | "MurkWolf" | "OceanDrake" | "Raptor" | "RedBrambleback" | "RiftHerald" | "RiftHeraldMercenary" | "RiftScuttler" | "SiegeMinion" | "SuperMinion" | "Voidgrub" | "Voidmite";
+export type MonsterId = "AncientKrug" | "Atakhan" | "BaronNashor" | "BlueSentinel" | "CasterMinion" | "ChemtechDrake" | "CloudDrake" | "CrimsonRaptor" | "ElderDragon" | "GreaterMurkWolf" | "Gromp" | "HextechDrake" | "InfernalDrake" | "Krug" | "MeleeMinion" | "MiniKrug" | "MountainDrake" | "MurkWolf" | "OceanDrake" | "Raptor" | "RedBrambleback" | "RiftHerald" | "RiftHeraldMercenary" | "RiftScuttler" | "SiegeMinion" | "SuperMinion" | "Voidgrub" | "Voidmite";
 
 export type OutputCurrentPlayer = { current_stats: PlayerStats, base_stats: BasicStats, bonus_stats: BasicStats, adaptive_type: AdaptiveType, champion_id: ChampionId, level: number, };
 
@@ -463,6 +463,19 @@ moveSpeed: number, omnivamp: number, physicalLethality: number, physicalVamp: nu
 resourceType: string, resourceValue: number, spellVamp: number, tenacity: number, };
 
 /**
+ * A [`RealtimeEvent`] with its kind as a tagged union, as JavaScript reads it.
+ * The serde form of [`RealtimeEvent`] is Riot's flat shape, which the frame
+ * is read from
+ */
+export type RiotEvent = { event_id: number, event_time: number, kind: RiotEventKind, };
+
+/**
+ * What happened in a [`RealtimeEvent`], with the fields of each `EventName`.
+ * Names are Riot IDs, or internal names for structures and minions
+ */
+export type RiotEventKind = "GameStart" | "MinionsSpawning" | { "FirstBlood": { recipient: string, } } | { "ChampionKill": { killer_name: string, victim_name: string, assisters: Array<string>, } } | { "Multikill": { killer_name: string, kill_streak: number, } } | { "Ace": { acer: string, acing_team: string, } } | { "FirstBrick": { killer_name: string, } } | { "TurretKilled": { killer_name: string, turret_killed: string, assisters: Array<string>, } } | { "InhibKilled": { killer_name: string, inhib_killed: string, assisters: Array<string>, } } | { "InhibRespawningSoon": { inhib_respawning_soon: string, } } | { "InhibRespawned": { inhib_respawned: string, } } | { "DragonKill": { dragon_type: string, kill: RiotMonsterKill, } } | { "HeraldKill": RiotMonsterKill } | { "BaronKill": RiotMonsterKill } | { "HordeKill": RiotMonsterKill } | { "GameEnd": { result: string, } } | { "Other": { event_name: string, } };
+
+/**
  * The runes of the active player. Every field might be undefined
  * in gamemodes that doesn't allow champions to use runes, such
  * as Arena, defined at [`crate::GameMap::Arena`]
@@ -474,6 +487,12 @@ export type RiotFullRunes = { generalRunes: Array<RiotRune> | null, keystone: Ri
  * [`crate::ItemId`] using function [`crate::ItemId::from_riot_id`]
  */
 export type RiotItems = { canUse: boolean, consumable: boolean, count: number, displayName: string, itemID: number, price: number, rawDescription: string, rawDisplayName: string, slot: number, };
+
+/**
+ * A kill of an epic monster. `stolen` is when the killer's team didn't
+ * damage it the most
+ */
+export type RiotMonsterKill = { killer_name: string, assisters: Array<string>, stolen: boolean, };
 
 /**
  * The passive, which has no level

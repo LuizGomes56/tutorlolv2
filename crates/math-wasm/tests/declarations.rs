@@ -8,6 +8,7 @@ use math::{
     AbilityId, AttackType, Ctx, ItemId, Monster, Position, StatName, TypeMetadata,
     libgen::globals::MapStats,
     model::{Attacks, Labeled, OutputGame, OwnedInputGame, RangeDamage, Realtime},
+    owned::realtime::RiotEvent,
     riot::RiotRealtime,
 };
 use std::{
@@ -55,6 +56,7 @@ impl Declarations {
         // Read and returned by `math::owned::realtime`
         declarations.visit::<RiotRealtime<'static>>();
         declarations.visit::<Realtime<'static>>();
+        declarations.visit::<RiotEvent<'static>>();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }

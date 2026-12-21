@@ -6,7 +6,7 @@
 use super::{from_js, model::Realtime};
 use crate::{
     model::{self, ComboStep},
-    riot::RealtimeRequest,
+    riot::{RealtimeEvent, RealtimeRequest, RiotEventKind},
 };
 use alloc::{boxed::Box, rc::Rc, string::String, string::ToString};
 use core::ptr::NonNull;
@@ -72,6 +72,33 @@ impl Frame {
     /// The result, borrowing no longer than `self`
     pub(crate) fn get(&self) -> &model::Realtime<'_> {
         &self.realtime
+    }
+
+    /// The frame the result was evaluated from
+    pub(crate) fn request(&self) -> &RealtimeRequest<'_> {
+        // SAFETY: the request lives as long as `self`, see `Frame::new`
+        unsafe { self._request.0.as_ref() }
+    }
+}
+
+/// A [`RealtimeEvent`] with its kind as a tagged union, as JavaScript reads it.
+/// The serde form of [`RealtimeEvent`] is Riot's flat shape, which the frame
+/// is read from
+#[derive(serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RiotEvent<'a> {
+    pub event_id: u32,
+    pub event_time: f32,
+    pub kind: &'a RiotEventKind<'a>,
+}
+
+impl<'a> From<&'a RealtimeEvent<'a>> for RiotEvent<'a> {
+    fn from(event: &'a RealtimeEvent<'a>) -> Self {
+        Self {
+            event_id: event.event_id,
+            event_time: event.event_time,
+            kind: &event.kind,
+        }
     }
 }
 

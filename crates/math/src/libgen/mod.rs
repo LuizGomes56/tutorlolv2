@@ -149,10 +149,10 @@ macro_rules! impl_repr_codec {
 impl_repr_codec!(ChampionId => u8, ItemId => u16, RuneId => u8, Monster => u8);
 
 /// TypeScript type of the ids as serde writes them: the union of their names,
-/// declared once and named by every type that holds one
+/// declared once as `$name` and named by every type that holds one
 #[cfg(feature = "ts")]
 macro_rules! impl_repr_ts {
-    ($($ty:ident),* $(,)?) => {$(
+    ($($ty:ident => $name:literal),* $(,)?) => {$(
         impl ts_rs::TS for $ty {
             type WithoutGenerics = Self;
             type OptionInnerType = Self;
@@ -160,7 +160,7 @@ macro_rules! impl_repr_ts {
             const IS_ENUM: bool = true;
 
             fn name(_: &ts_rs::Config) -> String {
-                stringify!($ty).into()
+                $name.into()
             }
 
             fn inline(_: &ts_rs::Config) -> String {
@@ -172,7 +172,7 @@ macro_rules! impl_repr_ts {
             }
 
             fn decl(cfg: &ts_rs::Config) -> String {
-                format!("type {} = {};", stringify!($ty), Self::inline(cfg))
+                format!("type {} = {};", $name, Self::inline(cfg))
             }
 
             fn decl_concrete(cfg: &ts_rs::Config) -> String {
@@ -180,14 +180,20 @@ macro_rules! impl_repr_ts {
             }
 
             fn output_path() -> Option<std::path::PathBuf> {
-                Some(concat!(stringify!($ty), ".ts").into())
+                Some(concat!($name, ".ts").into())
             }
         }
     )*};
 }
 
+// `Monster` is the JavaScript class of `math::owned::ids`, so its names are `MonsterId`
 #[cfg(feature = "ts")]
-impl_repr_ts!(ChampionId, ItemId, RuneId, Monster);
+impl_repr_ts!(
+    ChampionId => "ChampionId",
+    ItemId => "ItemId",
+    RuneId => "RuneId",
+    Monster => "MonsterId",
+);
 
 /// Whether `names` is strictly ascending in byte order, the order `binary_search` expects.
 #[cfg(feature = "serde")]

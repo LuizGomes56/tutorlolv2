@@ -3,7 +3,12 @@
 //! The views of Rust borrow the result. Here each holds a shared reference to it
 //! and the row it shows, so a view still works after its [`OutputGame`] or
 //! [`Realtime`] is freed
-use super::{from_js, realtime::Frame, to_js};
+use super::{
+    from_js,
+    ids::Item,
+    realtime::{Frame, RiotEvent},
+    to_js,
+};
 use crate::{ChampionId, ItemId, L_MSTR, Monster, model};
 use alloc::{rc::Rc, string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
@@ -74,7 +79,7 @@ impl OutputGame {
     /// See [`crate::model::OutputGame::monster_view`]
     pub fn monster_view(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "Monster")] monster: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "MonsterId")] monster: JsValue,
     ) -> Result<DamageView, JsValue> {
         Ok(self.view(from_js::<Monster>(monster)? as usize))
     }
@@ -87,7 +92,7 @@ impl OutputGame {
     /// See [`crate::model::OutputGame::monster_combo`]
     pub fn monster_combo(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "Monster")] monster: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "MonsterId")] monster: JsValue,
     ) -> Result<Option<ComboView>, JsValue> {
         let monster = from_js::<Monster>(monster)?;
 
@@ -185,6 +190,14 @@ impl Realtime {
         to_js(&self.0.get().dragons)
     }
 
+    /// Events of the frame, see [`crate::riot::RiotRealtimeEvents`]
+    #[wasm_bindgen(unchecked_return_type = "RiotEvent[]")]
+    pub fn events(&self) -> Result<JsValue, JsValue> {
+        let events = &self.0.request().frame.events.events;
+
+        to_js(&events.iter().map(RiotEvent::from).collect::<Vec<_>>())
+    }
+
     /// See [`crate::model::Realtime::rows_per_enemy`]
     pub fn rows_per_enemy(&self) -> usize {
         self.0.get().rows_per_enemy()
@@ -253,9 +266,8 @@ impl Realtime {
     }
 
     /// See [`crate::model::Realtime::combo_ranking_items`]
-    #[wasm_bindgen(unchecked_return_type = "ItemId[]")]
-    pub fn combo_ranking_items(&self, e: usize) -> Result<JsValue, JsValue> {
-        to_js(&self.0.get().combo_ranking_items(e).collect::<Vec<_>>())
+    pub fn combo_ranking_items(&self, e: usize) -> Vec<Item> {
+        self.0.get().combo_ranking_items(e).map(Item).collect()
     }
 }
 

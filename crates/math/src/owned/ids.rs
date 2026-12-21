@@ -1,8 +1,8 @@
-//! Static data of the ids, which cross as their names: `ChampionId::Lux.abilities()`
-//! is `ChampionId.abilities("Lux")` in JavaScript. A name that isn't an id throws
+//! Classes over the ids and monsters: `ChampionId::Lux.abilities()` is
+//! `Champion.of("Lux").abilities()` in JavaScript. Inputs and outputs hold ids
+//! as their names, as `"Lux"`, which `.id` gives back
 
-/// A module of functions in the `js_namespace` of an id, one per method of it,
-/// named after the id in snake case.
+/// A class over an id, with a method per method of it.
 ///
 /// Each method is written as `fn name(argument: "TsType") -> Return;`. wasm-bindgen
 /// takes only literal strings in its attributes, so TypeScript types are strings.
@@ -14,7 +14,7 @@
 macro_rules! ids {
     ($(
         $(#[$doc:meta])*
-        $id:ident = $id_ts:literal, variants: $variants_ts:literal {
+        $class:ident($id:ident = $id_ts:literal) {
             $(
                 $(#[$attr:meta])*
                 fn $name:ident($($arg:ident: $arg_ts:literal),* $(,)?) -> $ret:tt;
@@ -23,53 +23,78 @@ macro_rules! ids {
     )*) => {pastey::paste! {$(
         $(#[$doc])*
         #[doc = "\n\nMirrors the methods of [`crate::" $id "`]"]
-        pub mod [<$id:snake>] {
-            use crate::{
-                $id,
-                owned::{from_js, to_js},
-            };
-            use wasm_bindgen::prelude::*;
+        #[wasm_bindgen]
+        #[derive(Clone, Copy)]
+        pub struct $class(pub(crate) crate::$id);
 
-            #[doc = "Every id, as `<" $id " as strum::VariantNames>::VARIANTS`"]
-            #[wasm_bindgen(js_namespace = $id, unchecked_return_type = $variants_ts)]
-            pub fn variants() -> Result<JsValue, JsValue> {
-                to_js(&<$id as strum::VariantNames>::VARIANTS)
+        #[wasm_bindgen]
+        impl $class {
+            #[doc = "Throws when `id` is not one"]
+            pub fn of(#[wasm_bindgen(unchecked_param_type = $id_ts)] id: JsValue) -> Result<$class, JsValue> {
+                Ok(Self(from_js(id)?))
             }
 
-            $(
-                ids!(@fn $id, $id_ts, [
-                    $(#[$attr])*
-                    #[doc = "See [`" $id "::" $name "`]"]
-                ] $name($($arg: $arg_ts),*) -> $ret);
-            )*
+            #[doc = "Every one, as `<" $id " as strum::VariantArray>::VARIANTS`"]
+            pub fn variants() -> Vec<$class> {
+                <crate::$id as strum::VariantArray>::VARIANTS.iter().map(|&id| Self(id)).collect()
+            }
+
+            #[doc = "The id, as inputs and outputs hold it"]
+            #[wasm_bindgen(getter, unchecked_return_type = $id_ts)]
+            pub fn id(&self) -> Result<JsValue, JsValue> {
+                to_js(&self.0)
+            }
+
+            #[doc = "The id, so that `JSON.stringify` writes it as inputs hold it"]
+            #[wasm_bindgen(js_name = toJSON, unchecked_return_type = $id_ts)]
+            pub fn to_json(&self) -> Result<JsValue, JsValue> {
+                to_js(&self.0)
+            }
+
+            #[doc = "The id"]
+            #[wasm_bindgen(js_name = toString)]
+            pub fn to_string(&self) -> String {
+                <crate::$id as strum::VariantNames>::VARIANTS[self.0 as usize].into()
+            }
         }
+
+        $(
+            ids!(@fn $class, [
+                $(#[$attr])*
+                #[doc = "See [`crate::" $id "::" $name "`]"]
+            ] $name($($arg: $arg_ts),*) -> $ret);
+        )*
     )*}};
 
-    (@fn $id:ident, $id_ts:literal, [$(#[$attr:meta])*] $name:ident($($arg:ident: $arg_ts:literal),*) -> $ret:literal) => {
-        $(#[$attr])*
-        #[wasm_bindgen(js_namespace = $id, unchecked_return_type = $ret)]
-        pub fn $name(
-            #[wasm_bindgen(unchecked_param_type = $id_ts)] id: JsValue,
-            $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*
-        ) -> Result<JsValue, JsValue> {
-            to_js(&from_js::<$id>(id)?.$name($(from_js($arg)?),*))
+    (@fn $class:ident, [$(#[$attr:meta])*] $name:ident($($arg:ident: $arg_ts:literal),*) -> $ret:literal) => {
+        #[wasm_bindgen]
+        impl $class {
+            $(#[$attr])*
+            #[wasm_bindgen(unchecked_return_type = $ret)]
+            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<JsValue, JsValue> {
+                to_js(&self.0.$name($(from_js($arg)?),*))
+            }
         }
     };
 
-    (@fn $id:ident, $id_ts:literal, [$(#[$attr:meta])*] $name:ident($($arg:ident: $arg_ts:literal),*) -> $ret:ty) => {
-        $(#[$attr])*
-        #[wasm_bindgen(js_namespace = $id)]
-        pub fn $name(
-            #[wasm_bindgen(unchecked_param_type = $id_ts)] id: JsValue,
-            $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*
-        ) -> Result<$ret, JsValue> {
-            Ok(from_js::<$id>(id)?.$name($(from_js($arg)?),*))
+    (@fn $class:ident, [$(#[$attr:meta])*] $name:ident($($arg:ident: $arg_ts:literal),*) -> $ret:ty) => {
+        #[wasm_bindgen]
+        impl $class {
+            $(#[$attr])*
+            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<$ret, JsValue> {
+                Ok(self.0.$name($(from_js($arg)?),*))
+            }
         }
     };
 }
 
+use super::{from_js, to_js};
+use alloc::{string::String, vec::Vec};
+use wasm_bindgen::prelude::*;
+
 ids! {
-    ChampionId = "ChampionId", variants: "ChampionId[]" {
+    #[doc = "One champion"]
+    Champion(ChampionId = "ChampionId") {
         fn name() -> "string";
         fn abilities() -> "TypeMetadata<AbilityId>[]";
         fn number_of_abilities() -> usize;
@@ -84,11 +109,10 @@ ids! {
         fn attack_type() -> "AttackType";
         fn positions() -> "Position[]";
         fn main_position() -> "Position";
-        fn recommended_items(position: "Position") -> "ItemId[]";
-        fn recommended_runes(position: "Position") -> "RuneId[]";
     }
 
-    ItemId = "ItemId", variants: "ItemId[]" {
+    #[doc = "One item"]
+    Item(ItemId = "ItemId") {
         fn name() -> "string";
         fn riot_id() -> u32;
         fn metadata() -> "TypeMetadata<ItemId>";
@@ -107,18 +131,104 @@ ids! {
         fn is_siml() -> bool;
         fn maps() -> "GameMap[]";
         fn has_map(game_map: "GameMap") -> bool;
-        fn builds_from() -> "ItemId[]";
-        #[doc = "Its data exists only with the `yew` or `formula-docs` features"]
-        #[cfg(any(feature = "yew", feature = "formula-docs"))]
-        fn builds_into() -> "ItemId[]";
     }
 
-    RuneId = "RuneId", variants: "RuneId[]" {
+    #[doc = "One rune"]
+    Rune(RuneId = "RuneId") {
         fn name() -> "string";
         fn riot_id() -> u32;
         fn metadata() -> "TypeMetadata<RuneId>";
         fn damage_type() -> "DamageType";
         fn deals_damage() -> bool;
         fn deals_max_damage() -> bool;
+    }
+
+    #[doc = "One monster: a jungle camp, an epic monster or a minion"]
+    Monster(Monster = "MonsterId") {
+        fn name() -> "string";
+        #[doc = "Starting levels, such as level 11 of Baron Nashor, are ignored and clamp the value instead"]
+        fn stats(level: "number") -> "SimpleStats";
+    }
+}
+
+// Methods outside the pattern of `ids!`: by name, static, or returning classes
+
+/// Wraps each id of `ids` in its class
+fn classes<Id: Copy, Class>(ids: &[Id], class: fn(Id) -> Class) -> Vec<Class> {
+    ids.iter().map(|&id| class(id)).collect()
+}
+
+#[wasm_bindgen]
+impl Champion {
+    /// The champion of a name in any language the game client uses, as
+    /// `"Vex"` or `"薇可丝"`. See [`crate::ChampionId::from_name`]
+    pub fn from_name(name: &str) -> Option<Champion> {
+        crate::ChampionId::from_name(name).map(Self)
+    }
+
+    /// See [`crate::ChampionId::recommended_items`]
+    pub fn recommended_items(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
+    ) -> Result<Vec<Item>, JsValue> {
+        Ok(classes(self.0.recommended_items(from_js(position)?), Item))
+    }
+
+    /// See [`crate::ChampionId::recommended_runes`]
+    pub fn recommended_runes(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
+    ) -> Result<Vec<Rune>, JsValue> {
+        Ok(classes(self.0.recommended_runes(from_js(position)?), Rune))
+    }
+}
+
+#[wasm_bindgen]
+impl Item {
+    /// The item of a name in any language the game client uses. See
+    /// [`crate::ItemId::from_name`]
+    pub fn from_name(name: &str) -> Option<Item> {
+        crate::ItemId::from_name(name).map(Self)
+    }
+
+    /// See [`crate::ItemId::builds_from`]
+    pub fn builds_from(&self) -> Vec<Item> {
+        classes(self.0.builds_from(), Item)
+    }
+
+    /// See [`crate::ItemId::builds_into`]. Its data exists only with the `yew`
+    /// or `formula-docs` features
+    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    pub fn builds_into(&self) -> Vec<Item> {
+        classes(self.0.builds_into(), Item)
+    }
+}
+
+#[wasm_bindgen]
+impl Rune {
+    /// The rune of a name in any language the game client uses. See
+    /// [`crate::RuneId::from_name`]
+    pub fn from_name(name: &str) -> Option<Rune> {
+        crate::RuneId::from_name(name).map(Self)
+    }
+}
+
+#[wasm_bindgen]
+impl Monster {
+    /// See [`crate::Monster::level`]
+    pub fn level(
+        #[wasm_bindgen(unchecked_param_type = "number[]")] levels: JsValue,
+    ) -> Result<u8, JsValue> {
+        Ok(crate::Monster::level(from_js::<Vec<u8>>(levels)?))
+    }
+
+    /// See [`crate::Monster::game_time`]
+    pub fn game_time(level: u8) -> f32 {
+        crate::Monster::game_time(level)
+    }
+
+    /// See [`crate::Monster::minion_upgrades`]
+    pub fn minion_upgrades(level: u8) -> u32 {
+        crate::Monster::minion_upgrades(level)
     }
 }

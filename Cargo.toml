@@ -81,6 +81,13 @@ codegen-units = 1
 [profile.perf]
 inherits = "release"
 
+# WebAssembly of `crates/math-wasm`, see its package.json. Not stripped: wasm-opt
+# reads the target features from the custom sections stripping removes, and it
+# shrinks the module itself
+[profile.wasm]
+inherits = "release"
+strip = false
+
 # Build scripts and proc macros run on every build that needs them, so their
 # third-party dependencies (syn, regex, serde_json, rayon) are optimized: math's
 # build script runs 2-3x faster. The workspace crates the build script is made of
