@@ -47,6 +47,7 @@ pub struct Rune {
 
 impl Parser<WikiRune, Rune> for RuneParser {
     const TAG: Tag = Tag::Runes;
+    const LANGUAGES: &str = "cache/riot/rune_languages.json";
     const FN: fn(&str) -> Option<GeneratorFnSig<WikiRune, Rune>> = rune_gen_fn;
 
     fn map(&self) -> &BTreeMap<String, WikiRune> {

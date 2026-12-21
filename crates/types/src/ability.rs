@@ -3,6 +3,7 @@ use super::*;
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Key {
     #[default]
     P,
@@ -15,6 +16,7 @@ pub enum Key {
 /// Holds the levels of the abilities of a champion
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct AbilityLevels {
     pub q: u8,
@@ -106,8 +108,11 @@ impl TryFrom<char> for Key {
 /// Enum that represents one ability of a champion, with a custom display name.
 /// - [`AbilityId::P`] represents the passive of a champion
 /// - Other variants correspond to the abilities `Q`, `W`, `E`, and `R` (ultimate)
+///
+/// Its text form is the key then the name without its leading underscore, as
+/// `Q`, `Q1`, `EMin`, `R2Max` or `PMonster`: serde and [`core::fmt::Display`]
+/// write it, and [`core::str::FromStr`] reads it
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum AbilityId {
@@ -116,6 +121,133 @@ pub enum AbilityId {
     W(AbilityName),
     E(AbilityName),
     R(AbilityName),
+}
+
+impl core::fmt::Display for AbilityId {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let name: &'static str = self.ability_name().into();
+        let name = match self.ability_name() {
+            AbilityName::Void => "",
+            _ => name.strip_prefix('_').unwrap_or(name),
+        };
+
+        write!(f, "{}{name}", self.as_char())
+    }
+}
+
+/// A text that isn't a key followed by an [`AbilityName`], see [`AbilityId`]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ParseAbilityIdError;
+
+impl core::fmt::Display for ParseAbilityIdError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("not an ability id, such as `Q`, `Q1` or `EMin`")
+    }
+}
+
+impl core::str::FromStr for AbilityId {
+    type Err = ParseAbilityIdError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let mut chars = text.chars();
+        let key = chars
+            .next()
+            .and_then(|c| Key::try_from(c).ok())
+            .ok_or(ParseAbilityIdError)?;
+
+        let rest = chars.as_str();
+
+        let name = match rest.as_bytes().first() {
+            None => AbilityName::Void,
+            // Names that start with a digit lost their underscore
+            Some(b'0'..=b'9') => {
+                let mut buffer = [0u8; 16];
+                let named = buffer
+                    .get_mut(..rest.len() + 1)
+                    .ok_or(ParseAbilityIdError)?;
+
+                named[0] = b'_';
+                named[1..].copy_from_slice(rest.as_bytes());
+
+                core::str::from_utf8(named)
+                    .ok()
+                    .and_then(|named| named.parse().ok())
+                    .ok_or(ParseAbilityIdError)?
+            }
+            // `Void` is written as nothing, and `_1` as `1`
+            Some(_) if rest == "Void" || rest.starts_with('_') => return Err(ParseAbilityIdError),
+            Some(_) => rest.parse().map_err(|_| ParseAbilityIdError)?,
+        };
+
+        Ok(Self::from_key_fn(key)(name))
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for AbilityId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for AbilityId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = AbilityId;
+
+            fn expecting(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.write_str("an ability id, such as `Q`, `Q1` or `EMin`")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<AbilityId, E> {
+                text.parse()
+                    .map_err(|_| E::invalid_value(serde::de::Unexpected::Str(text), &self))
+            }
+        }
+
+        deserializer.deserialize_str(Visitor)
+    }
+}
+
+/// Every text form, as a union of string literals
+#[cfg(feature = "ts")]
+impl ts_rs::TS for AbilityId {
+    type WithoutGenerics = Self;
+    type OptionInnerType = Self;
+
+    fn name(_: &ts_rs::Config) -> String {
+        "AbilityId".into()
+    }
+
+    fn inline(_: &ts_rs::Config) -> String {
+        let names = <AbilityName as strum::IntoEnumIterator>::iter().collect::<Vec<_>>();
+
+        [Key::P, Key::Q, Key::W, Key::E, Key::R]
+            .into_iter()
+            .flat_map(|key| {
+                names
+                    .iter()
+                    .map(move |&name| AbilityId::from_key_fn(key)(name))
+            })
+            .map(|id| format!("{:?}", id.to_string()))
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn decl(cfg: &ts_rs::Config) -> String {
+        format!("type AbilityId = {};", Self::inline(cfg))
+    }
+
+    fn decl_concrete(cfg: &ts_rs::Config) -> String {
+        Self::decl(cfg)
+    }
+
+    fn output_path() -> Option<std::path::PathBuf> {
+        Some("AbilityId.ts".into())
+    }
 }
 
 impl From<Key> for AbilityId {
@@ -182,16 +314,11 @@ impl AbilityId {
             AbilityId::R(v) => *v,
         }
     }
-
-    pub fn discriminant(&self) -> alloc::string::String {
-        let letter = self.as_char();
-        let ability_name = self.ability_name().short();
-        alloc::format!("{letter}{ability_name}")
-    }
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum ComboElement {
@@ -216,6 +343,7 @@ pub enum ComboElement {
     strum::FromRepr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]

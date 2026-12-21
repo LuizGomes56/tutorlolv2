@@ -9,6 +9,7 @@ members = [
   "crates/build",
   "crates/codec",
   "crates/math",
+  "crates/math-wasm",
   "crates/perf",
   "crates/perf/runner",
   "crates/protocol",
@@ -46,6 +47,7 @@ rayon = { version = "1.12.0" }
 regex = { version = "1.13.1" }
 reqwest = { version = "0.13", default-features = false }
 serde = { version = "1", default-features = false }
+ts-rs = { version = "12", default-features = false, features = ["serde-compat", "no-serde-warnings"] }
 serde_json = { version = "1", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 sqlx = { version = "0.9.0", default-features = false }
@@ -78,6 +80,13 @@ codegen-units = 1
 # Keep the benchmark launcher on the same optimized settings as release builds.
 [profile.perf]
 inherits = "release"
+
+# WebAssembly of `crates/math-wasm`, see its package.json. Not stripped: wasm-opt
+# reads the target features from the custom sections stripping removes, and it
+# shrinks the module itself
+[profile.wasm]
+inherits = "release"
+strip = false
 
 # Build scripts and proc macros run on every build that needs them, so their
 # third-party dependencies (syn, regex, serde_json, rayon) are optimized: math's

@@ -43,6 +43,7 @@ pub struct ItemParser {
 
 impl Parser<WikiItem, Item> for ItemParser {
     const TAG: Tag = Tag::Items;
+    const LANGUAGES: &str = "cache/riot/item_languages.json";
     const FN: fn(&str) -> Option<GeneratorFnSig<WikiItem, Item>> = item_gen_fn;
 
     fn map(&self) -> &BTreeMap<String, WikiItem> {

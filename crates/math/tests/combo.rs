@@ -5,7 +5,7 @@ use math::{
     AbilityId, AbilityName, AttackRole, Attrs, ChampionId, ItemId, Trigger,
     combo::{ComboError, MAX_COMBO_STEPS},
     model::*,
-    realtime::{RealtimeError, realtime, realtime_with_candidates},
+    realtime::{RealtimeBuilder, RealtimeError, realtime},
     riot::*,
 };
 
@@ -345,7 +345,10 @@ fn with_combo<'a>(
     input: &'a RiotRealtime<'a>,
     combo: &[ComboStep],
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_candidates(input, combo, false, Some(&candidates()))
+    RealtimeBuilder::new(input)
+        .with_combo(combo)
+        .with_candidates(&candidates())
+        .eval()
 }
 
 #[test]
@@ -393,11 +396,14 @@ fn consuming_components_removes_their_stats_from_the_purchase() {
 
     let input = game("Gnar", &[component]);
     let stats = |consume| {
-        let ctx =
-            realtime_with_candidates(&input, &[ComboStep::Attack], consume, Some(&candidates()))
-                .unwrap()
-                .siml_damages(0, k)
-                .ctx;
+        let ctx = RealtimeBuilder::new(&input)
+            .with_combo(&[ComboStep::Attack])
+            .with_consume_components(consume)
+            .with_candidates(&candidates())
+            .eval()
+            .unwrap()
+            .siml_damages(0, k)
+            .ctx;
 
         ctx.ability_power + ctx.attack_damage + ctx.max_health + ctx.armor + ctx.magic_resist
     };
@@ -444,11 +450,16 @@ fn attrs_round_trip_every_bit_pattern() {
 
         let json = serde_json::to_string(&attrs).unwrap();
         assert_eq!(serde_json::from_str::<Attrs>(&json).unwrap(), attrs);
-        let config = bincode::config::standard();
-        let encoded = bincode::encode_to_vec(attrs, config).unwrap();
-        let (decoded, used): (Attrs, usize) = bincode::decode_from_slice(&encoded, config).unwrap();
-        assert_eq!(decoded, attrs);
-        assert_eq!(used, encoded.len());
+        // bincode is only on in the workspace, which turns it on for `math`
+        #[cfg(feature = "bincode")]
+        {
+            let config = bincode::config::standard();
+            let encoded = bincode::encode_to_vec(attrs, config).unwrap();
+            let (decoded, used): (Attrs, usize) =
+                bincode::decode_from_slice(&encoded, config).unwrap();
+            assert_eq!(decoded, attrs);
+            assert_eq!(used, encoded.len());
+        }
     }
 
     // Periodic intervals end at 8, leaving codes to the triggers after them

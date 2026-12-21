@@ -6,6 +6,8 @@ use crate::Monster;
 
 /// A damage and the metadata of what deals it
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Labeled<T, D> {
     pub metadata: TypeMetadata<T>,
     pub damage: D,

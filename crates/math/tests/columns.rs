@@ -1,6 +1,5 @@
 use math::model::{AbilityLevels, Column, ColumnFilter, ColumnSet};
 use math::{AbilityId, AbilityName, ItemId};
-use std::collections::BTreeSet;
 use strum::IntoEnumIterator;
 
 const LEVELS: AbilityLevels = AbilityLevels {
@@ -89,8 +88,12 @@ fn every_column_has_its_own_index() {
     assert_eq!(Column::from_index(Column::COUNT as u32), None);
 }
 
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
 #[test]
 fn column_sets_save_like_btree_sets() {
+    use std::collections::BTreeSet;
+
     let columns = [
         Column::Rune(math::RuneId::Electrocute),
         Column::Onhit,

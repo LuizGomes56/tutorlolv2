@@ -6,10 +6,12 @@ use {
     },
 };
 
+#[cfg(feature = "identifiers")]
+use types::CtxVar;
 #[cfg(feature = "client-data")]
-use types::{CtxVar, MergeData};
+use types::MergeData;
 
-#[cfg(any(feature = "yew", feature = "formula-docs"))]
+#[cfg(feature = "combos")]
 use types::ComboElement;
 
 #[derive(Copy, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -58,13 +60,13 @@ pub struct Champion {
     pub map_stats: &'static [MapStats],
     pub metadata: &'static [TypeMetadata<AbilityId>],
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
+    #[cfg(feature = "combos")]
     pub combos: &'static [&'static [ComboElement]],
 
     #[cfg(feature = "client-data")]
     pub merge_data: &'static [MergeData],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [&'static [CtxVar]],
 
     #[cfg(feature = "engine")]
@@ -81,6 +83,8 @@ pub struct Champion {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WikiStats {
     pub health: Stat,
     pub mana: Stat,
@@ -95,6 +99,8 @@ pub struct WikiStats {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Stat {
     pub base: f32,
     pub per_level: f32,
@@ -108,6 +114,8 @@ pub struct Modifier {
 
 /// Stats of a champion that the game modes in `maps` change
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MapStats {
     pub maps: &'static [GameMap],
     /// Multiplier of the total attack speed
@@ -119,6 +127,8 @@ pub struct MapStats {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MapStatBonus {
     pub stat: StatName,
     /// Parsed level/value samples, in ascending level order.
@@ -174,17 +184,13 @@ pub struct Item {
     #[cfg(feature = "engine")]
     pub melee: [Closure; 2],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],
 
     #[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]
     /// Immediate recipe components, preserving quantities as repeated entries.
     /// The engine reads it to consume components, see [`ItemId::consume_components`]
     pub builds_from: &'static [ItemId],
-
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
-    /// Immediate upgrades, without duplicate entries.
-    pub builds_into: &'static [ItemId],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -201,7 +207,7 @@ pub struct Rune {
     #[cfg(feature = "engine")]
     pub melee: [Closure; 2],
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],
 }
 

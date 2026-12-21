@@ -1,5 +1,5 @@
 use crate::{
-    Build, BuildContext, BuildOutput, CLIENT_CFG, MayFail,
+    Build, BuildContext, BuildOutput, IDENTIFIERS_CFG, MayFail,
     generators::parser::runes::Rune,
     scripts::utils::{BakeExt, ItemOrRuneExt},
 };
@@ -35,7 +35,7 @@ impl Build for Rune {
                 riot_id: {riot_id},
                 custom: {custom},
 
-                {CLIENT_CFG}
+                {IDENTIFIERS_CFG}
                 identifiers: {identifiers},
             }};"#,
             upper_id = rune_id.to_shouty_snake_case(),

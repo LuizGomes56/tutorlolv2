@@ -6,6 +6,7 @@ use super::*;
 /// their damage still occupies separate columns. See [`crate::combo`]
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum ComboStep {
     /// An ability's intrinsic damage, or the bonus part of an empowered attack.

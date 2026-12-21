@@ -3,7 +3,7 @@
 use core::num::NonZeroU8;
 use math::{
     AttackType, ChampionId, GameMap, ItemId, L_MSTR, RuneId, calculator::calculator, model::*,
-    realtime::realtime_with_candidates, riot::*,
+    realtime::RealtimeBuilder, riot::*,
 };
 
 fn close(actual: f32, expected: f32) {
@@ -435,7 +435,11 @@ fn candidates() -> Vec<ItemId> {
 
 /// `realtime` with [`candidates`]
 fn simulate<'a>(input: &'a RiotRealtime<'a>) -> Realtime<'a> {
-    realtime_with_candidates(input, &[], false, Some(&candidates())).unwrap()
+    RealtimeBuilder::new(input)
+        .with_combo(&[])
+        .with_candidates(&candidates())
+        .eval()
+        .unwrap()
 }
 
 fn sim_index(item: ItemId) -> usize {
@@ -638,6 +642,8 @@ fn every_row_has_one_extra_item_pair() {
     }
 }
 
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
 #[test]
 fn backend_decoding_rejects_zero_level_but_accepts_255() {
     let config = types::BINCODE_CONFIG;
@@ -1042,14 +1048,14 @@ fn aram_changes_apply_to_their_closures_only_on_aram() {
     };
 
     // 45 base damage (ignoring AD), with 60% AP on Summoner's Rift and 70% in ARAM
-    let akali_q = |map| math::libgen::champions::akali::akali_q(&ctx(map));
+    let akali_q = |map| math::libgen::champions::akali::q(&ctx(map));
     close(akali_q(GameMap::SummonersRift), 45.0 + 60.0);
     close(akali_q(GameMap::Unknown), 45.0 + 60.0);
     close(akali_q(GameMap::Aram), 45.0 + 70.0);
     close(akali_q(GameMap::AramMayhem), 45.0 + 70.0);
 
     // Both the base damage and the ratio of Kassadin's E change
-    let kassadin_e = |map| math::libgen::champions::kassadin::kassadin_e(&ctx(map));
+    let kassadin_e = |map| math::libgen::champions::kassadin::e(&ctx(map));
     close(kassadin_e(GameMap::SummonersRift), 70.0 + 70.0);
     close(kassadin_e(GameMap::Aram), 80.0 + 75.0);
 }
@@ -1234,7 +1240,7 @@ fn aram_changes_rune_closures() {
     };
 
     // 70 at level 1, with 5% AP, and 10% AP in ARAM
-    let electrocute = |map| math::libgen::runes::electrocute::electrocute(&ctx(map));
+    let electrocute = |map| math::libgen::runes::electrocute::damage(&ctx(map));
     close(electrocute(GameMap::SummonersRift), 70.0 + 5.0);
     close(electrocute(GameMap::Aram), 70.0 + 10.0);
 }
@@ -1540,7 +1546,7 @@ fn champions_without_an_attack_override_deal_physical_attack_damage() {
 
 #[test]
 fn camille_q_recast_splits_the_whole_attack_into_true_damage_by_level() {
-    use math::libgen::champions::camille::camille_qmax;
+    use math::libgen::champions::camille::qmax;
 
     let ctx = |level: f32| types::Ctx {
         attack_damage: 100.0,
@@ -1559,11 +1565,11 @@ fn camille_q_recast_splits_the_whole_attack_into_true_damage_by_level() {
     // The attack and its doubled bonus, 100 + 40% AD
     let total = 140.0;
 
-    close(camille_qmax(&ctx(1.0)), total * (0.6 * 0.5 + 0.4));
-    close(camille_qmax(&ctx(10.0)), total * (0.24 * 0.5 + 0.76));
+    close(qmax(&ctx(1.0)), total * (0.6 * 0.5 + 0.4));
+    close(qmax(&ctx(10.0)), total * (0.24 * 0.5 + 0.76));
     // Capped at level 16
-    close(camille_qmax(&ctx(16.0)), total);
-    close(camille_qmax(&ctx(18.0)), total);
+    close(qmax(&ctx(16.0)), total);
+    close(qmax(&ctx(18.0)), total);
 }
 
 #[test]

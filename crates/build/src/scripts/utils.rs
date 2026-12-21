@@ -332,8 +332,6 @@ pub trait ItemOrRuneExt:
     }
 
     fn formula_docs(&self, plan: &ItemFormulaPlan) -> Vec<FormulaDoc> {
-        let id = self.id().to_snake_case();
-
         plan.formulas
             .iter()
             .enumerate()
@@ -343,7 +341,7 @@ pub trait ItemOrRuneExt:
                 }
 
                 let source = if let Some((j, ratio)) = &plan.aliases[i] {
-                    let function = format!("{id}_f{j}(ctx)");
+                    let function = format!("f{j}(ctx)");
 
                     if ratio == "1" {
                         function
@@ -359,7 +357,7 @@ pub trait ItemOrRuneExt:
 
                 Some(FormulaDoc {
                     local: i as u8,
-                    function: format!("{id}_f{i}"),
+                    function: format!("f{i}"),
                     source,
                     name: self.id().into(),
                     comment: String::new(),
@@ -369,10 +367,8 @@ pub trait ItemOrRuneExt:
     }
 
     fn functions(&self) -> [String; 4] {
-        let value_id = self.id();
         let melee = &self[AttackType::Melee];
         let ranged = &self[AttackType::Ranged];
-        let id = value_id.to_snake_case();
         let min = DamageIndex::Min;
         let max = DamageIndex::Max;
         let has_max = melee[max] != ZERO || ranged[max] != ZERO;
@@ -383,34 +379,37 @@ pub trait ItemOrRuneExt:
         let max_shared = melee[max] != ZERO && melee[max] == ranged[max] && map[1] == map[3];
         let min_suffix = if has_max { "_min" } else { "" };
 
+        // The module is the entity, so its functions are named after the damage
+        // they compute, and never `min` or `max`, which formulas call as methods
+
         [
             if melee[min] == ZERO {
                 ZERO_FN.into()
             } else if min_shared {
-                format!("{id}{min_suffix}")
+                format!("damage{min_suffix}")
             } else {
-                format!("{id}_melee{min_suffix}")
+                format!("melee{min_suffix}")
             },
             if melee[max] == ZERO {
                 ZERO_FN.into()
             } else if max_shared {
-                format!("{id}_max")
+                "damage_max".into()
             } else {
-                format!("{id}_melee_max")
+                "melee_max".into()
             },
             if ranged[min] == ZERO {
                 ZERO_FN.into()
             } else if min_shared {
-                format!("{id}{min_suffix}")
+                format!("damage{min_suffix}")
             } else {
-                format!("{id}_ranged{min_suffix}")
+                format!("ranged{min_suffix}")
             },
             if ranged[max] == ZERO {
                 ZERO_FN.into()
             } else if max_shared {
-                format!("{id}_max")
+                "damage_max".into()
             } else {
-                format!("{id}_ranged_max")
+                "ranged_max".into()
             },
         ]
     }

@@ -91,33 +91,81 @@ impl core::error::Error for RealtimeError<'_> {}
 /// If feature `livegame` or `serde` are not enabled, it is your job to get a
 /// struct [`RiotRealtime`] and call this function
 pub fn realtime<'a>(game: &'a RiotRealtime) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_combo(game, &[], false)
+    RealtimeBuilder::new(game).eval()
 }
 
 impl RealtimeRequest<'_> {
     pub fn eval(&self) -> Result<Realtime<'_>, RealtimeError<'_>> {
-        realtime_with_combo(&self.frame, &self.combo, self.consume_components)
+        RealtimeBuilder::new(&self.frame)
+            .with_combo(&self.combo)
+            .with_consume_components(self.consume_components)
+            .eval()
     }
 }
 
-/// Same as [`realtime`], and evaluates `combo` on every row of the table, see
-/// [`crate::combo`]. The expanded steps are in [`Realtime::combo`] and each row's
-/// results in [`DamageTable::combo`]. With `consume_components`, each simulated
-/// purchase consumes the owned items it builds from: their stats, passives and
-/// damage are gone from its rows, see [`ItemId::consume_components`]
-pub fn realtime_with_combo<'a>(
-    game: &'a RiotRealtime,
-    combo: &[ComboStep],
+/// The options of [`realtime`]: starts as it, with no combo
+///
+/// ```rs
+/// let output = RealtimeBuilder::new(&game)
+///     .with_combo(&[ComboStep::Attack])
+///     .with_consume_components(true)
+///     .eval()?;
+/// ```
+#[derive(Clone, Copy, Debug)]
+#[must_use = "a builder does nothing until `eval`"]
+pub struct RealtimeBuilder<'a, 'c> {
+    game: &'a RiotRealtime<'a>,
+    combo: &'c [ComboStep],
     consume_components: bool,
-) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_candidates(game, combo, consume_components, None)
+    candidates: Option<&'c [ItemId]>,
 }
 
-/// Same as [`realtime_with_combo`], simulating the purchase of `candidates` rather
-/// than the items commonly built by the player's champion, see
-/// [`ChampionId::siml_items`]. `None` keeps the champion's
-#[doc(hidden)]
-pub fn realtime_with_candidates<'a>(
+impl<'a, 'c> RealtimeBuilder<'a, 'c> {
+    pub const fn new(game: &'a RiotRealtime<'a>) -> Self {
+        Self {
+            game,
+            combo: &[],
+            consume_components: false,
+            candidates: None,
+        }
+    }
+
+    /// Steps evaluated on every row of the table, see [`crate::combo`]. The
+    /// expanded steps are in [`Realtime::combo`] and each row's results in
+    /// [`DamageTable::combo`]. A combo it rejects is an error of [`Self::eval`]
+    pub const fn with_combo(mut self, combo: &'c [ComboStep]) -> Self {
+        self.combo = combo;
+        self
+    }
+
+    /// Each simulated purchase consumes the owned items it builds from: their
+    /// stats, passives and damage are gone from its rows, see
+    /// [`ItemId::consume_components`]
+    pub const fn with_consume_components(mut self, consume_components: bool) -> Self {
+        self.consume_components = consume_components;
+        self
+    }
+
+    /// Simulates the purchase of `candidates` rather than the items commonly
+    /// built by the player's champion, see [`ChampionId::siml_items`]
+    #[doc(hidden)]
+    pub const fn with_candidates(mut self, candidates: &'c [ItemId]) -> Self {
+        self.candidates = Some(candidates);
+        self
+    }
+
+    /// See [`realtime`]
+    pub fn eval(self) -> Result<Realtime<'a>, RealtimeError<'a>> {
+        eval(
+            self.game,
+            self.combo,
+            self.consume_components,
+            self.candidates,
+        )
+    }
+}
+
+fn eval<'a>(
     game: &'a RiotRealtime,
     combo: &[ComboStep],
     consume_components: bool,

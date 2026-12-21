@@ -8,7 +8,6 @@ use {
         },
     },
     serde::{Deserialize, Serialize},
-    serde_with::{Seq, serde_as},
     std::{
         collections::{BTreeMap, BTreeSet},
         fmt::Write,
@@ -37,14 +36,12 @@ pub struct Ability {
     pub damage: String,
 }
 
-#[serde_as]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Champion {
     pub champion_id: String,
     pub data: WikiChampion,
     pub merge: BTreeSet<DevMergeData>,
     pub combo: Vec<Vec<ComboElement>>,
-    #[serde_as(as = "Seq<(_, _)>")]
     pub abilities: BTreeMap<AbilityId, Ability>,
     /// Rust source of the damage of a basic attack, multipliers included, for
     /// champions whose attack is not `attack_damage` of physical damage. Every other
@@ -54,7 +51,6 @@ pub struct Champion {
     #[serde(default, skip_serializing_if = "Constants::is_empty")]
     pub constants: Constants,
     /// Codec source written from the same structured tree as each damage.
-    #[serde_as(as = "Seq<(_, _)>")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub docs: BTreeMap<AbilityId, String>,
     /// Damage caps against monsters, read from the wiki but not applied yet
@@ -64,6 +60,19 @@ pub struct Champion {
 
 impl Parser<WikiChampion, Champion> for ChampionParser {
     const TAG: Tag = Tag::Champions;
+    const LANGUAGES: &str = "cache/riot/champion_languages.json";
+
+    /// Riot's data of each language names champions by their key
+    fn language_key(key: &str, _: &WikiChampion) -> String {
+        key.into()
+    }
+
+    fn more_aliases(key: &str) -> &'static [&'static str] {
+        match key {
+            "Gnar" => &["Mega Gnar"],
+            _ => &[],
+        }
+    }
     const FN: fn(&str) -> Option<fn(WikiChampion) -> MayFail<Box<dyn GeneratorExt<Champion>>>> =
         crate::generators::champions::champion_gen_fn;
 

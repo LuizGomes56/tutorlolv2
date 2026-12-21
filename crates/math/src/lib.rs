@@ -1,4 +1,5 @@
-#![no_std]
+// The TypeScript declarations of `ts` are written on the host, with std
+#![cfg_attr(not(feature = "ts"), no_std)]
 #![cfg_attr(
     not(feature = "engine"),
     doc = r#"
@@ -63,6 +64,11 @@ pub mod combo;
 
 #[cfg(feature = "engine")]
 pub mod realtime;
+
+/// The API as JavaScript sees it: owned values, exported with wasm-bindgen
+/// under the same paths as this crate
+#[cfg(feature = "wasm")]
+pub mod owned;
 
 pub mod bitset;
 pub mod libgen;

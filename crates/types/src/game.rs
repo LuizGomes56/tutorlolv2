@@ -24,6 +24,7 @@ use super::*;
     strum::EnumString,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
@@ -70,6 +71,7 @@ impl Position {
     strum::VariantNames,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
@@ -119,6 +121,7 @@ pub enum GameMap {
     strum::IntoStaticStr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]

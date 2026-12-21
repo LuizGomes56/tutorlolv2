@@ -76,7 +76,10 @@ pub async fn realtime(
         let bytes = buffer.as_slice();
 
         let input = decode_realtime_input(bytes)?;
-        let output = math::realtime::realtime_with_combo(&input, combo, consume_components)
+        let output = math::realtime::RealtimeBuilder::new(&input)
+            .with_combo(combo)
+            .with_consume_components(consume_components)
+            .eval()
             .map_err(|error| error.to_string())?;
 
         Ok(output.into())
@@ -114,11 +117,12 @@ pub async fn realtime_from(
 ) -> Result<crate::livegame::Game, Error> {
     #[cfg(feature = "local-calculation")]
     {
-        Ok(
-            math::realtime::realtime_with_combo(input, combo, consume_components)
-                .map_err(|e| format!("Unable to calculate frame: {e:?}"))?
-                .into(),
-        )
+        Ok(math::realtime::RealtimeBuilder::new(input)
+            .with_combo(combo)
+            .with_consume_components(consume_components)
+            .eval()
+            .map_err(|e| format!("Unable to calculate frame: {e:?}"))?
+            .into())
     }
 
     #[cfg(not(feature = "local-calculation"))]

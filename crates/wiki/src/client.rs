@@ -32,6 +32,12 @@ pub enum SaveTo<'a> {
     RiotRawChampions(&'a str),
     RiotCache(Tag, &'a (dyn Display + Send + Sync)),
     RiotChampionLanguages,
+    /// Names of each item in every language, by riot id
+    RiotItemLanguages,
+    /// Names of each rune in every language, by riot id
+    RiotRuneLanguages,
+    RiotItemLangDir(&'a str),
+    RiotRuneLangDir(&'a str),
     RiotLanguages,
     ImgChampion(&'a str),
     ImgAbility(&'a str, Key),
@@ -63,6 +69,10 @@ impl<'a> SaveTo<'a> {
             SaveTo::RiotChampionsDir => "cache/riot/champions".into(),
             SaveTo::RiotRunes => "cache/riot/runes.json".into(),
             SaveTo::RiotChampionLanguages => "cache/riot/champion_languages.json".into(),
+            SaveTo::RiotItemLanguages => "cache/riot/item_languages.json".into(),
+            SaveTo::RiotRuneLanguages => "cache/riot/rune_languages.json".into(),
+            SaveTo::RiotItemLangDir(s) => format!("cache/riot/items_lang/{s}.json"),
+            SaveTo::RiotRuneLangDir(s) => format!("cache/riot/runes_lang/{s}.json"),
             SaveTo::RiotLanguages => "cache/riot/languages.json".into(),
             SaveTo::RiotLangDir(s) => format!("cache/riot/champions_lang/{s}.json"),
             SaveTo::RiotRawChampions(s) => format!("cache/riot/raw_champions/{s}.json"),
@@ -637,49 +647,94 @@ impl HttpClient {
 
         for language in languages {
             let champion_file = SaveTo::RiotLangDir(&language).path();
+            let item_file = SaveTo::RiotItemLangDir(&language).path();
+            let rune_file = SaveTo::RiotRuneLangDir(&language).path();
             let client = self.clone();
 
             languages_future.push(tokio::spawn(async move {
-                client
-                    .download(
-                        DDragon::Riot("champion", Some(&language)).url(),
-                        &champion_file,
-                    )
-                    .await
-                    .unwrap();
+                for (name, file) in [
+                    ("champion", &champion_file),
+                    ("item", &item_file),
+                    ("runesReforged", &rune_file),
+                ] {
+                    client
+                        .download(DDragon::Riot(name, Some(&language)).url(), file)
+                        .await
+                        .unwrap();
+                }
 
                 #[derive(Deserialize)]
                 struct NameField {
                     name: String,
                 }
 
-                let champion_lang = RiotCdn::<String, NameField>::from_file(champion_file).unwrap();
-
-                let mut result = HashMap::new();
-
-                for (champion_id, name_field) in champion_lang.data {
-                    result.insert(champion_id, name_field.name);
+                #[derive(Deserialize)]
+                struct RuneTree {
+                    slots: Vec<RuneSlot>,
                 }
 
-                result
+                #[derive(Deserialize)]
+                struct RuneSlot {
+                    runes: Vec<RuneName>,
+                }
+
+                #[derive(Deserialize)]
+                struct RuneName {
+                    id: u32,
+                    name: String,
+                }
+
+                let champion_lang = RiotCdn::<String, NameField>::from_file(champion_file).unwrap();
+                let item_lang = RiotCdn::<u32, NameField>::from_file(item_file).unwrap();
+                let rune_lang = Vec::<RuneTree>::from_file(rune_file).unwrap();
+
+                let champions = champion_lang
+                    .data
+                    .into_iter()
+                    .map(|(champion_id, field)| (champion_id, field.name))
+                    .collect::<HashMap<_, _>>();
+
+                let items = item_lang
+                    .data
+                    .into_iter()
+                    .map(|(item_id, field)| (item_id, field.name))
+                    .collect::<Vec<_>>();
+
+                let runes = rune_lang
+                    .into_iter()
+                    .flat_map(|tree| tree.slots)
+                    .flat_map(|slot| slot.runes)
+                    .map(|rune| (rune.id, rune.name))
+                    .collect::<Vec<_>>();
+
+                (champions, items, runes)
             }))
         }
 
+        let mut item_languages = BTreeMap::<u32, BTreeSet<String>>::new();
+        let mut rune_languages = BTreeMap::<u32, BTreeSet<String>>::new();
+
         for future in languages_future {
-            if let Ok(data) = future.await {
-                for (champion_id, champion_name) in data {
-                    match languages_data.get_mut(&champion_id) {
-                        Some(v) => {
-                            v.insert(champion_name);
-                        }
-                        None => {
-                            languages_data.insert(champion_id, BTreeSet::from([champion_name]));
-                        }
-                    };
+            if let Ok((champions, items, runes)) = future.await {
+                for (champion_id, champion_name) in champions {
+                    languages_data
+                        .entry(champion_id)
+                        .or_default()
+                        .insert(champion_name);
+                }
+
+                for (item_id, name) in items {
+                    item_languages.entry(item_id).or_default().insert(name);
+                }
+
+                for (rune_id, name) in runes {
+                    rune_languages.entry(rune_id).or_default().insert(name);
                 }
             }
         }
 
+        item_languages.write_file(SaveTo::RiotItemLanguages.path())?;
+        rune_languages.write_file(SaveTo::RiotRuneLanguages.path())?;
         languages_data.write_file(SaveTo::RiotChampionLanguages.path())
     }
 

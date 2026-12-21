@@ -267,6 +267,8 @@ impl DamageTable {
 
 /// Monsters that take the same damage in every column, shown as one row
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MonsterGroup {
     /// Row of the table holding the damages, the one of the first monster
     pub row: usize,

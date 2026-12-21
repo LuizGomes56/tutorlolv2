@@ -175,9 +175,17 @@ impl ItemId {
         }
     }
 
-    #[cfg(any(feature = "yew", feature = "formula-docs"))]
-    pub const fn builds_into(&self) -> &'static [Self] {
-        self.data().builds_into
+    /// Immediate upgrades: the items whose [`Self::builds_from`] lists this one,
+    /// in variant order, each once. Found from the recipes rather than stored,
+    /// so it is always their exact reverse
+    #[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]
+    pub fn builds_into(&self) -> impl Iterator<Item = Self> + '_ {
+        use strum::VariantArray;
+
+        Self::VARIANTS
+            .iter()
+            .copied()
+            .filter(move |item| item.builds_from().contains(self))
     }
 
     pub const fn has_map(&self, game_map: GameMap) -> bool {
@@ -224,7 +232,7 @@ impl ItemId {
         }
     }
 
-    #[cfg(feature = "client-data")]
+    #[cfg(feature = "identifiers")]
     pub const fn identifiers(&self) -> &'static [types::CtxVar] {
         self.data().identifiers
     }

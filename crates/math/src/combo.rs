@@ -28,6 +28,8 @@ pub const MAX_TABLE_BYTES: usize = 1 << 20;
 pub const SEETHING_STRIKE_ATTACKS: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ComboError {
     /// The combo has more than [`MAX_COMBO_STEPS`] steps
     TooLong(usize),
@@ -46,7 +48,7 @@ impl core::fmt::Display for ComboError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::TooLong(len) => write!(f, "combo of {len} steps, the limit is {MAX_COMBO_STEPS}"),
-            Self::UnknownAbility(id) => write!(f, "the champion has no ability {id:?}"),
+            Self::UnknownAbility(id) => write!(f, "the champion has no ability {id}"),
             Self::NotOwned(step) => write!(f, "{step:?} is not owned"),
             Self::EveryHitListed(step) => {
                 write!(f, "{step:?} applies on every attack and can't be listed")

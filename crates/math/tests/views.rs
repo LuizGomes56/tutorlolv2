@@ -7,7 +7,7 @@ use math::{
     ChampionId, ItemId, L_MSTR, L_TWRD, Monster, RuneId,
     calculator::calculator_with_combo,
     model::*,
-    realtime::{realtime, realtime_with_combo},
+    realtime::{RealtimeBuilder, realtime},
     riot::*,
 };
 
@@ -149,7 +149,10 @@ fn a_purchase_is_found_by_its_item() {
 fn combo_steps_are_labeled() {
     use ComboStep::Attack;
     let input = game();
-    let out = realtime_with_combo(&input, &[Attack; 40], false).unwrap();
+    let out = RealtimeBuilder::new(&input)
+        .with_combo(&[Attack; 40])
+        .eval()
+        .unwrap();
     let combo = out.enemy_combo(0).unwrap();
 
     let steps = combo.steps().collect::<Vec<_>>();
@@ -234,4 +237,36 @@ fn calculator_rows_are_found_by_monster() {
 
     assert_eq!(out.tower_damage(0), Some(out.tower_damages[0]));
     assert_eq!(out.tower_damage(L_TWRD), None);
+}
+
+#[test]
+fn builder_without_options_is_realtime() {
+    let input = game();
+
+    assert_eq!(RealtimeBuilder::new(&input).eval(), realtime(&input));
+    assert_eq!(input.builder().eval(), input.eval());
+    assert!(realtime(&input).unwrap().combo.is_empty());
+}
+
+#[test]
+fn builder_options_reach_the_result() {
+    use ComboStep::Attack;
+    let input = game();
+    let combo = [Attack, Attack];
+    let out = input.builder().with_combo(&combo).eval().unwrap();
+
+    assert_eq!(out.combo.len(), combo.len());
+    assert!(out.enemy_combo(0).is_some());
+
+    let request = math::riot::RealtimeRequest {
+        frame: input.clone(),
+        combo: combo.into(),
+        consume_components: true,
+    };
+    let consumed = input
+        .builder()
+        .with_combo(&combo)
+        .with_consume_components(true)
+        .eval();
+    assert_eq!(request.eval(), consumed);
 }

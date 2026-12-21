@@ -25,10 +25,12 @@ pub mod generators;
 pub mod scripts;
 
 pub const ENGINE_CFG: &str = r#"#[cfg(feature = "engine")]"#;
-/// Client metadata (merge data, identifiers, exceptions), enabled by `yew` and `client-data`.
+/// Client metadata (merge data, exceptions), enabled by `yew` and `client-data`.
 pub const CLIENT_CFG: &str = r#"#[cfg(feature = "client-data")]"#;
-/// Data that the formula docs need, with or without yew.
-pub const DOCS_CFG: &str = r#"#[cfg(any(feature = "yew", feature = "formula-docs"))]"#;
+/// The `Ctx` fields each formula reads. `client-data` turns it on
+pub const IDENTIFIERS_CFG: &str = r#"#[cfg(feature = "identifiers")]"#;
+/// The preset combos of each champion. `yew` and `formula-docs` turn it on
+pub const COMBOS_CFG: &str = r#"#[cfg(feature = "combos")]"#;
 /// Data the engine reads, that the documentation shows as well
 pub const ENGINE_OR_DOCS_CFG: &str =
     r#"#[cfg(any(feature = "engine", feature = "yew", feature = "formula-docs"))]"#;
@@ -284,7 +286,9 @@ impl BuildContext {
             runes.progress();
         }
 
-        let aliases = champions.aliases(&self.root)?;
+        let aliases = champions.language_aliases(&self.root)?;
+        let item_aliases = items.language_aliases(&self.root)?;
+        let rune_aliases = runes.language_aliases(&self.root)?;
         let recommendations = champions.recommendations(&self.root)?;
         // Words of math's `BitSet`, sized for the largest of the three enums
         let bitset_words = champions
@@ -302,12 +306,12 @@ impl BuildContext {
             || {
                 rayon::join(
                     || {
-                        self.build_code(&items, None, bitset_words, |arms| {
+                        self.build_code(&items, item_aliases, bitset_words, |arms| {
                             eval_items_or_runes(arms, items.tag())
                         })
                     },
                     || {
-                        self.build_code(&runes, None, bitset_words, |arms| {
+                        self.build_code(&runes, rune_aliases, bitset_words, |arms| {
                             eval_items_or_runes(arms, runes.tag())
                         })
                     },

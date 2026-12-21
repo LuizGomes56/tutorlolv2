@@ -1,0 +1,48 @@
+{
+    "name": "tutorlolv2-math",
+    "version": "0.11.0",
+    "private": true,
+    "description": "League of Legends damage calculations, compiled from the Rust crate `math` to WebAssembly",
+    "license": "MIT",
+    "type": "module",
+    "files": [
+        "*.js",
+        "*.d.ts",
+        "pkg/"
+    ],
+    "exports": {
+        ".": {
+            "types": "./index.d.ts",
+            "default": "./index.js"
+        },
+        "./calculator": {
+            "types": "./calculator.d.ts",
+            "default": "./calculator.js"
+        },
+        "./model": {
+            "types": "./model.d.ts",
+            "default": "./model.js"
+        },
+        "./realtime": {
+            "types": "./realtime.d.ts",
+            "default": "./realtime.js"
+        }
+    },
+    "scripts": {
+        "build": "npm run build:cargo && npm run build:bindgen && npm run build:opt",
+        "build:cargo": "cargo build -p math-wasm --profile wasm --target wasm32-unknown-unknown",
+        "build:bindgen": "wasm-bindgen --target web --out-dir pkg ../../../target/wasm32-unknown-unknown/wasm/math_wasm.wasm",
+        "build:opt": "wasm-opt -O4 --strip-debug --strip-producers pkg/math_wasm_bg.wasm -o pkg/math_wasm_bg.wasm"
+    },
+    "devDependencies": {
+        "binaryen": "^124.0.0"
+    },
+    "imports": {
+        "#init": {
+            "node": "./init-node.js",
+            "deno": "./init-node.js",
+            "bun": "./init-node.js",
+            "default": "./init-none.js"
+        }
+    }
+}
