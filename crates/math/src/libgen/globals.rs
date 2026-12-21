@@ -81,6 +81,8 @@ pub struct Champion {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WikiStats {
     pub health: Stat,
     pub mana: Stat,
@@ -95,6 +97,8 @@ pub struct WikiStats {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Stat {
     pub base: f32,
     pub per_level: f32,
@@ -108,6 +112,8 @@ pub struct Modifier {
 
 /// Stats of a champion that the game modes in `maps` change
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MapStats {
     pub maps: &'static [GameMap],
     /// Multiplier of the total attack speed
@@ -119,6 +125,8 @@ pub struct MapStats {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MapStatBonus {
     pub stat: StatName,
     /// Parsed level/value samples, in ascending level order.

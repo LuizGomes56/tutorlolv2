@@ -4,7 +4,11 @@
 //! Fails when `crates/math/src/owned/interfaces.d.ts` is out of date. Run with
 //! `UPDATE_DECLARATIONS=1` to write it again
 
-use math::model::{OutputGame, OwnedInputGame};
+use math::{
+    AbilityId, AttackType, Position, StatName, TypeMetadata,
+    libgen::globals::MapStats,
+    model::{OutputGame, OwnedInputGame},
+};
 use std::{
     any::TypeId,
     collections::{BTreeMap, HashSet},
@@ -35,6 +39,12 @@ impl Declarations {
 
         declarations.visit::<OwnedInputGame>();
         declarations.visit::<OutputGame>();
+        // Returned by `math::owned::ids`
+        declarations.visit::<MapStats>();
+        declarations.visit::<TypeMetadata<AbilityId>>();
+        declarations.visit::<AttackType>();
+        declarations.visit::<Position>();
+        declarations.visit::<StatName>();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }

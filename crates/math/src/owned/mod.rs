@@ -7,6 +7,7 @@
 //! classes wrapping an owned copy.
 
 pub mod calculator;
+pub mod ids;
 pub mod model;
 
 use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
@@ -21,7 +22,10 @@ fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue>
     serde_wasm_bindgen::from_value(value).map_err(Into::into)
 }
 
-/// Writes `value` as a plain JavaScript object
-fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
-    serde_wasm_bindgen::to_value(value).map_err(Into::into)
+/// Writes `value` as a plain JavaScript object. `None` is written as `null`,
+/// as the TypeScript interfaces declare it
+fn to_js<T: serde::Serialize + ?Sized>(value: &T) -> Result<JsValue, JsValue> {
+    let serializer = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
+
+    value.serialize(&serializer).map_err(Into::into)
 }

@@ -31,6 +31,13 @@ export type AttackRole = "Standalone" | "AppliesOnhit" | "IsAttack" | "EmpowersA
 export type AttackSpeedRatio = number;
 
 /**
+ * A champion can have either melee or ranged damage. Ranged champions
+ * often have some damage penalty for items and runes, which are considered
+ * by branching over this enum
+ */
+export type AttackType = "Melee" | "Ranged";
+
+/**
  * Attributes of an ability, item or rune, packed in one byte so that
  * [`crate::TypeMetadata`] fits in 4 bytes:
  *
@@ -175,6 +182,29 @@ export type ItemId = "AbyssalMask" | "AbyssalScepter" | "Actualizer" | "Adaptive
  */
 export type MapMode = "Default" | "Aram" | "Arena";
 
+export type MapStatBonus = { stat: StatName, 
+/**
+ * Parsed level/value samples, in ascending level order.
+ */
+values: Array<[number, number]>, };
+
+/**
+ * Stats of a champion that the game modes in `maps` change
+ */
+export type MapStats = { maps: Array<GameMap>, 
+/**
+ * Multiplier of the total attack speed
+ */
+total_attack_speed: number, 
+/**
+ * Every stat on these maps, with the ones the mode changes replaced
+ */
+stats: WikiStats, 
+/**
+ * Additive stat progressions, independent of ordinary champion growth.
+ */
+level_bonuses: Array<MapStatBonus>, };
+
 export type OutputCurrentPlayer = { current_stats: PlayerStats, base_stats: BasicStats, bonus_stats: BasicStats, adaptive_type: AdaptiveType, champion_id: ChampionId, level: number, };
 
 /**
@@ -211,9 +241,27 @@ export type PlayerStats = { ability_power: number, armor: number, armor_penetrat
  */
 move_speed: number, };
 
+/**
+ * Represents each playable position or `lane` that a champion can
+ * play in the standard gamemode `SummonersRift`, whose definition
+ * is [`GameMap::SummonersRift`]. If we don't know a champion's position,
+ * it is set to [`Position::Top`].
+ */
+export type Position = "Top" | "Jungle" | "Middle" | "Bottom" | "Support";
+
 export type RuneId = "AbilityHaste" | "AbsoluteFocus" | "AbsorbLife" | "AdaptiveForce" | "Aftershock" | "ApproachVelocity" | "ArcaneComet" | "AttackSpeed" | "AxiomArcanist" | "BiscuitDelivery" | "BonePlating" | "CashBack" | "Celerity" | "CelestialBody" | "CheapShot" | "Chrysalis" | "Conditioning" | "Conqueror" | "CosmicInsight" | "CoupDeGrace" | "CutDown" | "DarkHarvest" | "DeathfireTouch" | "DeepWard" | "Demolish" | "Electrocute" | "EyeballCollection" | "FirstStrike" | "FleetFootwork" | "FontOfLife" | "FutureSMarket" | "GatheringStorm" | "GhostPoro" | "GlacialAugment" | "GraspOfTheUndying" | "GrislyMementos" | "Guardian" | "HailOfBlades" | "Health" | "HealthScaling" | "HextechFlashtraption" | "IngeniousHunter" | "IronSkin" | "JackOfAllTrades" | "Kleptomancy" | "LastStand" | "LegendAlacrity" | "LegendBloodline" | "LegendHaste" | "LegendTenacity" | "LethalTempo" | "MagicalFootwear" | "ManaflowBand" | "MinionDematerializer" | "MirrorShell" | "MoveSpeed" | "NimbusCloak" | "NullifyingOrb" | "Overgrowth" | "Overheal" | "PerfectTiming" | "PhaseRush" | "Predator" | "PresenceOfMind" | "PressTheAttack" | "PrototypeOmnistone" | "RavenousHunter" | "RelentlessHunter" | "Revitalize" | "Scorch" | "SecondWind" | "ShieldBash" | "SixthSense" | "StormraiderSSurge" | "SuddenImpact" | "SummonAery" | "TasteOfBlood" | "TenacityAndSlowResist" | "TheUltimateHat" | "TimeWarpTonic" | "Transcendence" | "TreasureHunter" | "TripleTonic" | "Triumph" | "UltimateHunter" | "Unflinching" | "UnsealedSpellbook" | "Waterwalking" | "ZombieWard";
 
 export type SimpleStats = { armor: number, max_health: number, magic_resist: number, };
+
+export type Stat = { base: number, per_level: number, };
+
+/**
+ * A generic metadata holder that determines what buffs one item give
+ * to the current player when bought. For example `StatName::AbilityPower(80)`
+ * means that when bought, the player gets extra 80 ability power. This struct
+ * weighs 4 bytes and the maximum stat buff for one item is [`u16::MAX`]
+ */
+export type StatName = "AbilityHaste" | "AbilityPower" | "AdaptiveForce" | "Armor" | "ArmorPenetration" | "AttackDamage" | "AttackSpeed" | "BaseHealthRegen" | "BaseManaRegen" | "CritChance" | "CritDamage" | "GoldPer10Seconds" | "HealAndShieldPower" | "Health" | "Lethality" | "LifeSteal" | "MagicPenetration" | "MagicPenetrationPercent" | "MagicResist" | "Mana" | "MoveSpeed" | "MoveSpeedPercent" | "Omnivamp" | "Tenacity";
 
 /**
  * When the damage of an item, rune or ability happens, relative to basic attacks.
@@ -233,4 +281,6 @@ export type TypeMetadata<T> = { kind: T, damage_type: DamageType, attributes: At
  * and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held
  */
 export type ValueException = number;
+
+export type WikiStats = { health: Stat, mana: Stat, armor: Stat, magic_resist: Stat, attack_damage: Stat, attack_speed: Stat, attack_speed_ratio: number, crit_modifier: number, crit_base: number, move_speed: number, };
 
