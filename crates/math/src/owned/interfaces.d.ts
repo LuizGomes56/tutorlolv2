@@ -138,6 +138,8 @@ export type CtxTarget = { enemy_armor: number, enemy_bonus_health: number, enemy
  */
 flags: CtxFlags, };
 
+export type CurrentPlayer = { riot_id: string, base_stats: BasicStats, bonus_stats: BasicStats, current_stats: PlayerStats, level: number, team: Team, adaptive_type: AdaptiveType, position: Position, champion_id: ChampionId, game_map: GameMap, };
+
 export type DamageLayout = { abilities: number, items: number, runes: number, 
 /**
  * Steps of the expanded combo, see [`ComboRow`]. Rows have no combo columns
@@ -198,6 +200,8 @@ export type DamageType = "Physical" | "Magic" | "Mixed" | "True" | "Adaptive" | 
  * Holds the number of dragons and their types, associated to the ally or enemy team.
  */
 export type Dragons = { ally_fire_dragons: number, ally_earth_dragons: number, ally_chemtech_dragons: number, enemy_earth_dragons: number, };
+
+export type Enemy = { riot_id: string, base_stats: SimpleStats, bonus_stats: SimpleStats, current_stats: EnemyStats, real_armor: number, real_magic_resist: number, level: number, champion_id: ChampionId, team: Team, position: Position, };
 
 export type EnemyStats = { armor: number, current_health: number, magic_resist: number, max_health: number, };
 
@@ -302,7 +306,229 @@ export type Position = "Top" | "Jungle" | "Middle" | "Bottom" | "Support";
 
 export type RangeDamage = { minimum_damage: number, maximum_damage: number, };
 
+/**
+ * Contains all the results from function [`crate::realtime::realtime`] that could be extracted
+ * from the input game data. It includes all the information about items, runes,
+ * and abilities damage against each champion in the enemy team, inferring their
+ * stats and applying the appropriate damage modifiers. This struct is not
+ * organized in a very convenient way in order to reduce memory usage. Note that
+ * the size of this struct is often larger than `70 KB`, and it is created every
+ * second, while part of its fields live in the caller function, which is why it
+ * has lifetime annotations.
+ */
+export type Realtime = { 
+/**
+ * Contains the information about the current player
+ */
+current_player: CurrentPlayer, 
+/**
+ * Holds the recovered information about each enemy in the opposing team. including
+ * how much damage they will take for each item, rune, or ability of the current player
+ */
+enemies: Array<Enemy>, 
+/**
+ * Holds a contiguous table with all the damages that have been calculated,
+ * for each enemy, including the simulated purchases and evaluation context
+ */
+damages: DamageTable, 
+/**
+ * Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
+ * the columns of [`DamageTable::combo`]. Empty without a combo
+ */
+combo: Array<ComboStep>, 
+/**
+ * Simulated purchases, each with a row after every enemy's own: the items
+ * commonly built by the player's champion, see [`ChampionId::siml_items`].
+ * Its length varies by champion, see [`Realtime::rows_per_enemy`]
+ */
+siml_items: Array<ItemId>, 
+/**
+ * F3: for each enemy, indexes of [`Realtime::siml_items`], from the candidate
+ * whose combo deals the most damage to the least. Empty without a combo, see
+ * [`Realtime::combo_ranking`]
+ */
+combo_ranking: Array<number>, 
+/**
+ * The game's scoreboard. Contains meaningful information about each champion
+ * in both teams, including the current player. This data is not guaranteed
+ * to be ordered based on team. Sorting this vector has to be done by the caller
+ */
+scoreboard: Array<Scoreboard>, 
+/**
+ * Metadata for owned damaging items, in the order of every enemy's base item pairs.
+ * Every simulated purchase appends one pair without extending this slice;
+ * use `siml_items[i].data().metadata` for that final pair.
+ */
+items_meta: Array<TypeMetadata<ItemId>>, 
+/**
+ * Vector of the [`TypeMetadata<RuneId>`] of all damaging runes the player had
+ */
+runes_meta: Array<TypeMetadata<RuneId>>, 
+/**
+ * Game time in seconds
+ */
+game_time: number, 
+/**
+ * Level of each ability of the current player
+ */
+ability_levels: AbilityLevels, 
+/**
+ * Contains which dragons were associated, and to which team.
+ * Only `Earth`, `Fire` and `Chemtech` dragons are considered,
+ * since the others doesn't give any damage-related bonus
+ */
+dragons: Dragons, };
+
+/**
+ * An entry of the `Events` array: when it happened, in seconds of game time,
+ * and what happened
+ */
+export type RealtimeEvent = { EventID: number, EventName: string, EventTime: number, Acer: string | null, AcingTeam: string | null, Assisters: Array<string> | null, DragonType: string | null, InhibKilled: string | null, InhibRespawned: string | null, InhibRespawningSoon: string | null, KillerName: string | null, KillStreak: number | null, Recipient: string | null, Result: string | null, 
+/**
+ * `"True"` or `"False"`
+ */
+Stolen: string | null, TurretKilled: string | null, VictimName: string | null, };
+
+export type RiotAbilities = { Passive: RiotPassive, Q: RiotAbility, W: RiotAbility, E: RiotAbility, R: RiotAbility, };
+
+/**
+ * One of `Q`, `W`, `E` and `R`. Fields other than `ability_level` are
+ * localized texts and internal keys, as the game client sends them
+ */
+export type RiotAbility = { abilityLevel: number, displayName: string, id: string, rawDescription: string, rawDisplayName: string, };
+
+/**
+ * The `activePlayer` object
+ */
+export type RiotActivePlayer = { abilities: RiotAbilities, championStats: RiotChampionStats, currentGold: number, fullRunes: RiotFullRunes, level: number, riotId: string, riotIdGameName: string, riotIdTagLine: string, summonerName: string, teamRelativeColors: boolean, };
+
+/**
+ * An entry of the `allPlayers` array.
+ * Field `champion_name` can be coerced to enum [`crate::ChampionId`]
+ * with [`crate::ChampionId::from_name`] or [`str::parse`],
+ * which supports all languages. For example, `آتروكس` translates to
+ * [`crate::ChampionId::Aatrox`]
+ */
+export type RiotAllPlayers = { championName: string, isBot: boolean, isDead: boolean, 
+/**
+ * Empty when practice tool's Target Dummy reports an error map instead
+ */
+items: Array<RiotItems>, level: number, position: string, 
+/**
+ * Not localized, but follows Neeko's disguise and Gnar's form, e.g.
+ * `game_character_displayname_GnarBig` for Mega Gnar
+ */
+rawChampionName: string, 
+/**
+ * Keeps the real champion in every form and disguise, e.g.
+ * `game_character_skin_displayname_Neeko_22` while disguised
+ */
+rawSkinName: string, 
+/**
+ * Seconds left until this player respawns
+ */
+respawnTimer: number, riotId: string, riotIdGameName: string, riotIdTagLine: string, 
+/**
+ * `None` in gamemodes without runes
+ */
+runes: RiotPlayerRunes | null, 
+/**
+ * Zeroed when practice tool's Target Dummy reports an error map instead
+ */
+scores: RiotScoreboard, 
+/**
+ * Only reported to spectators
+ */
+screenPositionBottom: string | null, 
+/**
+ * Only reported to spectators
+ */
+screenPositionCenter: string | null, skinID: number, skinName: string, summonerName: string, summonerSpells: RiotSummonerSpells, team: string, };
+
+/**
+ * The `championStats` of the game client, with its names: `physicalLethality`
+ * is the flat armor penetration and `resourceMax`/`resourceValue` the mana.
+ * Critical strike chance is in `0..1`, and percent penetration is the fraction
+ * of resistances left. The engine reads [`PlayerStats`], see
+ * [`RiotChampionStats::base100`]
+ */
+export type RiotChampionStats = { abilityHaste: number, abilityPower: number, armor: number, armorPenetrationFlat: number, armorPenetrationPercent: number, attackDamage: number, attackRange: number, attackSpeed: number, bonusArmorPenetrationPercent: number, bonusMagicPenetrationPercent: number, critChance: number, critDamage: number, currentHealth: number, healShieldPower: number, healthRegenRate: number, lifeSteal: number, magicLethality: number, magicPenetrationFlat: number, magicPenetrationPercent: number, magicResist: number, maxHealth: number, 
+/**
+ * Total movement speed, after the soft caps, as the game shows it
+ */
+moveSpeed: number, omnivamp: number, physicalLethality: number, physicalVamp: number, resourceMax: number, resourceRegenRate: number, 
+/**
+ * Such as `MANA`, `ENERGY` or `GNARFURY`
+ */
+resourceType: string, resourceValue: number, spellVamp: number, tenacity: number, };
+
+/**
+ * The runes of the active player. Every field might be undefined
+ * in gamemodes that doesn't allow champions to use runes, such
+ * as Arena, defined at [`crate::GameMap::Arena`]
+ */
+export type RiotFullRunes = { generalRunes: Array<RiotRune> | null, keystone: RiotRune | null, primaryRuneTree: RiotRune | null, secondaryRuneTree: RiotRune | null, statRunes: Array<RiotStatRune> | null, };
+
+/**
+ * An item of a player. Field `item_id` is converted to enum
+ * [`crate::ItemId`] using function [`crate::ItemId::from_riot_id`]
+ */
+export type RiotItems = { canUse: boolean, consumable: boolean, count: number, displayName: string, itemID: number, price: number, rawDescription: string, rawDisplayName: string, slot: number, };
+
+/**
+ * The passive, which has no level
+ */
+export type RiotPassive = { displayName: string, id: string, rawDescription: string, rawDisplayName: string, };
+
+/**
+ * The runes the game shows for every player
+ */
+export type RiotPlayerRunes = { keystone: RiotRune, primaryRuneTree: RiotRune, secondaryRuneTree: RiotRune, };
+
+export type RiotRealtime = { activePlayer: RiotActivePlayer, allPlayers: Array<RiotAllPlayers>, events: RiotRealtimeEvents, gameData: RiotRealtimeGameData, };
+
+export type RiotRealtimeEvents = { Events: Array<RealtimeEvent>, };
+
+/**
+ * Field `game_time` is in seconds, and field `map_number` can
+ * be coerced to enum [`crate::GameMap`] using
+ * function [`crate::GameMap::from_u8`]
+ */
+export type RiotRealtimeGameData = { 
+/**
+ * Such as `CLASSIC`, `ARAM` or `PRACTICETOOL`
+ */
+gameMode: string, gameTime: number, mapName: string, mapNumber: number, mapTerrain: string, };
+
+/**
+ * A rune or rune tree. Field `id` is the rune identifier in Riot's API,
+ * which has to be translated to enum [`crate::RuneId`],
+ * using the function [`crate::RuneId::from_riot_id`]
+ */
+export type RiotRune = { displayName: string, id: number, rawDescription: string, rawDisplayName: string, };
+
+/**
+ * A champion's score. `kills` and `deaths` are of type [`u8`],
+ * meaning that their maximum values are 255. Note that field
+ * `assists` is of type [`u16`] since it is possible that in
+ * ARAM mode ([`crate::GameMap::Aram`]), this many
+ * assistences is achieved. However, having more than 255
+ * assistences will truncate in the returned [`Scoreboard`] struct
+ */
+export type RiotScoreboard = { kills: number, deaths: number, assists: number, creepScore: number, wardScore: number, };
+
+/**
+ * A stat shard, such as attack speed
+ */
+export type RiotStatRune = { id: number, rawDescription: string, };
+
+export type RiotSummonerSpell = { displayName: string, rawDescription: string, rawDisplayName: string, };
+
+export type RiotSummonerSpells = { summonerSpellOne: RiotSummonerSpell, summonerSpellTwo: RiotSummonerSpell, };
+
 export type RuneId = "AbilityHaste" | "AbsoluteFocus" | "AbsorbLife" | "AdaptiveForce" | "Aftershock" | "ApproachVelocity" | "ArcaneComet" | "AttackSpeed" | "AxiomArcanist" | "BiscuitDelivery" | "BonePlating" | "CashBack" | "Celerity" | "CelestialBody" | "CheapShot" | "Chrysalis" | "Conditioning" | "Conqueror" | "CosmicInsight" | "CoupDeGrace" | "CutDown" | "DarkHarvest" | "DeathfireTouch" | "DeepWard" | "Demolish" | "Electrocute" | "EyeballCollection" | "FirstStrike" | "FleetFootwork" | "FontOfLife" | "FutureSMarket" | "GatheringStorm" | "GhostPoro" | "GlacialAugment" | "GraspOfTheUndying" | "GrislyMementos" | "Guardian" | "HailOfBlades" | "Health" | "HealthScaling" | "HextechFlashtraption" | "IngeniousHunter" | "IronSkin" | "JackOfAllTrades" | "Kleptomancy" | "LastStand" | "LegendAlacrity" | "LegendBloodline" | "LegendHaste" | "LegendTenacity" | "LethalTempo" | "MagicalFootwear" | "ManaflowBand" | "MinionDematerializer" | "MirrorShell" | "MoveSpeed" | "NimbusCloak" | "NullifyingOrb" | "Overgrowth" | "Overheal" | "PerfectTiming" | "PhaseRush" | "Predator" | "PresenceOfMind" | "PressTheAttack" | "PrototypeOmnistone" | "RavenousHunter" | "RelentlessHunter" | "Revitalize" | "Scorch" | "SecondWind" | "ShieldBash" | "SixthSense" | "StormraiderSSurge" | "SuddenImpact" | "SummonAery" | "TasteOfBlood" | "TenacityAndSlowResist" | "TheUltimateHat" | "TimeWarpTonic" | "Transcendence" | "TreasureHunter" | "TripleTonic" | "Triumph" | "UltimateHunter" | "Unflinching" | "UnsealedSpellbook" | "Waterwalking" | "ZombieWard";
+
+export type Scoreboard = { riot_id: string, assists: number, creep_score: number, deaths: number, kills: number, champion_id: ChampionId, position: Position, team: Team, };
 
 export type SimpleStats = { armor: number, max_health: number, magic_resist: number, };
 
@@ -315,6 +541,13 @@ export type Stat = { base: number, per_level: number, };
  * weighs 4 bytes and the maximum stat buff for one item is [`u16::MAX`]
  */
 export type StatName = "AbilityHaste" | "AbilityPower" | "AdaptiveForce" | "Armor" | "ArmorPenetration" | "AttackDamage" | "AttackSpeed" | "BaseHealthRegen" | "BaseManaRegen" | "CritChance" | "CritDamage" | "GoldPer10Seconds" | "HealAndShieldPower" | "Health" | "Lethality" | "LifeSteal" | "MagicPenetration" | "MagicPenetrationPercent" | "MagicResist" | "Mana" | "MoveSpeed" | "MoveSpeedPercent" | "Omnivamp" | "Tenacity";
+
+/**
+ * Enum that defines the team of some player.
+ * - `CHAOS` is converted to [`Team::Red`],
+ * - `ORDER` and any other variant matches [`Team::Blue`]
+ */
+export type Team = "Blue" | "Red";
 
 /**
  * When the damage of an item, rune or ability happens, relative to basic attacks.

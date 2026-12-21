@@ -9,6 +9,7 @@
 pub mod calculator;
 pub mod ids;
 pub mod model;
+pub mod realtime;
 
 use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 

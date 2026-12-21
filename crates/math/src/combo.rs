@@ -46,7 +46,7 @@ impl core::fmt::Display for ComboError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::TooLong(len) => write!(f, "combo of {len} steps, the limit is {MAX_COMBO_STEPS}"),
-            Self::UnknownAbility(id) => write!(f, "the champion has no ability {id:?}"),
+            Self::UnknownAbility(id) => write!(f, "the champion has no ability {id}"),
             Self::NotOwned(step) => write!(f, "{step:?} is not owned"),
             Self::EveryHitListed(step) => {
                 write!(f, "{step:?} applies on every attack and can't be listed")

@@ -3,7 +3,6 @@
 *.sh
 *.ps1
 *.bat
-*.js
 *.br
 *.zst
 *.txt
@@ -23,6 +22,8 @@ build_output
 /captures/
 docs/
 wcargo
+
+typescript/
 
 # Source files in applications must not inherit generated-file exclusions.
 !/apps/**/*.html

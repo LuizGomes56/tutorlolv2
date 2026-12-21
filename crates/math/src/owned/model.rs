@@ -1,10 +1,11 @@
 //! Mirrors [`crate::model`]
 //!
 //! The views of Rust borrow the result. Here each holds a shared reference to it
-//! and the row it shows, so a view still works after its [`OutputGame`] is freed
-use super::{from_js, to_js};
-use crate::{L_MSTR, Monster, model};
-use alloc::{rc::Rc, vec::Vec};
+//! and the row it shows, so a view still works after its [`OutputGame`] or
+//! [`Realtime`] is freed
+use super::{from_js, realtime::Frame, to_js};
+use crate::{ChampionId, ItemId, L_MSTR, Monster, model};
+use alloc::{rc::Rc, string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
 
 /// See [`crate::model::OutputGame`]
@@ -104,39 +105,183 @@ impl OutputGame {
 
 impl OutputGame {
     fn view(&self, row: usize) -> DamageView {
-        DamageView {
-            game: self.0.clone(),
-            row,
-        }
+        DamageView(Row::Game(self.0.clone(), row))
     }
 
     fn combo_view(&self, row: usize) -> ComboView {
-        ComboView {
-            game: self.0.clone(),
-            row,
-        }
+        ComboView(Row::Game(self.0.clone(), row))
     }
+}
+
+/// See [`crate::model::Realtime`]
+#[wasm_bindgen(js_namespace = model)]
+pub struct Realtime(pub(crate) Rc<Frame>);
+
+#[wasm_bindgen(js_namespace = model)]
+impl Realtime {
+    /// The whole result as a plain object
+    #[wasm_bindgen(unchecked_return_type = "Realtime")]
+    pub fn to_json(&self) -> Result<JsValue, JsValue> {
+        to_js(self.0.get())
+    }
+
+    /// See [`crate::model::Realtime::current_player`]
+    #[wasm_bindgen(getter, unchecked_return_type = "CurrentPlayer")]
+    pub fn current_player(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().current_player)
+    }
+
+    /// See [`crate::model::Realtime::enemies`]
+    #[wasm_bindgen(getter, unchecked_return_type = "Enemy[]")]
+    pub fn enemies(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().enemies)
+    }
+
+    /// See [`crate::model::Realtime::combo`]
+    #[wasm_bindgen(getter, unchecked_return_type = "ComboStep[]")]
+    pub fn combo(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().combo)
+    }
+
+    /// See [`crate::model::Realtime::siml_items`]
+    #[wasm_bindgen(getter, unchecked_return_type = "ItemId[]")]
+    pub fn siml_items(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().siml_items)
+    }
+
+    /// See [`crate::model::Realtime::scoreboard`]
+    #[wasm_bindgen(getter, unchecked_return_type = "Scoreboard[]")]
+    pub fn scoreboard(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().scoreboard)
+    }
+
+    /// See [`crate::model::Realtime::items_meta`]
+    #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<ItemId>[]")]
+    pub fn items_meta(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().items_meta)
+    }
+
+    /// See [`crate::model::Realtime::runes_meta`]
+    #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<RuneId>[]")]
+    pub fn runes_meta(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().runes_meta)
+    }
+
+    /// See [`crate::model::Realtime::game_time`]
+    #[wasm_bindgen(getter)]
+    pub fn game_time(&self) -> u32 {
+        self.0.get().game_time
+    }
+
+    /// See [`crate::model::Realtime::ability_levels`]
+    #[wasm_bindgen(getter, unchecked_return_type = "AbilityLevels")]
+    pub fn ability_levels(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().ability_levels)
+    }
+
+    /// See [`crate::model::Realtime::dragons`]
+    #[wasm_bindgen(getter, unchecked_return_type = "Dragons")]
+    pub fn dragons(&self) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().dragons)
+    }
+
+    /// See [`crate::model::Realtime::rows_per_enemy`]
+    pub fn rows_per_enemy(&self) -> usize {
+        self.0.get().rows_per_enemy()
+    }
+
+    /// See [`crate::model::Realtime::enemy_index`]
+    pub fn enemy_index(&self, riot_id: String) -> Option<usize> {
+        self.0.get().enemy_index(&riot_id)
+    }
+
+    /// See [`crate::model::Realtime::enemy_index_of`]
+    pub fn enemy_index_of(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "ChampionId")] champion_id: JsValue,
+    ) -> Result<Option<usize>, JsValue> {
+        Ok(self
+            .0
+            .get()
+            .enemy_index_of(from_js::<ChampionId>(champion_id)?))
+    }
+
+    /// See [`crate::model::Realtime::enemy_view`]
+    pub fn enemy_view(&self, e: usize) -> Option<DamageView> {
+        self.0
+            .get()
+            .enemy_view(e)
+            .map(|_| DamageView(Row::Realtime(self.0.clone(), e, None)))
+    }
+
+    /// See [`crate::model::Realtime::purchase_view`]
+    pub fn purchase_view(
+        &self,
+        e: usize,
+        #[wasm_bindgen(unchecked_param_type = "ItemId")] item_id: JsValue,
+    ) -> Result<Option<DamageView>, JsValue> {
+        let item_id = from_js::<ItemId>(item_id)?;
+
+        Ok(self
+            .0
+            .get()
+            .purchase_view(e, item_id)
+            .map(|_| DamageView(Row::Realtime(self.0.clone(), e, Some(item_id)))))
+    }
+
+    /// See [`crate::model::Realtime::enemy_combo`]
+    pub fn enemy_combo(&self, e: usize) -> Option<ComboView> {
+        self.0
+            .get()
+            .enemy_combo(e)
+            .map(|_| ComboView(Row::Realtime(self.0.clone(), e, None)))
+    }
+
+    /// See [`crate::model::Realtime::purchase_combo`]
+    pub fn purchase_combo(
+        &self,
+        e: usize,
+        #[wasm_bindgen(unchecked_param_type = "ItemId")] item_id: JsValue,
+    ) -> Result<Option<ComboView>, JsValue> {
+        let item_id = from_js::<ItemId>(item_id)?;
+
+        Ok(self
+            .0
+            .get()
+            .purchase_combo(e, item_id)
+            .map(|_| ComboView(Row::Realtime(self.0.clone(), e, Some(item_id)))))
+    }
+
+    /// See [`crate::model::Realtime::combo_ranking_items`]
+    #[wasm_bindgen(unchecked_return_type = "ItemId[]")]
+    pub fn combo_ranking_items(&self, e: usize) -> Result<JsValue, JsValue> {
+        to_js(&self.0.get().combo_ranking_items(e).collect::<Vec<_>>())
+    }
+}
+
+/// The row a view shows. Each is checked when its view is made
+enum Row {
+    /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
+    Game(Rc<model::OutputGame>, usize),
+    /// An enemy, and the simulated purchase if any
+    Realtime(Rc<Frame>, usize, Option<ItemId>),
 }
 
 /// See [`crate::model::DamageView`]
 #[wasm_bindgen(js_namespace = model)]
-pub struct DamageView {
-    game: Rc<model::OutputGame>,
-    /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
-    row: usize,
-}
+pub struct DamageView(Row);
 
 impl DamageView {
     fn get(&self) -> model::DamageView<'_> {
-        match self.row.checked_sub(L_MSTR) {
-            Some(e) => self
-                .game
-                .enemy_view(e)
-                .expect("rows are checked on creation"),
-            None => self
-                .game
-                .monster_view(Monster::from_repr(self.row as u8).expect("a monster row")),
+        match self.0 {
+            Row::Game(ref game, row) => match row.checked_sub(L_MSTR) {
+                Some(e) => game.enemy_view(e),
+                None => Monster::from_repr(row as u8).map(|monster| game.monster_view(monster)),
+            },
+            Row::Realtime(ref frame, e, None) => frame.get().enemy_view(e),
+            Row::Realtime(ref frame, e, Some(item_id)) => frame.get().purchase_view(e, item_id),
         }
+        .expect("rows are checked on creation")
     }
 }
 
@@ -206,19 +351,19 @@ impl DamageView {
 
 /// See [`crate::model::ComboView`]
 #[wasm_bindgen(js_namespace = model)]
-pub struct ComboView {
-    game: Rc<model::OutputGame>,
-    /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
-    row: usize,
-}
+pub struct ComboView(Row);
 
 impl ComboView {
     fn get(&self) -> model::ComboView<'_> {
-        match self.row.checked_sub(L_MSTR) {
-            Some(e) => self.game.enemy_combo(e),
-            None => self
-                .game
-                .monster_combo(Monster::from_repr(self.row as u8).expect("a monster row")),
+        match self.0 {
+            Row::Game(ref game, row) => match row.checked_sub(L_MSTR) {
+                Some(e) => game.enemy_combo(e),
+                None => {
+                    Monster::from_repr(row as u8).and_then(|monster| game.monster_combo(monster))
+                }
+            },
+            Row::Realtime(ref frame, e, None) => frame.get().enemy_combo(e),
+            Row::Realtime(ref frame, e, Some(item_id)) => frame.get().purchase_combo(e, item_id),
         }
         .expect("rows are checked on creation")
     }
