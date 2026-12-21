@@ -27,6 +27,7 @@ macro_rules! create_eval_struct {
             /// [`CtxVar::QLevel`] is converted to: `ctx.q_level`
             #[derive(Copy, Clone, Debug, Eq, Hash, PartialEq, Ord, PartialOrd, strum::FromRepr, strum::EnumIter, strum::VariantArray, strum::EnumCount, strum::EnumString)]
             #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+            #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
             #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
             #[repr(u8)]
             #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
@@ -122,6 +123,7 @@ macro_rules! create_eval_struct {
 
             #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
             #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
             #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct Ctx {
                 $(pub $attacker: f32,)*
@@ -147,6 +149,7 @@ macro_rules! create_eval_struct {
             /// only changes this part
             #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
             #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
             #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct CtxAttacker {
                 $(pub $attacker: f32,)*
@@ -164,6 +167,7 @@ macro_rules! create_eval_struct {
             /// Part of [`Ctx`] that comes from the target
             #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
             #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+            #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
             #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
             pub struct CtxTarget {
                 $(pub $target: f32,)*
@@ -293,6 +297,7 @@ create_eval_struct!(
 /// its own, since a single multiplier can't fit them
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct DamageMultipliers {
     pub physical: f32,
@@ -318,6 +323,7 @@ impl Default for DamageMultipliers {
 /// so that the context fits in two cache lines
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct CtxFlags(u8);
 
@@ -397,6 +403,7 @@ impl CtxFlags {
 /// Resist left after penetration and the damage multiplier it grants
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct ResistValue {
     pub real: f32,

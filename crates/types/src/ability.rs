@@ -3,6 +3,7 @@ use super::*;
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Key {
     #[default]
     P,
@@ -15,6 +16,7 @@ pub enum Key {
 /// Holds the levels of the abilities of a champion
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct AbilityLevels {
     pub q: u8,
@@ -108,6 +110,7 @@ impl TryFrom<char> for Key {
 /// - Other variants correspond to the abilities `Q`, `W`, `E`, and `R` (ultimate)
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum AbilityId {
@@ -192,6 +195,7 @@ impl AbilityId {
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum ComboElement {
@@ -216,6 +220,7 @@ pub enum ComboElement {
     strum::FromRepr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[repr(u8)]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]

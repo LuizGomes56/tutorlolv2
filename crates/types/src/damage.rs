@@ -18,6 +18,7 @@ use super::*;
     strum::FromRepr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[repr(u8)]
 pub enum DamageIndex {
     #[default]
@@ -60,6 +61,7 @@ pub enum DamageIndex {
     strum::IntoStaticStr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[cfg_attr(feature = "bake", derive(databake::Bake), databake(path = types))]
 pub enum DamageType {
@@ -85,6 +87,7 @@ impl Display for DamageType {
     Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, strum::VariantNames,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[repr(u8)]
 pub enum Trigger {
     /// Not tied to a basic attack: abilities, actives, procs of their own
@@ -215,6 +218,7 @@ impl Trigger {
     strum::FromRepr,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[repr(u8)]
 pub enum AttackRole {
     /// An independent ability, neither an attack nor applying ordinary on-hit
@@ -275,6 +279,7 @@ pub struct Attrs(u8);
 /// The fields of [`Attrs`], as serde writes them
 #[derive(Clone, Copy, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 struct AttrsFields {
     #[cfg_attr(feature = "serde", serde(default))]
     trigger: Trigger,

@@ -90,6 +90,7 @@ pub struct DamageKind<T> {
 /// has lifetime annotations.
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Realtime<'a> {
     /// Contains the information about the current player
@@ -227,6 +228,7 @@ pub struct ItemRank {
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Scoreboard<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -242,6 +244,7 @@ pub struct Scoreboard<'a> {
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct CurrentPlayer<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -260,6 +263,7 @@ pub struct CurrentPlayer<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct EnemyState<'a> {
     pub current_stats: Option<EnemyStats>,
@@ -279,6 +283,7 @@ pub struct EnemyState<'a> {
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct SelfState {
     /// Total bonus attack speed as a ratio, including growth and temporary effects.
@@ -308,6 +313,7 @@ pub struct SelfState {
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct EnemyFullState {
     pub current_stats: EnemyStats,
@@ -373,6 +379,7 @@ impl RuneStacks {
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct Enemy<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -393,6 +400,7 @@ pub struct Enemy<'a> {
 /// - `ORDER` and any other variant matches [`Team::Blue`]
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum Team {
     #[default]
@@ -413,6 +421,7 @@ impl FromStr for Team {
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct RangeDamage {
     pub minimum_damage: i32,
@@ -438,6 +447,7 @@ impl RangeDamage {
 /// Holds the damage of the basic attack, critical strike damage, and onhits
 #[derive(Copy, Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct Attacks {
     /// Damage of the basic attack hit
@@ -454,6 +464,7 @@ pub struct Attacks {
 /// by position, since positions shift with the champion, items and runes
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum Column {
     BasicAttack,
@@ -661,6 +672,7 @@ impl ColumnFilter {
 /// magic resistence benefits
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct ResistShred {
     pub armor_penetration_flat: f32,
@@ -693,6 +705,7 @@ impl ResistShred {
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct DamageLayout {
     pub abilities: u16,
@@ -746,6 +759,7 @@ impl DamageLayout {
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct DamageTable {
     pub(crate) layout: DamageLayout,
@@ -829,6 +843,7 @@ impl Damages<'_> {
 /// and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held
 #[derive(Copy, Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 #[repr(transparent)]
 pub struct ValueException(u32);
@@ -935,6 +950,7 @@ impl ValueException {
 /// Holds the number of dragons and their types, associated to the ally or enemy team.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct Dragons {
     pub ally_fire_dragons: u16,
@@ -945,6 +961,7 @@ pub struct Dragons {
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputGame<'a> {
     pub active_player: InputActivePlayer<'a>,
@@ -961,6 +978,7 @@ pub struct InputGame<'a> {
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputActivePlayer<'a> {
     pub runes: &'a [RuneId],
@@ -975,6 +993,7 @@ pub struct InputActivePlayer<'a> {
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode))]
 pub struct InputMinData<'a, T> {
     pub stats: Option<T>,
@@ -989,6 +1008,7 @@ pub struct InputMinData<'a, T> {
 /// Returned data by the function [`crate::calculator::calculator`]
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputEnemy {
     pub base_stats: SimpleStats,
@@ -1006,6 +1026,7 @@ pub struct OutputEnemy {
 /// of the damage type provided
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct DamageModifiers {
     pub adaptive_type: AdaptiveType,
@@ -1042,6 +1063,7 @@ impl DamageModifiers {
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct Modifiers {
     pub damages: DamageModifiers,
@@ -1069,6 +1091,7 @@ impl Modifiers {
 /// Also, [`Key`] can also be used to identify it
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct AbilityModifiers {
     pub q: f32,
@@ -1094,6 +1117,7 @@ impl AbilityModifiers {
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputCurrentPlayer {
     pub current_stats: PlayerStats,
@@ -1118,6 +1142,7 @@ impl OutputCurrentPlayer {
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputGame {
     /// Rows of the monsters, then of the enemies. With a combo, each row also
@@ -1161,6 +1186,7 @@ impl OutputGame {
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct EnemyStats {
     pub armor: f32,
@@ -1171,6 +1197,7 @@ pub struct EnemyStats {
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct SimpleStats {
     pub armor: f32,
@@ -1180,6 +1207,7 @@ pub struct SimpleStats {
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct BasicStats {
     pub armor: f32,
@@ -1195,6 +1223,7 @@ pub struct BasicStats {
 /// [`crate::riot::RiotChampionStats`]
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct PlayerStats {
     pub ability_power: f32,

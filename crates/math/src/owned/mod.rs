@@ -11,9 +11,10 @@ pub mod model;
 
 use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 
-// Step 2 generates these from the Rust types
+/// The types of the plain objects, generated from the Rust types by
+/// `crates/math-wasm/tests/declarations.rs`
 #[wasm_bindgen(typescript_custom_section)]
-const INTERFACES: &str = "export type OwnedInputGame = unknown;";
+const INTERFACES: &str = include_str!("interfaces.d.ts");
 
 /// Reads a plain JavaScript object into `T`
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

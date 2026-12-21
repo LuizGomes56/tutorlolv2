@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+ts-rs = { workspace = true, optional = true }
 databake = { workspace = true, features = ["derive"], optional = true }
 bincode = { workspace = true, default-features = false, features = ["derive"], optional = true }
 pastey = { workspace = true }
@@ -18,6 +19,8 @@ default = ["serde"]
 serde = ["dep:serde"]
 # Compact binary encoding, as the apps of this repository send it
 bincode = ["dep:bincode"]
+# TypeScript declarations of the serde forms, see `math::owned`
+ts = ["serde", "dep:ts-rs"]
 dev = []
 bake = ["dep:databake"]
 yew = ["dep:yew"]

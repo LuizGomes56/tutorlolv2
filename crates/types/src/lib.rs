@@ -1,4 +1,5 @@
-#![no_std]
+// The TypeScript declarations of `ts` are written on the host, with std
+#![cfg_attr(not(feature = "ts"), no_std)]
 #![allow(clippy::missing_transmute_annotations)]
 
 extern crate alloc;

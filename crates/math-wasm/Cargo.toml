@@ -11,3 +11,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 math = { workspace = true, features = ["wasm"] }
+
+[dev-dependencies]
+# Writes the TypeScript interfaces of `math::owned`, see tests/declarations.rs
+math = { workspace = true, features = ["ts"] }
+ts-rs = { workspace = true }

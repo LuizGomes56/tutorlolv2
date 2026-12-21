@@ -9,6 +9,7 @@
     derive(serde::Deserialize, serde::Serialize),
     serde(from = "f32", into = "f32")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "f32"))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 #[repr(transparent)]
 pub struct AttackSpeedRatio(u16);

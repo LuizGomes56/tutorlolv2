@@ -16,6 +16,7 @@ use crate::realtime::RealtimeError;
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotAbility<'a> {
@@ -37,6 +38,7 @@ pub struct RiotAbility<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotPassive<'a> {
@@ -52,6 +54,7 @@ pub struct RiotPassive<'a> {
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotAbilities<'a> {
@@ -110,6 +113,7 @@ impl RiotAbilities<'_> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotRune<'a> {
@@ -129,6 +133,7 @@ pub struct RiotRune<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotStatRune<'a> {
@@ -146,6 +151,7 @@ pub struct RiotStatRune<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotFullRunes<'a> {
@@ -168,6 +174,7 @@ pub struct RiotFullRunes<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotPlayerRunes<'a> {
@@ -185,6 +192,7 @@ pub struct RiotPlayerRunes<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotSummonerSpell<'a> {
@@ -202,6 +210,7 @@ pub struct RiotSummonerSpell<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotSummonerSpells<'a> {
@@ -222,6 +231,7 @@ pub struct RiotSummonerSpells<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotChampionStats<'a> {
@@ -295,6 +305,7 @@ impl RiotChampionStats<'_> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotActivePlayer<'a> {
@@ -331,6 +342,7 @@ pub struct RiotActivePlayer<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 #[non_exhaustive]
 pub struct RiotScoreboard {
@@ -349,6 +361,7 @@ pub struct RiotScoreboard {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotItems<'a> {
@@ -378,6 +391,7 @@ pub struct RiotItems<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotAllPlayers<'a> {
@@ -493,6 +507,7 @@ impl Default for RiotAllPlayers<'_> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase", default)
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotRealtimeGameData<'a> {
@@ -584,6 +599,7 @@ pub enum RiotEventKind<'a> {
 /// and what happened
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "RawEvent<'a>"))]
 #[non_exhaustive]
 pub struct RealtimeEvent<'a> {
     pub event_id: u32,
@@ -594,6 +610,7 @@ pub struct RealtimeEvent<'a> {
 /// Riot's flat shape of an event, where each `EventName` fills some fields
 #[cfg(feature = "serde")]
 #[derive(Default, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "RealtimeEvent"))]
 #[serde(rename_all = "PascalCase", default)]
 struct RawEvent<'a> {
     #[serde(rename = "EventID")]
@@ -825,6 +842,7 @@ impl<'a> RiotEventKind<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "PascalCase")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotRealtimeEvents<'a> {
@@ -837,6 +855,7 @@ pub struct RiotRealtimeEvents<'a> {
 /// [`crate::realtime::realtime_with_combo`]
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 pub struct RealtimeRequest<'a> {
     #[cfg_attr(feature = "serde", serde(borrow))]
@@ -856,6 +875,7 @@ pub struct RealtimeRequest<'a> {
     derive(serde::Deserialize, serde::Serialize),
     serde(rename_all = "camelCase")
 )]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::BorrowDecode))]
 #[non_exhaustive]
 pub struct RiotRealtime<'a> {

@@ -3,6 +3,7 @@ use super::*;
 
 #[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputGame {
     pub active_player: OwnedInputActivePlayer,
@@ -16,6 +17,7 @@ pub struct OwnedInputGame {
 
 #[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputActivePlayer {
     pub runes: Box<[RuneId]>,
@@ -28,6 +30,7 @@ pub struct OwnedInputActivePlayer {
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct OwnedInputMinData<T> {
     pub stats: Option<T>,
