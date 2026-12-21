@@ -856,7 +856,7 @@ pub struct RiotRealtimeEvents<'a> {
 
 /// Struct holding all the useful information provided in Riot's API
 /// A realtime frame with the combo of the viewer, see
-/// [`crate::realtime::realtime_with_combo`]
+/// [`crate::realtime::RealtimeBuilder`]
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -1122,13 +1122,8 @@ impl RiotRealtime<'_> {
         crate::realtime::realtime(self)
     }
 
-    /// Evaluates `combo` against every enemy, see
-    /// [`crate::realtime::realtime_with_combo`]
-    pub fn eval_with_combo(
-        &self,
-        combo: &[ComboStep],
-        consume_components: bool,
-    ) -> Result<Realtime<'_>, RealtimeError<'_>> {
-        crate::realtime::realtime_with_combo(self, combo, consume_components)
+    /// The options of [`Self::eval`], such as a combo
+    pub const fn builder(&self) -> crate::realtime::RealtimeBuilder<'_, '_> {
+        crate::realtime::RealtimeBuilder::new(self)
     }
 }

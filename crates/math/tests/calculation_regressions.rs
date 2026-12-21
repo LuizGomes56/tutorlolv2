@@ -3,7 +3,7 @@
 use core::num::NonZeroU8;
 use math::{
     AttackType, ChampionId, GameMap, ItemId, L_MSTR, RuneId, calculator::calculator, model::*,
-    realtime::realtime_with_candidates, riot::*,
+    realtime::RealtimeBuilder, riot::*,
 };
 
 fn close(actual: f32, expected: f32) {
@@ -435,7 +435,11 @@ fn candidates() -> Vec<ItemId> {
 
 /// `realtime` with [`candidates`]
 fn simulate<'a>(input: &'a RiotRealtime<'a>) -> Realtime<'a> {
-    realtime_with_candidates(input, &[], false, Some(&candidates())).unwrap()
+    RealtimeBuilder::new(input)
+        .with_combo(&[])
+        .with_candidates(&candidates())
+        .eval()
+        .unwrap()
 }
 
 fn sim_index(item: ItemId) -> usize {

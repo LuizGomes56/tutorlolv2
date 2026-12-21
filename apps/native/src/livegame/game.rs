@@ -108,7 +108,10 @@ impl Game {
     ) -> Result<Self, Error> {
         #[cfg(feature = "local-calculation")]
         {
-            let output = math::realtime::realtime_with_combo(input, combo, consume_components)
+            let output = math::realtime::RealtimeBuilder::new(input)
+                .with_combo(combo)
+                .with_consume_components(consume_components)
+                .eval()
                 .map_err(|error| format!("Unable to calculate frame: {error}"))?;
 
             Ok(output.into())

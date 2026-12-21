@@ -7,6 +7,7 @@
 //! classes wrapping an owned copy.
 
 pub mod calculator;
+pub mod error;
 pub mod ids;
 pub mod model;
 pub mod realtime;
@@ -19,14 +20,34 @@ use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
 const INTERFACES: &str = include_str!("interfaces.d.ts");
 
 /// Reads a plain JavaScript object into `T`
-fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
-    serde_wasm_bindgen::from_value(value).map_err(Into::into)
+fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, error::Error> {
+    serde_wasm_bindgen::from_value(value).map_err(error::Error::invalid_input)
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// Any object with an `id`, as the classes of [`ids`]
+    type WithId;
+
+    #[wasm_bindgen(method, getter, structural)]
+    fn id(this: &WithId) -> JsValue;
+}
+
+/// Reads an id given either as itself, as `"Ahri"`, or as any object with an
+/// `id`, as the class `Champion`, so methods take either
+fn from_js_id<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, error::Error> {
+    use wasm_bindgen::JsCast;
+
+    match value.is_object() {
+        true => from_js(value.unchecked_into::<WithId>().id()),
+        false => from_js(value),
+    }
 }
 
 /// Writes `value` as a plain JavaScript object. A `None` inside it is `null`, as
 /// the TypeScript interfaces declare it, and a returned `None` is `undefined`, as
 /// wasm-bindgen writes the `Option`s it returns
-fn to_js<T: serde::Serialize + ?Sized>(value: &T) -> Result<JsValue, JsValue> {
+fn to_js<T: serde::Serialize + ?Sized>(value: &T) -> Result<JsValue, error::Error> {
     let serializer = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
     let value = value.serialize(&serializer)?;
 

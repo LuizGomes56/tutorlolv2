@@ -1,5 +1,5 @@
 //! `calculator_with_combo` evaluates a combo on every row of the calculator,
-//! monsters included, the same way `realtime_with_combo` does
+//! monsters included, the same way `RealtimeBuilder::with_combo` does
 
 #![cfg(feature = "engine")]
 

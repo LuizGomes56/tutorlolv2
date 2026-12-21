@@ -30,7 +30,7 @@ macro_rules! ids {
         #[wasm_bindgen]
         impl $class {
             #[doc = "Throws when `id` is not one"]
-            pub fn of(#[wasm_bindgen(unchecked_param_type = $id_ts)] id: JsValue) -> Result<$class, JsValue> {
+            pub fn of(#[wasm_bindgen(unchecked_param_type = $id_ts)] id: JsValue) -> Result<$class, Error> {
                 Ok(Self(from_js(id)?))
             }
 
@@ -41,13 +41,13 @@ macro_rules! ids {
 
             #[doc = "The id, as inputs and outputs hold it"]
             #[wasm_bindgen(getter, unchecked_return_type = $id_ts)]
-            pub fn id(&self) -> Result<JsValue, JsValue> {
+            pub fn id(&self) -> Result<JsValue, Error> {
                 to_js(&self.0)
             }
 
             #[doc = "The id, so that `JSON.stringify` writes it as inputs hold it"]
             #[wasm_bindgen(js_name = toJSON, unchecked_return_type = $id_ts)]
-            pub fn to_json(&self) -> Result<JsValue, JsValue> {
+            pub fn to_json(&self) -> Result<JsValue, Error> {
                 to_js(&self.0)
             }
 
@@ -71,7 +71,7 @@ macro_rules! ids {
         impl $class {
             $(#[$attr])*
             #[wasm_bindgen(unchecked_return_type = $ret)]
-            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<JsValue, JsValue> {
+            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<JsValue, Error> {
                 to_js(&self.0.$name($(from_js($arg)?),*))
             }
         }
@@ -81,13 +81,14 @@ macro_rules! ids {
         #[wasm_bindgen]
         impl $class {
             $(#[$attr])*
-            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<$ret, JsValue> {
+            pub fn $name(&self, $(#[wasm_bindgen(unchecked_param_type = $arg_ts)] $arg: JsValue),*) -> Result<$ret, Error> {
                 Ok(self.0.$name($(from_js($arg)?),*))
             }
         }
     };
 }
 
+use super::error::Error;
 use super::{from_js, to_js};
 use alloc::{string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
@@ -170,7 +171,7 @@ impl Champion {
     pub fn recommended_items(
         &self,
         #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
-    ) -> Result<Vec<Item>, JsValue> {
+    ) -> Result<Vec<Item>, Error> {
         Ok(classes(self.0.recommended_items(from_js(position)?), Item))
     }
 
@@ -178,7 +179,7 @@ impl Champion {
     pub fn recommended_runes(
         &self,
         #[wasm_bindgen(unchecked_param_type = "Position")] position: JsValue,
-    ) -> Result<Vec<Rune>, JsValue> {
+    ) -> Result<Vec<Rune>, Error> {
         Ok(classes(self.0.recommended_runes(from_js(position)?), Rune))
     }
 }
@@ -218,7 +219,7 @@ impl Monster {
     /// See [`crate::Monster::level`]
     pub fn level(
         #[wasm_bindgen(unchecked_param_type = "number[]")] levels: JsValue,
-    ) -> Result<u8, JsValue> {
+    ) -> Result<u8, Error> {
         Ok(crate::Monster::level(from_js::<Vec<u8>>(levels)?))
     }
 

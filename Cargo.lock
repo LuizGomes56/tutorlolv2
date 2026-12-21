@@ -5301,6 +5301,7 @@ dependencies = [
  "codec",
  "const_sized_bit_set",
  "hashify",
+ "js-sys",
  "pastey 0.2.3",
  "serde",
  "serde-wasm-bindgen",

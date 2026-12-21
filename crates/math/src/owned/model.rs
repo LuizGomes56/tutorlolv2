@@ -3,8 +3,9 @@
 //! The views of Rust borrow the result. Here each holds a shared reference to it
 //! and the row it shows, so a view still works after its [`OutputGame`] or
 //! [`Realtime`] is freed
+use super::error::Error;
 use super::{
-    from_js,
+    from_js, from_js_id,
     ids::Item,
     realtime::{Frame, RiotEvent},
     to_js,
@@ -26,19 +27,25 @@ impl From<model::OutputGame> for OutputGame {
 #[wasm_bindgen(js_namespace = model)]
 impl OutputGame {
     /// The whole result as a plain object
-    pub fn to_json(&self) -> Result<JsValue, JsValue> {
+    pub fn to_json(&self) -> Result<JsValue, Error> {
         to_js(&*self.0)
+    }
+
+    /// See [`crate::model::OutputGame::damages`]
+    #[wasm_bindgen(getter)]
+    pub fn damages(&self) -> DamageTable {
+        DamageTable(Source::Game(self.0.clone()))
     }
 
     /// See [`crate::model::OutputGame::current_player`]
     #[wasm_bindgen(getter, unchecked_return_type = "OutputCurrentPlayer")]
-    pub fn current_player(&self) -> Result<JsValue, JsValue> {
+    pub fn current_player(&self) -> Result<JsValue, Error> {
         to_js(&self.0.current_player)
     }
 
     /// See [`crate::model::OutputGame::enemies`]
     #[wasm_bindgen(getter, unchecked_return_type = "OutputEnemy[]")]
-    pub fn enemies(&self) -> Result<JsValue, JsValue> {
+    pub fn enemies(&self) -> Result<JsValue, Error> {
         to_js(&self.0.enemies)
     }
 
@@ -50,19 +57,19 @@ impl OutputGame {
 
     /// See [`crate::model::OutputGame::items_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<ItemId>[]")]
-    pub fn items_meta(&self) -> Result<JsValue, JsValue> {
+    pub fn items_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.items_meta)
     }
 
     /// See [`crate::model::OutputGame::runes_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<RuneId>[]")]
-    pub fn runes_meta(&self) -> Result<JsValue, JsValue> {
+    pub fn runes_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.runes_meta)
     }
 
     /// See [`crate::model::OutputGame::combo`]
     #[wasm_bindgen(getter, unchecked_return_type = "ComboStep[]")]
-    pub fn combo(&self) -> Result<JsValue, JsValue> {
+    pub fn combo(&self) -> Result<JsValue, Error> {
         to_js(&self.0.combo)
     }
 
@@ -79,9 +86,9 @@ impl OutputGame {
     /// See [`crate::model::OutputGame::monster_view`]
     pub fn monster_view(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "MonsterId")] monster: JsValue,
-    ) -> Result<DamageView, JsValue> {
-        Ok(self.view(from_js::<Monster>(monster)? as usize))
+        #[wasm_bindgen(unchecked_param_type = "MonsterId | Monster")] monster: JsValue,
+    ) -> Result<DamageView, Error> {
+        Ok(self.view(from_js_id::<Monster>(monster)? as usize))
     }
 
     /// See [`crate::model::OutputGame::enemy_combo`]
@@ -92,9 +99,9 @@ impl OutputGame {
     /// See [`crate::model::OutputGame::monster_combo`]
     pub fn monster_combo(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "MonsterId")] monster: JsValue,
-    ) -> Result<Option<ComboView>, JsValue> {
-        let monster = from_js::<Monster>(monster)?;
+        #[wasm_bindgen(unchecked_param_type = "MonsterId | Monster")] monster: JsValue,
+    ) -> Result<Option<ComboView>, Error> {
+        let monster = from_js_id::<Monster>(monster)?;
 
         Ok(self
             .0
@@ -126,49 +133,55 @@ pub struct Realtime(pub(crate) Rc<Frame>);
 impl Realtime {
     /// The whole result as a plain object
     #[wasm_bindgen(unchecked_return_type = "Realtime")]
-    pub fn to_json(&self) -> Result<JsValue, JsValue> {
+    pub fn to_json(&self) -> Result<JsValue, Error> {
         to_js(self.0.get())
+    }
+
+    /// See [`crate::model::Realtime::damages`]
+    #[wasm_bindgen(getter)]
+    pub fn damages(&self) -> DamageTable {
+        DamageTable(Source::Realtime(self.0.clone()))
     }
 
     /// See [`crate::model::Realtime::current_player`]
     #[wasm_bindgen(getter, unchecked_return_type = "CurrentPlayer")]
-    pub fn current_player(&self) -> Result<JsValue, JsValue> {
+    pub fn current_player(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().current_player)
     }
 
     /// See [`crate::model::Realtime::enemies`]
     #[wasm_bindgen(getter, unchecked_return_type = "Enemy[]")]
-    pub fn enemies(&self) -> Result<JsValue, JsValue> {
+    pub fn enemies(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().enemies)
     }
 
     /// See [`crate::model::Realtime::combo`]
     #[wasm_bindgen(getter, unchecked_return_type = "ComboStep[]")]
-    pub fn combo(&self) -> Result<JsValue, JsValue> {
+    pub fn combo(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().combo)
     }
 
     /// See [`crate::model::Realtime::siml_items`]
     #[wasm_bindgen(getter, unchecked_return_type = "ItemId[]")]
-    pub fn siml_items(&self) -> Result<JsValue, JsValue> {
+    pub fn siml_items(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().siml_items)
     }
 
     /// See [`crate::model::Realtime::scoreboard`]
     #[wasm_bindgen(getter, unchecked_return_type = "Scoreboard[]")]
-    pub fn scoreboard(&self) -> Result<JsValue, JsValue> {
+    pub fn scoreboard(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().scoreboard)
     }
 
     /// See [`crate::model::Realtime::items_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<ItemId>[]")]
-    pub fn items_meta(&self) -> Result<JsValue, JsValue> {
+    pub fn items_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().items_meta)
     }
 
     /// See [`crate::model::Realtime::runes_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<RuneId>[]")]
-    pub fn runes_meta(&self) -> Result<JsValue, JsValue> {
+    pub fn runes_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().runes_meta)
     }
 
@@ -180,19 +193,19 @@ impl Realtime {
 
     /// See [`crate::model::Realtime::ability_levels`]
     #[wasm_bindgen(getter, unchecked_return_type = "AbilityLevels")]
-    pub fn ability_levels(&self) -> Result<JsValue, JsValue> {
+    pub fn ability_levels(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().ability_levels)
     }
 
     /// See [`crate::model::Realtime::dragons`]
     #[wasm_bindgen(getter, unchecked_return_type = "Dragons")]
-    pub fn dragons(&self) -> Result<JsValue, JsValue> {
+    pub fn dragons(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().dragons)
     }
 
     /// Events of the frame, see [`crate::riot::RiotRealtimeEvents`]
     #[wasm_bindgen(unchecked_return_type = "RiotEvent[]")]
-    pub fn events(&self) -> Result<JsValue, JsValue> {
+    pub fn events(&self) -> Result<JsValue, Error> {
         let events = &self.0.request().frame.events.events;
 
         to_js(&events.iter().map(RiotEvent::from).collect::<Vec<_>>())
@@ -211,12 +224,12 @@ impl Realtime {
     /// See [`crate::model::Realtime::enemy_index_of`]
     pub fn enemy_index_of(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "ChampionId")] champion_id: JsValue,
-    ) -> Result<Option<usize>, JsValue> {
+        #[wasm_bindgen(unchecked_param_type = "ChampionId | Champion")] champion_id: JsValue,
+    ) -> Result<Option<usize>, Error> {
         Ok(self
             .0
             .get()
-            .enemy_index_of(from_js::<ChampionId>(champion_id)?))
+            .enemy_index_of(from_js_id::<ChampionId>(champion_id)?))
     }
 
     /// See [`crate::model::Realtime::enemy_view`]
@@ -231,9 +244,9 @@ impl Realtime {
     pub fn purchase_view(
         &self,
         e: usize,
-        #[wasm_bindgen(unchecked_param_type = "ItemId")] item_id: JsValue,
-    ) -> Result<Option<DamageView>, JsValue> {
-        let item_id = from_js::<ItemId>(item_id)?;
+        #[wasm_bindgen(unchecked_param_type = "ItemId | Item")] item_id: JsValue,
+    ) -> Result<Option<DamageView>, Error> {
+        let item_id = from_js_id::<ItemId>(item_id)?;
 
         Ok(self
             .0
@@ -254,9 +267,9 @@ impl Realtime {
     pub fn purchase_combo(
         &self,
         e: usize,
-        #[wasm_bindgen(unchecked_param_type = "ItemId")] item_id: JsValue,
-    ) -> Result<Option<ComboView>, JsValue> {
-        let item_id = from_js::<ItemId>(item_id)?;
+        #[wasm_bindgen(unchecked_param_type = "ItemId | Item")] item_id: JsValue,
+    ) -> Result<Option<ComboView>, Error> {
+        let item_id = from_js_id::<ItemId>(item_id)?;
 
         Ok(self
             .0
@@ -272,6 +285,64 @@ impl Realtime {
 }
 
 /// The row a view shows. Each is checked when its view is made
+/// Where a [`DamageTable`] is read from
+#[derive(Clone)]
+enum Source {
+    Game(Rc<model::OutputGame>),
+    Realtime(Rc<Frame>),
+}
+
+/// See [`crate::model::DamageTable`]: every row of a result, as computed. The
+/// views read the same rows by target
+#[wasm_bindgen(js_namespace = model)]
+pub struct DamageTable(Source);
+
+impl DamageTable {
+    fn get(&self) -> &model::DamageTable {
+        match self.0 {
+            Source::Game(ref game) => &game.damages,
+            Source::Realtime(ref frame) => &frame.get().damages,
+        }
+    }
+
+    /// `r` if the table has such a row
+    fn checked(&self, r: usize) -> Option<usize> {
+        (r < self.get().rows()).then_some(r)
+    }
+}
+
+#[wasm_bindgen(js_namespace = model)]
+impl DamageTable {
+    /// See [`crate::model::DamageTable::rows`]
+    pub fn rows(&self) -> usize {
+        self.get().rows()
+    }
+
+    /// See [`crate::model::DamageTable::layout`]
+    #[wasm_bindgen(unchecked_return_type = "DamageLayout")]
+    pub fn layout(&self) -> Result<JsValue, Error> {
+        to_js(&self.get().layout())
+    }
+
+    /// See [`crate::model::DamageTable::row`]. `undefined` past the last row
+    #[wasm_bindgen(unchecked_return_type = "Damages | undefined")]
+    pub fn row(&self, r: usize) -> Result<JsValue, Error> {
+        to_js(&self.checked(r).map(|r| self.get().row(r)))
+    }
+
+    /// See [`crate::model::DamageTable::ctx`]. `undefined` past the last row
+    #[wasm_bindgen(unchecked_return_type = "Ctx | undefined")]
+    pub fn ctx(&self, r: usize) -> Result<JsValue, Error> {
+        to_js(&self.checked(r).map(|r| self.get().ctx(r)))
+    }
+
+    /// See [`crate::model::DamageTable::monster_groups`]
+    #[wasm_bindgen(unchecked_return_type = "MonsterGroup[]")]
+    pub fn monster_groups(&self) -> Result<JsValue, Error> {
+        to_js(&self.get().monster_groups())
+    }
+}
+
 enum Row {
     /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
     Game(Rc<model::OutputGame>, usize),
@@ -301,13 +372,13 @@ impl DamageView {
 impl DamageView {
     /// See [`crate::model::DamageView::attacks`]
     #[wasm_bindgen(unchecked_return_type = "Attacks")]
-    pub fn attacks(&self) -> Result<JsValue, JsValue> {
+    pub fn attacks(&self) -> Result<JsValue, Error> {
         to_js(&self.get().attacks())
     }
 
     /// See [`crate::model::DamageView::ctx`]
     #[wasm_bindgen(unchecked_return_type = "Ctx")]
-    pub fn ctx(&self) -> Result<JsValue, JsValue> {
+    pub fn ctx(&self) -> Result<JsValue, Error> {
         to_js(&self.get().ctx())
     }
 
@@ -318,7 +389,7 @@ impl DamageView {
 
     /// See [`crate::model::DamageView::abilities`]
     #[wasm_bindgen(unchecked_return_type = "Labeled<AbilityId, number>[]")]
-    pub fn abilities(&self) -> Result<JsValue, JsValue> {
+    pub fn abilities(&self) -> Result<JsValue, Error> {
         to_js(&self.get().abilities().collect::<Vec<_>>())
     }
 
@@ -326,13 +397,13 @@ impl DamageView {
     pub fn ability(
         &self,
         #[wasm_bindgen(unchecked_param_type = "AbilityId")] ability_id: JsValue,
-    ) -> Result<Option<i32>, JsValue> {
+    ) -> Result<Option<i32>, Error> {
         Ok(self.get().ability(from_js(ability_id)?))
     }
 
     /// See [`crate::model::DamageView::items`]
     #[wasm_bindgen(unchecked_return_type = "Labeled<ItemId, RangeDamage>[]")]
-    pub fn items(&self) -> Result<JsValue, JsValue> {
+    pub fn items(&self) -> Result<JsValue, Error> {
         to_js(&self.get().items().collect::<Vec<_>>())
     }
 
@@ -340,14 +411,14 @@ impl DamageView {
     #[wasm_bindgen(unchecked_return_type = "RangeDamage | undefined")]
     pub fn item(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "ItemId")] item_id: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        to_js(&self.get().item(from_js(item_id)?))
+        #[wasm_bindgen(unchecked_param_type = "ItemId | Item")] item_id: JsValue,
+    ) -> Result<JsValue, Error> {
+        to_js(&self.get().item(from_js_id(item_id)?))
     }
 
     /// See [`crate::model::DamageView::runes`]
     #[wasm_bindgen(unchecked_return_type = "Labeled<RuneId, RangeDamage>[]")]
-    pub fn runes(&self) -> Result<JsValue, JsValue> {
+    pub fn runes(&self) -> Result<JsValue, Error> {
         to_js(&self.get().runes().collect::<Vec<_>>())
     }
 
@@ -355,9 +426,9 @@ impl DamageView {
     #[wasm_bindgen(unchecked_return_type = "RangeDamage | undefined")]
     pub fn rune(
         &self,
-        #[wasm_bindgen(unchecked_param_type = "RuneId")] rune_id: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        to_js(&self.get().rune(from_js(rune_id)?))
+        #[wasm_bindgen(unchecked_param_type = "RuneId | Rune")] rune_id: JsValue,
+    ) -> Result<JsValue, Error> {
+        to_js(&self.get().rune(from_js_id(rune_id)?))
     }
 }
 
@@ -395,13 +466,13 @@ impl ComboView {
 
     /// See [`crate::model::ComboView::steps`]
     #[wasm_bindgen(unchecked_return_type = "[ComboStep, number][]")]
-    pub fn steps(&self) -> Result<JsValue, JsValue> {
+    pub fn steps(&self) -> Result<JsValue, Error> {
         to_js(&self.get().steps().collect::<Vec<_>>())
     }
 
     /// See [`crate::model::ComboView::kill_step`]
     #[wasm_bindgen(unchecked_return_type = "[number, ComboStep] | undefined")]
-    pub fn kill_step(&self) -> Result<JsValue, JsValue> {
+    pub fn kill_step(&self) -> Result<JsValue, Error> {
         to_js(&self.get().kill_step())
     }
 }

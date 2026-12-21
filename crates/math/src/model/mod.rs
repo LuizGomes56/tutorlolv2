@@ -780,6 +780,8 @@ pub struct DamageTable {
 /// View type over the `damages` each holds. One single allocation
 /// and what consumers used to get from `&Damages`
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Damages<'a> {
     pub attacks: Attacks,
     pub abilities: &'a [i32],

@@ -1,2 +1,5 @@
 // Mirrors `math::calculator`
-module.exports = require("./pkg/math_wasm.js").calculator;
+import "#init";
+import { calculator as bindings } from "./pkg/math_wasm.js";
+
+export const { calculator, Calculator } = bindings;

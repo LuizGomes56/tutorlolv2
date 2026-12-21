@@ -1,2 +1,5 @@
-// Mirrors the classes of `math::model`
-module.exports = require("./pkg/math_wasm.js").model;
+// Mirrors `math::model`
+import "#init";
+import { model as bindings } from "./pkg/math_wasm.js";
+
+export const { OutputGame, Realtime, DamageView, ComboView, DamageTable } = bindings;

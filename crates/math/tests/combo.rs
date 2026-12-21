@@ -5,7 +5,7 @@ use math::{
     AbilityId, AbilityName, AttackRole, Attrs, ChampionId, ItemId, Trigger,
     combo::{ComboError, MAX_COMBO_STEPS},
     model::*,
-    realtime::{RealtimeError, realtime, realtime_with_candidates},
+    realtime::{RealtimeBuilder, RealtimeError, realtime},
     riot::*,
 };
 
@@ -345,7 +345,10 @@ fn with_combo<'a>(
     input: &'a RiotRealtime<'a>,
     combo: &[ComboStep],
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
-    realtime_with_candidates(input, combo, false, Some(&candidates()))
+    RealtimeBuilder::new(input)
+        .with_combo(combo)
+        .with_candidates(&candidates())
+        .eval()
 }
 
 #[test]
@@ -393,11 +396,14 @@ fn consuming_components_removes_their_stats_from_the_purchase() {
 
     let input = game("Gnar", &[component]);
     let stats = |consume| {
-        let ctx =
-            realtime_with_candidates(&input, &[ComboStep::Attack], consume, Some(&candidates()))
-                .unwrap()
-                .siml_damages(0, k)
-                .ctx;
+        let ctx = RealtimeBuilder::new(&input)
+            .with_combo(&[ComboStep::Attack])
+            .with_consume_components(consume)
+            .with_candidates(&candidates())
+            .eval()
+            .unwrap()
+            .siml_damages(0, k)
+            .ctx;
 
         ctx.ability_power + ctx.attack_damage + ctx.max_health + ctx.armor + ctx.magic_resist
     };

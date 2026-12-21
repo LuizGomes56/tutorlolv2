@@ -73,6 +73,8 @@ export type BasicStats = { armor: number, attack_damage: number, attack_speed: n
 
 export type ChampionId = "Aatrox" | "Ahri" | "Akali" | "Akshan" | "Alistar" | "Ambessa" | "Amumu" | "Anivia" | "Annie" | "Aphelios" | "Ashe" | "AurelionSol" | "Aurora" | "Azir" | "Bard" | "Belveth" | "Blitzcrank" | "Brand" | "Braum" | "Briar" | "Caitlyn" | "Camille" | "Cassiopeia" | "Chogath" | "Corki" | "Darius" | "Diana" | "DrMundo" | "Draven" | "Ekko" | "Elise" | "Evelynn" | "Ezreal" | "Fiddlesticks" | "Fiora" | "Fizz" | "Galio" | "Gangplank" | "Garen" | "Gnar" | "Gragas" | "Graves" | "Gwen" | "Hecarim" | "Heimerdinger" | "Hwei" | "Illaoi" | "Irelia" | "Ivern" | "Janna" | "JarvanIV" | "Jax" | "Jayce" | "Jhin" | "Jinx" | "KSante" | "Kaisa" | "Kalista" | "Karma" | "Karthus" | "Kassadin" | "Katarina" | "Kayle" | "Kayn" | "Kennen" | "Khazix" | "Kindred" | "Kled" | "KogMaw" | "Leblanc" | "LeeSin" | "Leona" | "Lillia" | "Lissandra" | "Locke" | "Lucian" | "Lulu" | "Lux" | "Malphite" | "Malzahar" | "Maokai" | "MasterYi" | "Mel" | "Milio" | "MissFortune" | "MonkeyKing" | "Mordekaiser" | "Morgana" | "Naafiri" | "Nami" | "Nasus" | "Nautilus" | "Neeko" | "Nidalee" | "Nilah" | "Nocturne" | "Nunu" | "Olaf" | "Orianna" | "Ornn" | "Pantheon" | "Poppy" | "Pyke" | "Qiyana" | "Quinn" | "Rakan" | "Rammus" | "RekSai" | "Rell" | "Renata" | "Renekton" | "Rengar" | "Riven" | "Rumble" | "Ryze" | "Samira" | "Sejuani" | "Senna" | "Seraphine" | "Sett" | "Shaco" | "Shen" | "Shyvana" | "Singed" | "Sion" | "Sivir" | "Skarner" | "Smolder" | "Sona" | "Soraka" | "Swain" | "Sylas" | "Syndra" | "TahmKench" | "Taliyah" | "Talon" | "Taric" | "Teemo" | "Thresh" | "Tristana" | "Trundle" | "Tryndamere" | "TwistedFate" | "Twitch" | "Udyr" | "Urgot" | "Varus" | "Vayne" | "Veigar" | "Velkoz" | "Vex" | "Vi" | "Viego" | "Viktor" | "Vladimir" | "Volibear" | "Warwick" | "Xayah" | "Xerath" | "XinZhao" | "Yasuo" | "Yone" | "Yorick" | "Yunara" | "Yuumi" | "Zaahen" | "Zac" | "Zed" | "Zeri" | "Ziggs" | "Zilean" | "Zoe" | "Zyra";
 
+export type ComboError = { "TooLong": number } | { "UnknownAbility": AbilityId } | { "NotOwned": ComboStep } | { "EveryHitListed": ComboStep } | { "TooLarge": number };
+
 /**
  * One step of a combo, as the client sends it. Steps are evaluated in order.
  * An empowered ability and its following attack share one combat event;
@@ -197,6 +199,12 @@ multipliers: Array<DamageMultipliers>, };
 export type DamageType = "Physical" | "Magic" | "Mixed" | "True" | "Adaptive" | "Unspecified";
 
 /**
+ * View type over the `damages` each holds. One single allocation
+ * and what consumers used to get from `&Damages`
+ */
+export type Damages = { attacks: Attacks, abilities: Array<number>, items: Array<number>, runes: Array<number>, ctx: Ctx, };
+
+/**
  * Holds the number of dragons and their types, associated to the ally or enemy team.
  */
 export type Dragons = { ally_fire_dragons: number, ally_earth_dragons: number, ally_chemtech_dragons: number, enemy_earth_dragons: number, };
@@ -257,6 +265,20 @@ stats: WikiStats,
  * Additive stat progressions, independent of ordinary champion growth.
  */
 level_bonuses: Array<MapStatBonus>, };
+
+/**
+ * What went wrong, as `MathError.kind`
+ */
+export type MathErrorKind = { "InvalidInput": string } | { "InvalidFrame": string } | { "UnrecognizedCurrentPlayer": string } | { "Combo": ComboError } | { "Internal": string };
+
+/**
+ * Monsters that take the same damage in every column, shown as one row
+ */
+export type MonsterGroup = { 
+/**
+ * Row of the table holding the damages, the one of the first monster
+ */
+row: number, monsters: Array<MonsterId>, };
 
 export type MonsterId = "AncientKrug" | "Atakhan" | "BaronNashor" | "BlueSentinel" | "CasterMinion" | "ChemtechDrake" | "CloudDrake" | "CrimsonRaptor" | "ElderDragon" | "GreaterMurkWolf" | "Gromp" | "HextechDrake" | "InfernalDrake" | "Krug" | "MeleeMinion" | "MiniKrug" | "MountainDrake" | "MurkWolf" | "OceanDrake" | "Raptor" | "RedBrambleback" | "RiftHerald" | "RiftHeraldMercenary" | "RiftScuttler" | "SiegeMinion" | "SuperMinion" | "Voidgrub" | "Voidmite";
 

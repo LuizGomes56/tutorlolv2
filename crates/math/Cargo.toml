@@ -25,6 +25,7 @@ wasm = [
     "serde",
     "dep:wasm-bindgen",
     "dep:serde-wasm-bindgen",
+    "dep:js-sys",
     "dep:serde_json",
 ]
 # Links `std`: yew does not support `no_std`. Every other feature builds without it
@@ -43,6 +44,7 @@ ts-rs = { workspace = true, optional = true }
 # Pinned: the `wasm-bindgen` CLI that writes the JavaScript must be this same version
 wasm-bindgen = { version = "=0.2.130", optional = true }
 serde-wasm-bindgen = { version = "0.6", optional = true }
+js-sys = { version = "0.3", optional = true }
 # Reads the realtime frames of `math::owned`, whose strings borrow the JSON text
 serde_json = { workspace = true, features = ["alloc"], optional = true }
 yew = { workspace = true, default-features = false, optional = true }

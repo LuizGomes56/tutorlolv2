@@ -28,6 +28,8 @@ pub const MAX_TABLE_BYTES: usize = 1 << 20;
 pub const SEETHING_STRIKE_ATTACKS: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum ComboError {
     /// The combo has more than [`MAX_COMBO_STEPS`] steps
     TooLong(usize),

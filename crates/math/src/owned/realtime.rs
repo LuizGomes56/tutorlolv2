@@ -3,31 +3,119 @@
 //! A [`crate::model::Realtime`] borrows the frame it was evaluated from, and the
 //! frame borrows its strings from the JSON text. [`Frame`] owns all three, so a
 //! frame is passed as the text of `https://127.0.0.1:2999/liveclientdata/allgamedata`
-use super::{from_js, model::Realtime};
+use super::error::Error;
+use super::{from_js, model::Realtime, to_js};
 use crate::{
     model::{self, ComboStep},
-    riot::{RealtimeEvent, RealtimeRequest, RiotEventKind},
+    riot::{RealtimeEvent, RealtimeRequest, RiotAllPlayers, RiotEventKind},
 };
-use alloc::{boxed::Box, rc::Rc, string::String, string::ToString};
+use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::ptr::NonNull;
 use wasm_bindgen::prelude::*;
 
-/// See [`crate::realtime::realtime`]
+/// See [`crate::realtime::realtime`]. `frame` is the text, the bytes or the
+/// parsed JSON of `https://127.0.0.1:2999/liveclientdata/allgamedata`
 #[wasm_bindgen(js_namespace = realtime)]
-pub fn realtime(frame: String) -> Result<Realtime, JsValue> {
-    Frame::new(frame, Box::default(), false).map(|frame| Realtime(Rc::new(frame)))
+pub fn realtime(
+    #[wasm_bindgen(unchecked_param_type = "string | Uint8Array | RiotRealtime")] frame: JsValue,
+) -> Result<Realtime, Error> {
+    RealtimeBuilder::new(frame)?.eval()
 }
 
-/// See [`crate::realtime::realtime_with_combo`]
+/// See [`crate::realtime::RealtimeBuilder`]. Each `with_` method takes the
+/// builder and returns a new one, so the builder it was called on can't be
+/// used again
 #[wasm_bindgen(js_namespace = realtime)]
-pub fn realtime_with_combo(
-    frame: String,
-    #[wasm_bindgen(unchecked_param_type = "ComboStep[]")] combo: JsValue,
+pub struct RealtimeBuilder {
+    text: String,
+    combo: Box<[ComboStep]>,
     consume_components: bool,
-) -> Result<Realtime, JsValue> {
-    let combo = from_js::<Box<[ComboStep]>>(combo)?;
+}
 
-    Frame::new(frame, combo, consume_components).map(|frame| Realtime(Rc::new(frame)))
+#[wasm_bindgen(js_class = RealtimeBuilder, js_namespace = realtime)]
+impl RealtimeBuilder {
+    /// `frame` is the text, the bytes or the parsed JSON of
+    /// `https://127.0.0.1:2999/liveclientdata/allgamedata`. Parsed JSON is
+    /// written back to text, which the frame borrows its strings from
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "string | Uint8Array | RiotRealtime")] frame: JsValue,
+    ) -> Result<RealtimeBuilder, Error> {
+        Ok(Self {
+            text: Self::text(frame)?,
+            combo: Box::default(),
+            consume_components: false,
+        })
+    }
+
+    /// See [`crate::realtime::RealtimeBuilder::with_combo`]
+    pub fn with_combo(
+        mut self,
+        #[wasm_bindgen(unchecked_param_type = "ComboStep[]")] combo: JsValue,
+    ) -> Result<RealtimeBuilder, Error> {
+        self.combo = from_js(combo)?;
+        Ok(self)
+    }
+
+    /// See [`crate::realtime::RealtimeBuilder::with_consume_components`]
+    pub fn with_consume_components(mut self, consume_components: bool) -> RealtimeBuilder {
+        self.consume_components = consume_components;
+        self
+    }
+
+    /// See [`crate::realtime::RealtimeBuilder::eval`]
+    pub fn eval(self) -> Result<Realtime, Error> {
+        Frame::new(self.text, self.combo, self.consume_components)
+            .map(|frame| Realtime(Rc::new(frame)))
+    }
+}
+
+impl RealtimeBuilder {
+    fn text(frame: JsValue) -> Result<String, Error> {
+        use wasm_bindgen::JsCast;
+
+        if let Some(text) = frame.as_string() {
+            return Ok(text);
+        }
+
+        if let Some(bytes) = frame.dyn_ref::<js_sys::Uint8Array>() {
+            return String::from_utf8(bytes.to_vec()).map_err(Error::invalid_frame);
+        }
+
+        match frame.is_object() {
+            true => js_sys::JSON::stringify(&frame)
+                .map(String::from)
+                .map_err(|_| Error::invalid_frame("the frame can't be written as JSON")),
+            false => Err(Error::invalid_frame(
+                "a frame is a string, a Uint8Array or an object",
+            )),
+        }
+    }
+}
+
+/// See [`crate::realtime::get_dragons`]. `events` and `players` are the fields
+/// of a frame, `frame.events.Events` and `frame.allPlayers`
+#[wasm_bindgen(js_namespace = realtime, unchecked_return_type = "Dragons")]
+pub fn get_dragons(
+    #[wasm_bindgen(unchecked_param_type = "RealtimeEvent[]")] events: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "RiotAllPlayers[]")] players: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Team")] team: JsValue,
+) -> Result<JsValue, Error> {
+    // Both borrow their strings, which a JavaScript value can't lend, so they
+    // are read from their JSON text, as a frame is
+    let events = RealtimeBuilder::text(events)?;
+    let players = RealtimeBuilder::text(players)?;
+    let events =
+        serde_json::from_str::<Vec<RealtimeEvent>>(&events).map_err(Error::invalid_input)?;
+
+    let players =
+        serde_json::from_str::<Vec<RiotAllPlayers>>(&players).map_err(Error::invalid_input)?;
+
+    to_js(&crate::realtime::get_dragons(
+        &events,
+        &players,
+        from_js(team)?,
+    ))
 }
 
 /// A realtime result with the frame and text it borrows. Fields drop in order,
@@ -39,17 +127,13 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    fn new(
-        text: String,
-        combo: Box<[ComboStep]>,
-        consume_components: bool,
-    ) -> Result<Self, JsValue> {
+    fn new(text: String, combo: Box<[ComboStep]>, consume_components: bool) -> Result<Self, Error> {
         let text = Owned::new(text.into_boxed_str());
         // SAFETY: the text is only freed when `Frame` drops, after everything
         // that borrows it, and it is never written
         let source: &'static str = unsafe { text.0.as_ref() };
 
-        let frame = serde_json::from_str(source).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let frame = serde_json::from_str(source).map_err(Error::invalid_frame)?;
         let request = Owned::new(Box::new(RealtimeRequest {
             frame,
             combo,
@@ -58,9 +142,7 @@ impl Frame {
 
         // SAFETY: as `source`, the request is freed after `realtime`
         let request_ref: &'static RealtimeRequest<'static> = unsafe { request.0.as_ref() };
-        let realtime = request_ref
-            .eval()
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let realtime = request_ref.eval()?;
 
         Ok(Self {
             realtime,

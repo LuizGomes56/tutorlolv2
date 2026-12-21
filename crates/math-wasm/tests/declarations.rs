@@ -57,6 +57,12 @@ impl Declarations {
         declarations.visit::<RiotRealtime<'static>>();
         declarations.visit::<Realtime<'static>>();
         declarations.visit::<RiotEvent<'static>>();
+        declarations.visit::<math::owned::error::ErrorKind>();
+        declarations.visit::<math::model::Damages<'static>>();
+        declarations.visit::<math::model::MonsterGroup>();
+        declarations.visit::<math::model::DamageLayout>();
+        declarations.visit::<math::model::Dragons>();
+        declarations.visit::<math::model::Team>();
 
         HEADER.to_owned() + &declarations.declared.into_values().collect::<String>()
     }

@@ -15,7 +15,51 @@ The ids are classes too, with every method of their Rust type:
 outputs hold ids as their names, as `"Lux"`, which `.id` gives back.
 
 The root also exports every module, as `model.OutputGame`, and the types of
-the plain objects that cross between JavaScript and Rust.
+the plain objects that cross between JavaScript and Rust. An argument that
+takes an id also takes its class: `output.monster_view(Monster.of("Gromp"))`.
+
+## Loading
+
+The package is an ES module and runs in any JavaScript environment:
+
+- Node, Deno and Bun load the wasm at import: nothing to call
+- Browsers and bundlers (Vite, webpack, esbuild) call `await init()` once
+  before anything else. It fetches `pkg/math_wasm_bg.wasm`, or takes the
+  module, bytes or URL given to it
+
+`await init()` does nothing where the wasm is already loaded, so code that
+runs everywhere can always call it.
+
+## Builders
+
+```ts
+import { calculator, realtime } from "tutorlolv2-math";
+
+using game = new calculator.Calculator(input).with_combo(["Attack"]).calculate();
+using live = new realtime.RealtimeBuilder(frame)
+    .with_combo([{ Ability: "Q" }])
+    .with_consume_components(true)
+    .eval();
+```
+
+A realtime frame is its text, its bytes (`Uint8Array`) or its parsed JSON.
+Each `with_` method takes the builder and returns a new one, so the builder it
+was called on can't be used again.
+
+## Errors
+
+Everything throws a `MathError`, an `Error` whose `kind` is a tagged union, so
+errors are told apart without reading the message:
+
+```ts
+try {
+    builder.calculate_with_combo();
+} catch (error) {
+    if (error instanceof MathError && "Combo" in error.kind) {
+        console.log(error.kind.Combo); // { UnknownAbility: "Q8Max" }
+    }
+}
+```
 
 ## Building
 

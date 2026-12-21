@@ -15,3 +15,6 @@ export type DamageView = (typeof bindings.DamageView)["prototype"];
 
 export declare const ComboView: typeof bindings.ComboView;
 export type ComboView = (typeof bindings.ComboView)["prototype"];
+
+export declare const DamageTable: typeof bindings.DamageTable;
+export type DamageTable = (typeof bindings.DamageTable)["prototype"];
