@@ -26,6 +26,10 @@ pub struct AbilityLevels {
 impl AbilityLevels {
     pub const ABILITIES: [Key; 4] = [Key::Q, Key::W, Key::E, Key::R];
 
+    pub const fn new(q: u8, w: u8, e: u8, r: u8) -> Self {
+        Self { q, w, e, r }
+    }
+
     pub const fn default() -> Self {
         Self {
             q: 0,

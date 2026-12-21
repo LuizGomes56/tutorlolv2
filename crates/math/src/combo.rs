@@ -121,7 +121,7 @@ type Extras<'a> = (
 
 /// State of the fight that steps change, see [`ChampionId::after_step`]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FightState {
+pub(crate) struct FightState {
     /// The champion's `ctx.stacks`, which their formulas read
     pub stacks: f32,
     /// A counter a hook may keep beside `stacks`, as Kalista's spears
@@ -197,7 +197,7 @@ impl ChampionId {
     /// represents both the outward and returning hit; Vayne's E advances
     /// Silver Bolts, Vi's Q Denting Blows and Xin Zhao's W Determination
     /// without applying ordinary on-hits.
-    pub const fn ability_hits(self, id: AbilityId) -> u8 {
+    pub(crate) const fn ability_hits(self, id: AbilityId) -> u8 {
         match (self, id) {
             // Wind Becomes Lightning's slashes and thrust each add a stack
             (Self::Akshan, AbilityId::Q(AbilityName::Max))
@@ -269,7 +269,7 @@ impl ChampionId {
     /// The ability a basic attack against a marked target deals as a second
     /// strike, which applies on-hit effects again, as Viego's Blade of the
     /// Ruined King. Abilities mark the target in [`Self::after_step`]
-    pub const fn marked_strike(self) -> Option<AbilityId> {
+    pub(crate) const fn marked_strike(self) -> Option<AbilityId> {
         match self {
             Self::Viego => Some(AbilityId::Q(AbilityName::_2)),
             _ => None,
@@ -292,7 +292,7 @@ impl ChampionId {
     /// champions whose `ctx.stacks` count something in the current fight, see
     /// D17 of the combo spec. `damage` is what the step dealt, and `onhit` is
     /// whether it applied on-hit effects
-    pub const fn after_step(
+    pub(crate) const fn after_step(
         self,
         step: ComboStep,
         damage: f32,

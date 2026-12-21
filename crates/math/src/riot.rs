@@ -1097,4 +1097,14 @@ impl RiotRealtime<'_> {
     pub fn eval(&self) -> Result<Realtime<'_>, RealtimeError<'_>> {
         crate::realtime::realtime(self)
     }
+
+    /// Evaluates `combo` against every enemy, see
+    /// [`crate::realtime::realtime_with_combo`]
+    pub fn eval_with_combo(
+        &self,
+        combo: &[ComboStep],
+        consume_components: bool,
+    ) -> Result<Realtime<'_>, RealtimeError<'_>> {
+        crate::realtime::realtime_with_combo(self, combo, consume_components)
+    }
 }

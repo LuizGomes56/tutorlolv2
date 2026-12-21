@@ -49,8 +49,14 @@ pub mod yew;
 #[cfg(feature = "engine")]
 pub mod calculator;
 
+/// Internals of the calculation, public for the tests of this crate
 #[cfg(feature = "engine")]
+#[doc(hidden)]
 pub mod helpers;
+
+/// Rounds a damage as the game does
+#[cfg(feature = "engine")]
+pub use helpers::round;
 
 #[cfg(feature = "engine")]
 pub mod combo;

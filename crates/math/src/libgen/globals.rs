@@ -34,7 +34,7 @@ impl EntityId {
         matches!(self, EntityId::Item(_))
     }
 
-    pub const fn is_rune(&self) -> bool {
+    pub(crate) const fn is_rune(&self) -> bool {
         matches!(self, EntityId::Rune(_))
     }
 }
@@ -43,7 +43,7 @@ impl EntityId {
 pub type Closure = fn(&types::Ctx) -> f32;
 
 #[cfg(feature = "engine")]
-pub type AbilityBatch =
+pub(crate) type AbilityBatch =
     fn(&types::Ctx, crate::model::Modifiers, &mut crate::model::RangeDamage, &mut [i32]);
 
 #[derive(Clone, Copy, Debug)]
@@ -213,12 +213,14 @@ impl Stat {
         factor * (0.7025 + 0.0175 * factor)
     }
 
+    #[cfg(feature = "engine")]
     pub const fn base_stat(&self, level: u8) -> f32 {
         let growth_factor = Self::growth(level);
         Self::stat_growth(self.base, self.per_level, growth_factor)
     }
 
     /// Given the base stats and growth factors, return a number after applying the formula
+    #[cfg(feature = "engine")]
     pub const fn stat_growth(base: f32, per_level: f32, growth_factor: f32) -> f32 {
         base + per_level * growth_factor
     }

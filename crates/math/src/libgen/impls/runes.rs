@@ -18,7 +18,7 @@ impl RuneId {
 
     /// Position of this rune in [`Self::STACKED_IDS`], `None` if its formula does
     /// not read stacks
-    pub const fn stacked_index(&self) -> Option<usize> {
+    pub(crate) const fn stacked_index(&self) -> Option<usize> {
         let mut i = 0;
 
         while i < Self::L_STACKED {

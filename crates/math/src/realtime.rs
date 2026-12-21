@@ -116,6 +116,7 @@ pub fn realtime_with_combo<'a>(
 /// Same as [`realtime_with_combo`], simulating the purchase of `candidates` rather
 /// than the items commonly built by the player's champion, see
 /// [`ChampionId::siml_items`]. `None` keeps the champion's
+#[doc(hidden)]
 pub fn realtime_with_candidates<'a>(
     game: &'a RiotRealtime,
     combo: &[ComboStep],

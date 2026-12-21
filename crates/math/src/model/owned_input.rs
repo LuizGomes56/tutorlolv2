@@ -129,3 +129,117 @@ impl PreparedInputGame<'_> {
         }
     }
 }
+
+impl<T> OwnedInputMinData<T> {
+    /// A champion with no items and no stacks. Without stats, they are
+    /// inferred from the champion, its level and its items
+    pub fn new(champion_id: ChampionId, level: NonZeroU8) -> Self {
+        Self {
+            champion_id,
+            level,
+            ..Default::default()
+        }
+    }
+
+    pub fn with_items(mut self, items: impl Into<Box<[ItemId]>>) -> Self {
+        self.items = items.into();
+        self
+    }
+
+    /// Stacks of the items that keep them, see [`ValueException::pack_item_id`]
+    pub fn with_item_exceptions(mut self, exceptions: impl Into<Box<[ValueException]>>) -> Self {
+        self.item_exceptions = exceptions.into();
+        self
+    }
+
+    /// Stats as the game shows them, instead of inferring them
+    pub fn with_stats(mut self, stats: T) -> Self {
+        self.stats = Some(stats);
+        self
+    }
+
+    /// Stacks of the champion, as of Veigar or Nasus
+    pub fn with_stacks(mut self, stacks: u32) -> Self {
+        self.stacks = stacks;
+        self
+    }
+
+    pub fn with_mega_gnar(mut self, is_mega_gnar: bool) -> Self {
+        self.is_mega_gnar = is_mega_gnar;
+        self
+    }
+}
+
+impl OwnedInputGame {
+    /// A game of `champion_id` with no enemies yet, on Summoner's Rift
+    pub fn new(champion_id: ChampionId, level: NonZeroU8) -> Self {
+        Self {
+            active_player: OwnedInputActivePlayer {
+                data: OwnedInputMinData::new(champion_id, level),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    pub fn with_items(mut self, items: impl Into<Box<[ItemId]>>) -> Self {
+        self.active_player.data.items = items.into();
+        self
+    }
+
+    pub fn with_runes(mut self, runes: impl Into<Box<[RuneId]>>) -> Self {
+        self.active_player.runes = runes.into();
+        self
+    }
+
+    pub fn with_abilities(mut self, abilities: AbilityLevels) -> Self {
+        self.active_player.abilities = abilities;
+        self
+    }
+
+    /// Stats as the game shows them, instead of inferring them
+    pub fn with_stats(mut self, stats: PlayerStats) -> Self {
+        self.active_player.data.stats = Some(stats);
+        self
+    }
+
+    /// Adds an enemy, see [`OwnedInputMinData::new`]
+    pub fn with_enemy(mut self, enemy: OwnedInputMinData<EnemyStats>) -> Self {
+        let mut enemies = core::mem::take(&mut self.enemy_players).into_vec();
+        enemies.push(enemy);
+        self.enemy_players = enemies.into_boxed_slice();
+        self
+    }
+
+    pub fn with_dragons(mut self, dragons: Dragons) -> Self {
+        self.dragons = dragons;
+        self
+    }
+
+    pub fn with_map(mut self, game_map: GameMap) -> Self {
+        self.game_map = game_map;
+        self
+    }
+
+    /// Steps evaluated on every row, see [`crate::calculator::calculator_with_combo`]
+    pub fn with_combo(mut self, combo: impl Into<Box<[ComboStep]>>) -> Self {
+        self.combo = combo.into();
+        self
+    }
+
+    /// Damages against every monster and enemy, see [`crate::calculator::calculator`].
+    /// A combo it rejects is dropped
+    #[cfg(feature = "engine")]
+    pub fn calculate(&self) -> OutputGame {
+        crate::calculator::calculator(self.prepare().as_input())
+    }
+
+    /// As [`Self::calculate`], but a rejected combo is an error
+    #[cfg(feature = "engine")]
+    pub fn calculate_with_combo(&self) -> Result<OutputGame, crate::combo::ComboError> {
+        let prepared = self.prepare();
+        let input = prepared.as_input();
+
+        crate::calculator::calculator_with_combo(input, input.combo)
+    }
+}

@@ -12,7 +12,7 @@ use {
     crate::{
         ChampionId, ItemId, RuneId,
         bitset::{BitSetArray, sizeof_bitset},
-        libgen::{L_MSTR, L_TWRD, items},
+        libgen::{L_MSTR, L_TWRD},
     },
     alloc::boxed::Box,
     core::{num::NonZeroU8, str::FromStr},
@@ -22,6 +22,9 @@ use {
         DamageMultipliers, DamageType, GameMap, Position, TypeMetadata,
     },
 };
+
+#[cfg(feature = "engine")]
+use crate::libgen::items;
 
 #[cfg(feature = "engine")]
 use crate::libgen::Closure;
@@ -52,6 +55,7 @@ pub use views::*;
 /// the current champion is only known at runtime, but since the application knowns
 /// all the possible champion's data at compile-time, the length of both metadata
 /// and closures is known and lives forever, unlike the ones in variant [`DamageKind`]
+#[doc(hidden)]
 #[cfg(feature = "engine")]
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub struct StaticDamageKind<T: 'static> {
@@ -62,6 +66,7 @@ pub struct StaticDamageKind<T: 'static> {
 /// Runtime-known values that depend on how many damaging items or runes the
 /// current player has. Holds the metadata and closures of the given `T` parameter.
 /// See [`TypeMetadata`] and [`Closure`] for more details
+#[doc(hidden)]
 #[cfg(feature = "engine")]
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 pub struct DamageKind<T> {
@@ -271,6 +276,7 @@ pub struct EnemyState<'a> {
 /// Defines the state of the current player, that will be used
 /// to calculate the final necessary evaluation data of the enemy
 /// player. This struct should be the same used for all champions
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
@@ -299,6 +305,7 @@ pub struct SelfState {
 /// Holds the intermediary data of some enemy champion, including fields
 /// necessary to have a more precise calculation of the damage against this
 /// target. Each enemy champion should have their own instance of this struct
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
@@ -315,6 +322,7 @@ pub struct EnemyFullState {
     pub accept_negatives: bool,
 }
 
+#[doc(hidden)]
 #[cfg(feature = "engine")]
 #[derive(Clone, Debug)]
 pub struct DamageEvalData {
@@ -336,7 +344,8 @@ impl RuneStacks {
     pub const NONE: Self = Self([0.0; RuneId::L_STACKED]);
 
     /// Stacks given by the user, as rune exceptions
-    pub const fn from_exceptions(exceptions: &[ValueException]) -> Self {
+    #[cfg(feature = "engine")]
+    pub(crate) const fn from_exceptions(exceptions: &[ValueException]) -> Self {
         let mut result = Self::NONE;
         let mut i = 0;
 
@@ -628,7 +637,7 @@ impl ColumnFilter {
     }
 
     /// Whether `column` can happen, regardless of what the user hid
-    pub const fn can_happen(&self, column: Column) -> bool {
+    pub(crate) const fn can_happen(&self, column: Column) -> bool {
         match (column, self.crit_chance, self.ability_levels) {
             (Column::BasicAttack, Some(crit_chance), _) => crit_chance < Self::CERTAIN_CRIT_CHANCE,
             (Column::CriticalStrike, Some(crit_chance), _) => crit_chance > 0.0,
@@ -719,7 +728,7 @@ impl DamageLayout {
 
     /// Columns of the combo: one per step, then the total, the final health and
     /// the killing step. None without a combo
-    pub const fn combo_columns(&self) -> usize {
+    pub(crate) const fn combo_columns(&self) -> usize {
         match self.combo {
             0 => 0,
             steps => steps as usize + ComboRow::SUMMARY,
@@ -766,6 +775,7 @@ pub struct Damages<'a> {
 }
 
 /// Write view used while filling a row
+#[doc(hidden)]
 pub struct DamagesMut<'a> {
     pub attacks: &'a mut [i32; 4],
     pub abilities: &'a mut [i32],
@@ -777,7 +787,8 @@ pub struct DamagesMut<'a> {
 
 impl DamagesMut<'_> {
     /// Same semantics as `RangeDamage::inc_attr`, applied to the stored onhit pair
-    pub const fn inc_onhit(&mut self, attr: Attrs, damage: i32) {
+    #[cfg(feature = "engine")]
+    pub(crate) const fn inc_onhit(&mut self, attr: Attrs, damage: i32) {
         // Indexes 2 and 3 are constants reserved for onhit damage
         let mut onhit = RangeDamage {
             minimum_damage: self.attacks[2],
@@ -858,7 +869,8 @@ impl ValueException {
 
     /// Multiplier of the total stats from [`ItemId::Dragonheart`] and
     /// [`ItemId::DemonKingsCrown`], applied once every other stat is added
-    pub const fn total_stats_modifier(exceptions: &[Self]) -> f32 {
+    #[cfg(feature = "engine")]
+    pub(crate) const fn total_stats_modifier(exceptions: &[Self]) -> f32 {
         let mut modifier = 1.0;
         let mut i = 0;
 
@@ -904,19 +916,6 @@ impl ValueException {
     pub const fn pack_item_id(i: ItemId, v: u32) -> Self {
         let disc = (i as u32) & Self::DISC_LOW_MASK;
         Self((disc << Self::VAL_BITS) | Self::truncate_value(v))
-    }
-
-    pub const fn pack_items<const N: usize>(items: &[(ItemId, u32); N]) -> [Self; N] {
-        let mut result: [Self; N] = unsafe { core::mem::zeroed() };
-        let mut i = 0;
-
-        while i < N {
-            let (item_id, v) = items[i];
-            result[i] = Self::pack_item_id(item_id, v);
-            i += 1;
-        }
-
-        result
     }
 
     pub const fn pack_runes<const N: usize>(runes: &[(RuneId, u32); N]) -> [Self; N] {

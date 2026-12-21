@@ -6,6 +6,7 @@ use super::*;
 /// Arrays can back this view during constant evaluation; at runtime the same
 /// operations work on the slices owned by [`DamageTable`]. Contexts are shared
 /// across rows: attacker `r % attackers.len()` and target `r / attackers.len()`.
+#[doc(hidden)]
 #[derive(Debug)]
 pub struct DamageTableMut<'a> {
     layout: DamageLayout,
@@ -133,6 +134,7 @@ impl<'a> DamageTableMut<'a> {
         }
     }
 
+    #[doc(hidden)]
     pub const fn row_mut(&mut self, r: usize) -> DamagesMut<'_> {
         DamageTableMut {
             layout: self.layout,
@@ -226,6 +228,7 @@ impl DamageTable {
         DamageTableMut::read_row(self.layout, &self.values, r, self.ctx(r))
     }
 
+    #[doc(hidden)]
     pub const fn row_mut(&mut self, r: usize) -> DamagesMut<'_> {
         self.as_mut().into_row_mut(r)
     }

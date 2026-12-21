@@ -7,9 +7,7 @@ use {
         champions_code::{RECOMMENDED_ITEMS, RECOMMENDED_RUNES},
     },
     strum::{EnumCount, VariantArray},
-    types::{
-        AbilityId, AbilityName, AdaptiveType, AttackType, GameMap, MapMode, Position, TypeMetadata,
-    },
+    types::{AbilityId, AdaptiveType, AttackType, GameMap, MapMode, Position, TypeMetadata},
 };
 
 impl ChampionId {
@@ -126,20 +124,6 @@ impl ChampionId {
 
     pub const fn adaptive_type(&self) -> AdaptiveType {
         self.data().adaptive_type
-    }
-
-    pub const fn ability_ids<const N: usize>(&self) -> [AbilityId; N] {
-        let mut result = [AbilityId::P(AbilityName::Void); _];
-        let mut i = 0;
-
-        assert!(N == self.number_of_abilities());
-
-        while i < N {
-            result[i] = self.abilities()[i].kind;
-            i += 1;
-        }
-
-        result
     }
 
     pub const fn recommended_items(&self, position: Position) -> &'static [ItemId] {

@@ -28,7 +28,7 @@ use {
     },
 };
 
-pub const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId; N]) -> bool {
+pub(crate) const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId; N]) -> bool {
     let mut i = 0;
 
     while i < N {
@@ -43,7 +43,7 @@ pub const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId; N]) -
 }
 
 impl Modifiers {
-    pub const fn apply_item(&mut self, item: ItemId) {
+    pub(crate) const fn apply_item(&mut self, item: ItemId) {
         match item {
             ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
             ItemId::SpearOfShojin => {
@@ -56,7 +56,7 @@ impl Modifiers {
         }
     }
 
-    pub const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
+    pub(crate) const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
         match rune {
             RuneId::AxiomArcanist => self.abilities.r *= formulas::AXIOM_ARCANIST_BONUS_DAMAGE,
             RuneId::LastStand => {
@@ -305,7 +305,7 @@ impl WikiStats {
         }
     }
 
-    pub const fn mega_gnar_base_stats(&self, level: NonZeroU8) -> BasicStats {
+    pub(crate) const fn mega_gnar_base_stats(&self, level: NonZeroU8) -> BasicStats {
         use champions::gnar::*;
 
         let mut gnar_stats = *self;
@@ -373,7 +373,7 @@ impl ChampionId {
     }
 
     /// Mega Gnar uses melee item and rune effects; other forms use cached data.
-    pub const fn effective_attack_type(self, is_mega_gnar: bool) -> AttackType {
+    pub(crate) const fn effective_attack_type(self, is_mega_gnar: bool) -> AttackType {
         if matches!(self, ChampionId::Gnar) && is_mega_gnar {
             core::hint::cold_path();
             AttackType::Melee
@@ -388,7 +388,7 @@ impl ChampionId {
 
     /// Base stats of the level on `game_map`, whose mode may change them
     #[inline(always)]
-    pub const fn base_stats_on(
+    pub(crate) const fn base_stats_on(
         &self,
         level: NonZeroU8,
         is_mega_gnar: bool,
@@ -471,7 +471,7 @@ impl ChampionId {
         stats
     }
 
-    pub const fn map_damage_modifier(&self, enemy_id: &Self, game_map: GameMap) -> f32 {
+    pub(crate) const fn map_damage_modifier(&self, enemy_id: &Self, game_map: GameMap) -> f32 {
         let WikiModifiers {
             ofa,
             usb,
@@ -1024,7 +1024,7 @@ impl SelfState {
 
     /// Part of [`Ctx`] that comes from this state, the same against every target.
     /// `game_map` selects the closures that a game mode changes
-    pub const fn ctx_attacker(&self, game_map: GameMap) -> CtxAttacker {
+    pub(crate) const fn ctx_attacker(&self, game_map: GameMap) -> CtxAttacker {
         let SelfState {
             stacks,
             bonus_move_speed,
@@ -1408,7 +1408,7 @@ impl SelfState {
 }
 
 impl EnemyFullState {
-    pub const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
+    pub(crate) const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
         self.armor_values = ResistValue::new(
             shred.armor_penetration_percent,
             shred.armor_penetration_flat,
@@ -1495,7 +1495,7 @@ impl EnemyFullState {
     }
 
     /// Part of [`Ctx`] that comes from this target, the same for every attacker state
-    pub const fn ctx_target(&self) -> CtxTarget {
+    pub(crate) const fn ctx_target(&self) -> CtxTarget {
         let EnemyFullState {
             current_stats:
                 EnemyStats {
@@ -1530,7 +1530,11 @@ impl EnemyFullState {
 impl Modifiers {
     /// Inserts ability modifier buffs or debuffs for each individual ability, based on their
     /// letter discriminant: `P`, `Q`, `W`, `E`, `R`.
-    pub const fn ability_id_mod(&self, ability_id: AbilityId, damage_type: DamageType) -> f32 {
+    pub(crate) const fn ability_id_mod(
+        &self,
+        ability_id: AbilityId,
+        damage_type: DamageType,
+    ) -> f32 {
         let Modifiers { damages, abilities } = self;
 
         damages.modifier(damage_type) * abilities.modifier(ability_id)
@@ -1693,7 +1697,7 @@ impl DamageTable {
 
     /// [`Self::fill_monster_damages`], filling each monster's row with `fill_row`,
     /// which also receives the monster's state, as a combo reads it
-    pub fn fill_monster_damages_with(
+    pub(crate) fn fill_monster_damages_with(
         &mut self,
         self_state: &SelfState,
         shred: ResistShred,

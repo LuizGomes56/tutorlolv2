@@ -457,7 +457,7 @@ impl PlayerStats {
         }
     }
 
-    pub const fn assign_item_exceptions(
+    pub(crate) const fn assign_item_exceptions(
         &mut self,
         exceptions: &[ValueException],
         attack_type: AttackType,
@@ -521,23 +521,7 @@ impl PlayerStats {
         }
     }
 
-    pub const fn assign_rune_exceptions(
-        &mut self,
-        exceptions: &[ValueException],
-        adaptive_force: &mut f32,
-        attack_type: AttackType,
-        level: NonZeroU8,
-    ) {
-        self.assign_rune_exceptions_on(
-            exceptions,
-            adaptive_force,
-            attack_type,
-            level,
-            GameMap::Unknown,
-        );
-    }
-
-    pub const fn assign_rune_exceptions_on(
+    pub(crate) const fn assign_rune_exceptions_on(
         &mut self,
         exceptions: &[ValueException],
         adaptive_force: &mut f32,
@@ -632,7 +616,7 @@ impl PlayerStats {
         }
     }
 
-    pub const fn assign_champion_exceptions(
+    pub(crate) const fn assign_champion_exceptions(
         &mut self,
         champion_id: ChampionId,
         ability_levels: AbilityLevels,
@@ -694,47 +678,6 @@ impl PlayerStats {
             }
             _ => {}
         };
-    }
-}
-
-pub struct ChampionExceptionData<'a> {
-    pub stats: &'a mut PlayerStats,
-    pub ability_levels: AbilityLevels,
-    pub stacks: u32,
-}
-
-impl ChampionExceptionData<'_> {
-    /// Receives basic information about the current player ability levels and its identifier,
-    /// and modifies the current stats based on the number of stacks. Note that depending on the
-    /// value of the enum [`ChampionId`], this function might do nothing
-    pub const fn assign(self, champion_id: ChampionId) {
-        let ChampionExceptionData {
-            stats,
-            ability_levels,
-            stacks,
-        } = self;
-
-        stats.assign_champion_exceptions(champion_id, ability_levels, stacks);
-    }
-}
-
-pub struct RuneExceptionData<'a> {
-    pub adaptive_force: &'a mut f32,
-    pub stats: &'a mut PlayerStats,
-    pub attack_type: AttackType,
-    pub level: NonZeroU8,
-}
-
-impl RuneExceptionData<'_> {
-    pub const fn assign_rune_exceptions(self, exceptions: &[ValueException]) {
-        let Self {
-            adaptive_force,
-            stats,
-            attack_type,
-            level,
-        } = self;
-
-        stats.assign_rune_exceptions(exceptions, adaptive_force, attack_type, level);
     }
 }
 
@@ -963,6 +906,7 @@ pub fn calculator_with_combo(
 
 /// Map of the game and the current player's champion, which together select
 /// the damage modifier against each enemy and the stats the map grants them
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EnemyMap<'a> {
     pub champion_id: ChampionId,
@@ -974,6 +918,7 @@ pub struct EnemyMap<'a> {
 }
 
 impl DamageTable {
+    #[doc(hidden)]
     #[allow(clippy::too_many_arguments)]
     pub fn calculator_enemies(
         &mut self,
@@ -1002,6 +947,7 @@ impl DamageTable {
 
 impl DamageTable {
     /// Specialize row dispatch once at the call site; the public wrapper retains legacy evaluation.
+    #[doc(hidden)]
     #[allow(clippy::too_many_arguments)]
     pub fn calculator_enemies_with(
         &mut self,
