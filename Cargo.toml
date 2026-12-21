@@ -9,6 +9,7 @@ members = [
   "crates/build",
   "crates/codec",
   "crates/math",
+  "crates/math-wasm",
   "crates/perf",
   "crates/perf/runner",
   "crates/protocol",

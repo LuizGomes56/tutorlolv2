@@ -1,0 +1,13 @@
+[package]
+name = "math-wasm"
+version = "0.1.0"
+edition.workspace = true
+description = "The wasm module of `math::owned`, for the npm package"
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+math = { workspace = true, features = ["wasm"] }

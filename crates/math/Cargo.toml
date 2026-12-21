@@ -17,6 +17,8 @@ client-data = []
 engine = []
 # Highlighted formula docs in any `codec::Markup`. Does not require yew.
 formula-docs = ["dep:codec"]
+# The owned, JavaScript-friendly API of `math::owned`, exported with wasm-bindgen
+wasm = ["engine", "serde", "dep:wasm-bindgen", "dep:serde-wasm-bindgen"]
 # Links `std`: yew does not support `no_std`. Every other feature builds without it
 yew = ["dep:yew", "client-data", "types/dev", "types/yew"]
 
@@ -29,6 +31,9 @@ pastey = { workspace = true }
 serde = { workspace = true, default-features = false, features = ["alloc", "derive"], optional = true }
 strum = { workspace = true, default-features = false, features = ["derive"] }
 types = { workspace = true, default-features = false }
+# Pinned: the `wasm-bindgen` CLI that writes the JavaScript must be this same version
+wasm-bindgen = { version = "=0.2.130", optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
 yew = { workspace = true, default-features = false, optional = true }
 
 [dev-dependencies]

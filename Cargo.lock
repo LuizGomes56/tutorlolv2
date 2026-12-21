@@ -5304,10 +5304,19 @@ dependencies = [
  "hashify",
  "pastey 0.2.3",
  "serde",
+ "serde-wasm-bindgen",
  "serde_json",
  "strum 0.28.0",
  "types",
+ "wasm-bindgen",
  "yew",
+]
+
+[[package]]
+name = "math-wasm"
+version = "0.1.0"
+dependencies = [
+ "math",
 ]
 
 [[package]]
