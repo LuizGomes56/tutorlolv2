@@ -1,6 +1,6 @@
 {
     "name": "tutorlolv2-math",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "private": true,
     "description": "League of Legends damage calculations, compiled from the Rust crate `math` to WebAssembly",
     "license": "MIT",
