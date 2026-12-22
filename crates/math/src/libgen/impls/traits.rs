@@ -112,16 +112,6 @@ where
     fn debug(&self) -> &'static str;
 
     #[cfg(feature = "formula-docs")]
-    fn render_generator(&self) -> Option<alloc::string::String> {
-        crate::formula_docs::GENERATOR_RENDERER.render(*self)
-    }
-
-    #[cfg(feature = "formula-docs")]
-    fn render_generator_markup<M: codec::Markup>(&self) -> Option<M> {
-        crate::formula_docs::GENERATOR_RENDERER.render_markup(*self)
-    }
-
-    #[cfg(feature = "formula-docs")]
     fn render_global(&self) -> crate::formula_docs::MayFail<alloc::string::String> {
         match self.entity() {
             EntityId::Champion(v) => v.render_global(),

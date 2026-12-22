@@ -259,7 +259,7 @@ impl Champion {
 }
 
 impl Champion {
-    fn unknown_ability(&self, ability: types::AbilityId) -> Error {
+    pub(super) fn unknown_ability(&self, ability: types::AbilityId) -> Error {
         Error::new(
             ErrorKind::UnknownAbility {
                 champion: self.0,

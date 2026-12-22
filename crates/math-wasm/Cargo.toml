@@ -12,8 +12,12 @@ crate-type = ["cdylib"]
 [dependencies]
 math = { workspace = true, features = ["wasm"] }
 
+[features]
+# The formulas as text, for `tutorlolv2-math/debug`
+formula-docs = ["math/formula-docs"]
+
 [dev-dependencies]
 # Writes the TypeScript interfaces of `math::owned`, see tests/declarations.rs
-math = { workspace = true, features = ["ts"] }
+math = { workspace = true, features = ["ts", "formula-docs"] }
 ts-rs = { workspace = true }
 strum = { workspace = true }

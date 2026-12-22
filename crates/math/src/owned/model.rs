@@ -391,6 +391,13 @@ impl DamageTable {
         to_js(&self.checked(r).map(|r| self.get().ctx(r)))
     }
 
+    /// See [`crate::model::DamageTable::modifiers`]: each damage of row `r` is
+    /// its formula at `ctx(r)` times these. `undefined` past the last row
+    #[wasm_bindgen(unchecked_return_type = "Modifiers | undefined")]
+    pub fn modifiers(&self, r: usize) -> Result<JsValue, Error> {
+        to_js(&self.checked(r).map(|r| self.get().modifiers(r)))
+    }
+
     /// See [`crate::model::DamageTable::monster_groups`]
     #[wasm_bindgen(unchecked_return_type = "MonsterGroup[]")]
     pub fn monster_groups(&self) -> Result<JsValue, Error> {

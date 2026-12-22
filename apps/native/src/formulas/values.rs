@@ -18,7 +18,6 @@ pub struct ValueFormulas<T: Entry + ValueId> {
     selector: Entity<Selector<T>>,
     global: Highlighted,
     function: Highlighted,
-    generator: Option<Highlighted>,
     _selected: Subscription,
 }
 
@@ -45,7 +44,6 @@ impl<T: Entry + ValueId> ValueFormulas<T> {
             selector,
             global: Highlighted::plain(""),
             function: Highlighted::plain(""),
-            generator: None,
             _selected: selected,
         };
 
@@ -56,21 +54,11 @@ impl<T: Entry + ValueId> ValueFormulas<T> {
     fn show(&mut self, value: T) {
         self.global = value.render_global_markup::<Spans>().into();
         self.function = value.render_fn_markup::<Spans>().into();
-        self.generator = value
-            .render_generator_markup::<Spans>()
-            .map(|spans| Highlighted::new(&spans));
     }
 }
 
 impl<T: Entry + ValueId> Render for ValueFormulas<T> {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let generator = self.generator.clone().map(|generator| {
-            [
-                h2("Implementation").into_any_element(),
-                Code(generator).into_any_element(),
-            ]
-        });
-
         section()
             .child(h2(self.title))
             .child(paragraph(
@@ -80,6 +68,5 @@ impl<T: Entry + ValueId> Render for ValueFormulas<T> {
             .child(h2("Source code definition"))
             .child(Code(self.global.clone()))
             .child(Code(self.function.clone()))
-            .children(generator.into_iter().flatten())
     }
 }

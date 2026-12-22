@@ -85,13 +85,9 @@ fn render_page<T: CastId>(
     let title = id.name().replace('&', "&amp;").replace('<', "&lt;");
     let definition = section("Definition", &id.render_global()?);
     let formulas = section("Formulas", &functions(id)?);
-    let generator = id
-        .render_generator()
-        .map(|code| section("Generator", &code))
-        .unwrap_or_default();
 
     Ok(format!(
-        r#"<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{title}</title><style>{CSS}{PAGE_CSS}</style></head><body><h1>{title}</h1>{definition}{formulas}{generator}</body></html>"#
+        r#"<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{title}</title><style>{CSS}{PAGE_CSS}</style></head><body><h1>{title}</h1>{definition}{formulas}</body></html>"#
     ))
 }
 

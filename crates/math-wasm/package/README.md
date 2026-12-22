@@ -64,6 +64,29 @@ checks the ability of a champion it knows: `Champion.of("Kayn").eval("Q", {})`
 is a type error, as Kayn has `QMin` and `QMax`. The other formulas of the
 calculator, such as `tower_damage`, are in `model.formulas`.
 
+## Formulas as text
+
+The formulas as text come in a second build, `tutorlolv2-math/debug`, which
+adds about 130 KB of wasm. It exports everything the default build does, with
+`formula` on `Champion`, `Item` and `Rune`. Don't mix classes from both builds.
+
+```ts
+import { Champion, ctx_variables } from "tutorlolv2-math/debug";
+
+const source = Champion.of("Akali").formula("Q");
+// (() => { switch (ctx.map) { case "Arena": return 70 + 30 * (ctx.q_level - 1); … } })()
+//     + 0.65 * ctx.attack_damage + …
+
+Champion.of("Akali").formula("Q", { language: "Rust" }); // match map { … }, as the apps show it
+Champion.of("Akali").formula("Q", { html: true }); // <span class="C4">switch</span> …
+```
+
+A formula in JavaScript is an expression over `ctx`, an object of every
+variable, as `ctx_variables(ctx)` gives it. It calls the formulas it refers to
+as `ludens_echo.melee_min(ctx)`, named as the generated Rust functions are. In a
+`switch (true)`, the last case is also the `default`, as the Rust `match` it
+comes from covers every value.
+
 ## Errors
 
 Everything throws a `MathError`, an `Error` whose `kind` is a tagged union, so
@@ -87,7 +110,9 @@ dependency:
 
 ```sh
 npm install
-npm run build   # cargo with the `wasm` profile, wasm-bindgen, then wasm-opt -O4
+npm run build   # both builds: cargo with the `wasm` profile, wasm-bindgen, then wasm-opt -O4
+npm run build:release   # only `pkg/`, the default build
+npm run build:debug     # only `pkg-debug/` and `debug/`, with `formula-docs`
 ```
 
 Results and views are classes holding WebAssembly memory: free them with

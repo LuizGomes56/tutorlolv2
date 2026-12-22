@@ -38,10 +38,6 @@ where
             <H2 text={"Source code definition"} />
             <Code fragment={value.render_global().unwrap()} />
             <Code fragment={value.render_fn().unwrap()} />
-            if let Some(fragment) = value.render_generator() {
-                <H2 text={"Implementation"} />
-                <Code {fragment} />
-            }
         </div>
     }
 }

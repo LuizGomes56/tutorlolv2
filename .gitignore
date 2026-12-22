@@ -34,3 +34,4 @@ typescript/
 /.zed/
 /bundles/
 !/crates/math-wasm/package/*.js
+!/crates/math-wasm/package/scripts/*.js

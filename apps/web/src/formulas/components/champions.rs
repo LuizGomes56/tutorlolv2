@@ -118,8 +118,6 @@ pub fn ChampionFormulas() -> Html {
             for meta in champion.metadata() {
                 <Code fragment={champion.render_fn(meta.kind).unwrap()} />
             }
-            <H2 text={"Champion generator implementation"} />
-            <Code fragment={champion.render_generator().unwrap()} />
         </div>
     }
 }

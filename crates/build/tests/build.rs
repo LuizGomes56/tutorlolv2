@@ -125,14 +125,6 @@ fn exporting_an_unknown_entity_returns_an_error() {
     assert!(parser.run("UnknownRune").is_err());
 }
 
-#[test]
-fn generator_documentation_preserves_braces_in_strings_and_comments() {
-    let source = r##"impl Generator for Test { fn generate(&mut self) { let text = "}"; /* } */ do_something(); } }"##;
-    let parsed =
-        build::scripts::batch::generator_impl(&format!("use super::*;\n{source}")).unwrap();
-    assert_eq!(parsed, source);
-}
-
 struct TestDir(std::path::PathBuf);
 impl TestDir {
     fn new() -> Self {
@@ -182,25 +174,6 @@ fn numeric_rewriting_leaves_pattern_literals_integral() {
 }
 
 #[test]
-fn optional_generator_files_distinguish_absence_from_invalid_input() {
-    use build::scripts::batch::read_generator;
-    let dir = TestDir::new();
-    assert!(
-        read_generator(&dir.0, Tag::Items, "Example")
-            .unwrap()
-            .is_none()
-    );
-    let path = dir
-        .0
-        .join("crates/build/src/generators/impls/items/example.rs");
-    wiki::write(&path, "impl Generator for Example {").unwrap();
-    assert!(read_generator(&dir.0, Tag::Items, "Example").is_err());
-    std::fs::remove_file(&path).unwrap();
-    std::fs::create_dir(&path).unwrap();
-    assert!(read_generator(&dir.0, Tag::Items, "Example").is_err());
-}
-
-#[test]
 fn formatter_failures_are_errors() {
     let dir = TestDir::new();
     let path = dir.0.join("invalid.rs");
@@ -223,7 +196,6 @@ fn documentation_uses_explicit_indices_and_ignores_stale_files() {
         tag: Tag::Items,
         index: 1,
         variant: "Active".into(),
-        generator: None,
         formulas: vec![FormulaDoc {
             local: 2,
             function: "active_f2".into(),
@@ -274,7 +246,6 @@ fn formatting_recovers_the_complete_nested_match_expression() {
         tag: Tag::Champions,
         index: 0,
         variant: "Example".into(),
-        generator: None,
         formulas: vec![FormulaDoc {
             local: 0,
             function: "example_p".into(),
@@ -434,7 +405,6 @@ fn formatting_accepts_formulas_ending_in_line_comments() {
         tag: Tag::Items,
         index: 0,
         variant: "Example".into(),
-        generator: None,
         formulas: vec![FormulaDoc {
             local: 0,
             function: "example_f0".into(),
@@ -729,47 +699,6 @@ fn doc_sources_include_cold_map_arms() {
 }
 
 #[test]
-fn champion_documentation_reads_the_structured_generator_source() {
-    use build::scripts::batch::read_generator;
-    let dir = TestDir::new();
-    let active = dir
-        .0
-        .join("crates/build/src/generators/champions/example.rs");
-    let old = dir
-        .0
-        .join("crates/build/src/generators/impls/champions/example.rs");
-    let source =
-        "impl Generator for Example { fn generate(&mut self) { /* structured source */ } }";
-    wiki::write(active, source).unwrap();
-    wiki::write(
-        old,
-        "impl Generator for Example { fn generate(&mut self) { /* obsolete source */ } }",
-    )
-    .unwrap();
-    assert_eq!(
-        read_generator(&dir.0, Tag::Champions, "Example")
-            .unwrap()
-            .as_deref(),
-        Some(source)
-    );
-    for tag in [Tag::Items, Tag::Runes] {
-        let source = "impl Generator for Example { fn generate(&mut self) {} }";
-        wiki::write(
-            dir.0.join(format!(
-                "crates/build/src/generators/impls/{}/example.rs",
-                tag.as_ref()
-            )),
-            source,
-        )
-        .unwrap();
-        assert_eq!(
-            read_generator(&dir.0, tag, "Example").unwrap().as_deref(),
-            Some(source)
-        );
-    }
-}
-
-#[test]
 fn documentation_removes_only_unnecessary_grouping_before_packing() {
     use build::{
         BuildContext,
@@ -782,7 +711,6 @@ fn documentation_removes_only_unnecessary_grouping_before_packing() {
         tag: Tag::Champions,
         index: 0,
         variant: "Test".into(),
-        generator: None,
         formulas: vec![FormulaDoc {
             local: 0,
             function: "test".into(),
