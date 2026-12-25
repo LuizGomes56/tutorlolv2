@@ -69,8 +69,9 @@ impl core::error::Error for RealtimeError<'_> {}
 /// and deserialize them into [`RiotRealtime`] struct, and call this function afterwards
 /// to get the calculated data.
 ///
-/// This function takes about 100 micro-seconds to run with an average input for a game
-/// at the 20 minutes mark.
+/// The table has one row per enemy, with the items the player owns. The simulated
+/// purchases, a row each per enemy, have to be asked for, see
+/// [`RealtimeBuilder::with_purchases`]
 ///
 /// ## Example of usage with `livegame` or `serde` features
 /// ```rs
@@ -99,15 +100,17 @@ impl RealtimeRequest<'_> {
         RealtimeBuilder::new(&self.frame)
             .with_combo(&self.combo)
             .with_consume_components(self.consume_components)
+            .with_purchases(self.purchases)
             .eval()
     }
 }
 
-/// The options of [`realtime`]: starts as it, with no combo
+/// The options of [`realtime`]: starts as it, with no combo and no purchases
 ///
 /// ```rs
 /// let output = RealtimeBuilder::new(&game)
 ///     .with_combo(&[ComboStep::Attack])
+///     .with_purchases(true)
 ///     .with_consume_components(true)
 ///     .eval()?;
 /// ```
@@ -117,7 +120,16 @@ pub struct RealtimeBuilder<'a, 'c> {
     game: &'a RiotRealtime<'a>,
     combo: &'c [ComboStep],
     consume_components: bool,
-    candidates: Option<&'c [ItemId]>,
+    purchases: Purchases<'c>,
+}
+
+/// Items whose purchase is simulated against every enemy
+#[derive(Clone, Copy, Debug)]
+enum Purchases<'c> {
+    None,
+    /// The ones commonly built, see [`ChampionId::siml_items`]
+    Common,
+    These(&'c [ItemId]),
 }
 
 impl<'a, 'c> RealtimeBuilder<'a, 'c> {
@@ -126,7 +138,7 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
             game,
             combo: &[],
             consume_components: false,
-            candidates: None,
+            purchases: Purchases::None,
         }
     }
 
@@ -138,19 +150,31 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
         self
     }
 
+    /// Simulates the purchase of each item commonly built by the player's
+    /// champion, see [`ChampionId::siml_items`]. Each adds a row per enemy, and
+    /// they are in [`Realtime::siml_items`]. Off by default
+    pub const fn with_purchases(mut self, purchases: bool) -> Self {
+        self.purchases = match purchases {
+            true => Purchases::Common,
+            false => Purchases::None,
+        };
+        self
+    }
+
     /// Each simulated purchase consumes the owned items it builds from: their
     /// stats, passives and damage are gone from its rows, see
-    /// [`ItemId::consume_components`]
+    /// [`ItemId::consume_components`]. Does nothing without
+    /// [`Self::with_purchases`]
     pub const fn with_consume_components(mut self, consume_components: bool) -> Self {
         self.consume_components = consume_components;
         self
     }
 
-    /// Simulates the purchase of `candidates` rather than the items commonly
-    /// built by the player's champion, see [`ChampionId::siml_items`]
+    /// [`Self::with_purchases`], of `candidates` rather than the items commonly
+    /// built by the player's champion
     #[doc(hidden)]
     pub const fn with_candidates(mut self, candidates: &'c [ItemId]) -> Self {
-        self.candidates = Some(candidates);
+        self.purchases = Purchases::These(candidates);
         self
     }
 
@@ -160,7 +184,7 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
             self.game,
             self.combo,
             self.consume_components,
-            self.candidates,
+            self.purchases,
         )
     }
 }
@@ -169,7 +193,7 @@ fn eval<'a>(
     game: &'a RiotRealtime,
     combo: &[ComboStep],
     consume_components: bool,
-    candidates: Option<&[ItemId]>,
+    purchases: Purchases<'_>,
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
     let RiotRealtime {
         active_player:
@@ -269,9 +293,10 @@ fn eval<'a>(
         _ => current_player_position,
     };
 
-    let siml_items = match candidates {
-        Some(candidates) => Box::from(candidates),
-        None => current_player_champion_id.siml_items(siml_position),
+    let siml_items = match purchases {
+        Purchases::None => Box::default(),
+        Purchases::Common => current_player_champion_id.siml_items(siml_position),
+        Purchases::These(candidates) => Box::from(candidates),
     };
 
     let rows_per_enemy = 1 + siml_items.len();
@@ -433,7 +458,7 @@ fn eval<'a>(
     };
 
     let combo = combo_source.expand(combo).map_err(RealtimeError::Combo)?;
-    let layout = DamageLayout::new(&eval_data, true).with_combo(combo.len());
+    let layout = DamageLayout::new(&eval_data, !siml_items.is_empty()).with_combo(combo.len());
     let table_bytes = enemy_idx.len() * rows_per_enemy * layout.stride() * 4;
 
     if !combo.is_empty() && table_bytes > MAX_TABLE_BYTES {

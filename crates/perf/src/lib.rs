@@ -278,6 +278,7 @@ pub fn generate(
             dragons,
             game_map: GameMap::Unknown,
             combo: Box::default(),
+            monsters: true,
         });
     }
 
@@ -305,6 +306,8 @@ impl PreparedGame<'_> {
             dragons: self.dragons,
             game_map: GameMap::Unknown,
             combo: &[],
+            // The corpora predate the option, and are measured with every row
+            monsters: true,
         }
     }
 }

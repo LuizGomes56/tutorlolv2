@@ -12,8 +12,6 @@ use yew::prelude::*;
 pub struct StackTableProps<T: Victim + PartialEq + 'static> {
     pub enemies: Rc<[T]>,
     pub damages: Rc<DamageTable>,
-    #[prop_or_default]
-    pub row_offset: usize,
     #[prop_or(1)]
     pub row_stride: usize,
     pub stack: Stack,
@@ -37,7 +35,6 @@ pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -
         ref callback,
         ref enemies,
         ref damages,
-        row_offset,
         row_stride,
         ref stack,
         index,
@@ -71,12 +68,12 @@ pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -
                         }
 
                         let damages_table = &**damages;
-                        let damages = damages.row(row_offset + i * row_stride);
+                        let damages = damages.row(i * row_stride);
                         let enemy_id = enemy.champion_id();
                         let max_health = enemy.max_health();
 
                         // The engine's total when the result has a combo, see `ComboHandle`
-                        let combo = damages_table_combo(damages_table, row_offset + i * row_stride);
+                        let combo = damages_table_combo(damages_table, i * row_stride);
                         let total = combo.unwrap_or_else(|| stack
                             .iter()
                             .map(|entry| match entry.value {

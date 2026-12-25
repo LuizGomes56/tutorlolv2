@@ -19,7 +19,8 @@ fn builder_matches_the_struct() {
         .with_enemy(
             OwnedInputMinData::new(ChampionId::Ahri, level(17)).with_items([ItemId::Thornmail]),
         )
-        .with_combo([ComboStep::Attack]);
+        .with_combo([ComboStep::Attack])
+        .with_monsters(true);
 
     let whole = OwnedInputGame {
         active_player: OwnedInputActivePlayer {
@@ -52,6 +53,7 @@ fn builder_matches_the_struct() {
             },
         ]),
         combo: Box::new([ComboStep::Attack]),
+        monsters: true,
         ..Default::default()
     };
 

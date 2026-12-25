@@ -4,7 +4,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    ChampionId, ItemId, L_MSTR, L_TWRD, Monster, RuneId,
+    ChampionId, ItemId, L_TWRD, Monster, RuneId,
     calculator::calculator_with_combo,
     model::*,
     realtime::{RealtimeBuilder, realtime},
@@ -93,7 +93,7 @@ fn abilities_are_labeled_in_the_champion_order() {
 #[test]
 fn owned_items_and_runes_are_pairs() {
     let input = game();
-    let out = realtime(&input).unwrap();
+    let out = input.builder().with_purchases(true).eval().unwrap();
     let view = out.enemy_view(0).unwrap();
     let damages = out.enemy_damages(0);
 
@@ -115,7 +115,7 @@ fn owned_items_and_runes_are_pairs() {
 #[test]
 fn a_purchase_is_found_by_its_item() {
     let input = game();
-    let out = realtime(&input).unwrap();
+    let out = input.builder().with_purchases(true).eval().unwrap();
     let candidate = *out
         .siml_items
         .iter()
@@ -151,6 +151,7 @@ fn combo_steps_are_labeled() {
     let input = game();
     let out = RealtimeBuilder::new(&input)
         .with_combo(&[Attack; 40])
+        .with_purchases(true)
         .eval()
         .unwrap();
     let combo = out.enemy_combo(0).unwrap();
@@ -214,6 +215,7 @@ fn calculator_rows_are_found_by_monster() {
             level: NonZeroU8::new(18).unwrap(),
             ..Default::default()
         }])),
+        monsters: true,
         ..Default::default()
     };
     let out = calculator_with_combo(input, &[ComboStep::Attack; 3]).unwrap();
@@ -222,15 +224,18 @@ fn calculator_rows_are_found_by_monster() {
         .iter()
         .enumerate()
     {
-        assert_eq!(out.monster_view(monster).damages, out.monster_damages(m));
+        assert_eq!(
+            out.monster_view(monster).unwrap().damages,
+            out.monster_damages(m).unwrap()
+        );
         assert_eq!(
             out.monster_combo(monster).unwrap().row,
-            out.damages.combo(m).unwrap()
+            out.damages.combo(1 + m).unwrap()
         );
     }
 
     let garen = out.enemy_view(0).unwrap();
-    assert_eq!(garen.damages, out.damages.row(L_MSTR));
+    assert_eq!(garen.damages, out.damages.row(0));
     assert!(garen.item(OWNED).unwrap().minimum_damage > 0);
     assert_eq!(out.enemy_combo(0).unwrap().steps().count(), out.combo.len());
     assert!(out.enemy_view(1).is_none());
@@ -262,11 +267,13 @@ fn builder_options_reach_the_result() {
         frame: input.clone(),
         combo: combo.into(),
         consume_components: true,
+        purchases: true,
     };
     let consumed = input
         .builder()
         .with_combo(&combo)
         .with_consume_components(true)
+        .with_purchases(true)
         .eval();
     assert_eq!(request.eval(), consumed);
 }

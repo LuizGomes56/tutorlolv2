@@ -1,7 +1,7 @@
 use clap::Parser;
 use perf::{
     Result, Settings, fingerprint,
-    realtime::{RealtimeWorkload, generate_realtime, run_realtime},
+    realtime::{RealtimeWorkload, evaluate, generate_realtime, run_realtime},
 };
 use serde_json::json;
 use std::{
@@ -122,7 +122,7 @@ impl Args {
         let mut simulated_items = 0usize;
 
         for game in &workload.games {
-            let result = math::realtime::realtime(game).map_err(|error| error.to_string())?;
+            let result = evaluate(game).map_err(|error| error.to_string())?;
             simulated_items += result.siml_items.len();
             result_hash = result_hash.rotate_left(7) ^ fingerprint(&serde_json::to_vec(&result)?);
         }

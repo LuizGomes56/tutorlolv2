@@ -1670,9 +1670,12 @@ impl DamageTable {
         row
     }
 
+    /// Fills a row per monster, from `first_row` on. The rows before it must be
+    /// filled already, as a table is filled in order
     #[allow(clippy::too_many_arguments)]
     pub fn fill_monster_damages(
         &mut self,
+        first_row: usize,
         self_state: &SelfState,
         eval_data: &DamageEvalData,
         shred: ResistShred,
@@ -1682,21 +1685,24 @@ impl DamageTable {
         monster_level: u8,
     ) {
         self.fill_monster_damages_with(
+            first_row,
             self_state,
             shred,
             modifiers,
             game_map,
             monster_level,
-            |damages, i, ctx, _, modifiers| {
-                damages.fill_batch(i, ctx, eval_data, modifiers, batch);
+            |damages, r, ctx, _, modifiers| {
+                damages.fill_batch(r, ctx, eval_data, modifiers, batch);
             },
         );
     }
 
     /// [`Self::fill_monster_damages`], filling each monster's row with `fill_row`,
     /// which also receives the monster's state, as a combo reads it
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn fill_monster_damages_with(
         &mut self,
+        first_row: usize,
         self_state: &SelfState,
         shred: ResistShred,
         modifiers: Modifiers,
@@ -1715,7 +1721,7 @@ impl DamageTable {
             let ctx = self_state.ctx(&full_state, game_map);
             let modifiers = modifiers.against(&full_state, self_state.adaptive_type);
 
-            fill_row(self, i, ctx, &full_state, modifiers);
+            fill_row(self, first_row + i, ctx, &full_state, modifiers);
         }
     }
 

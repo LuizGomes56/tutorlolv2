@@ -21,6 +21,7 @@ fn game() -> OutputGame {
             ..Default::default()
         },
         enemy_players: &enemies,
+        monsters: true,
         ..Default::default()
     })
 }
@@ -46,7 +47,7 @@ fn values(game: &OutputGame, row: usize) -> Vec<i32> {
 #[test]
 fn monster_groups_hold_every_monster_once_in_order() {
     let game = game();
-    let groups = game.damages.monster_groups();
+    let groups = game.monster_groups();
     let monsters = groups
         .iter()
         .flat_map(|group| group.monsters.iter().copied())
@@ -59,21 +60,21 @@ fn monster_groups_hold_every_monster_once_in_order() {
 
     // Each group is shown by the row of its first monster
     for group in &groups {
-        assert_eq!(Monster::VARIANTS[group.row], group.monsters[0]);
+        assert_eq!(
+            Monster::VARIANTS[group.row - game.enemies.len()],
+            group.monsters[0]
+        );
     }
 }
 
 #[test]
 fn monster_groups_merge_only_equal_damages() {
     let game = game();
-    let groups = game.damages.monster_groups();
+    let groups = game.monster_groups();
 
     for group in &groups {
         for &monster in &group.monsters {
-            let row = Monster::VARIANTS
-                .iter()
-                .position(|&m| m == monster)
-                .unwrap();
+            let row = game.enemies.len() + monster as usize;
             assert_eq!(values(&game, row), values(&game, group.row), "{monster:?}");
         }
     }

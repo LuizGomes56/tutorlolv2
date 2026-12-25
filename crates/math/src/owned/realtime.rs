@@ -30,6 +30,7 @@ pub struct RealtimeBuilder {
     text: String,
     combo: Box<[ComboStep]>,
     consume_components: bool,
+    purchases: bool,
 }
 
 #[wasm_bindgen(js_class = RealtimeBuilder, js_namespace = realtime)]
@@ -45,6 +46,7 @@ impl RealtimeBuilder {
             text: Self::text(frame)?,
             combo: Box::default(),
             consume_components: false,
+            purchases: false,
         })
     }
 
@@ -63,10 +65,15 @@ impl RealtimeBuilder {
         self
     }
 
+    /// See [`crate::realtime::RealtimeBuilder::with_purchases`]
+    pub fn with_purchases(mut self, purchases: bool) -> RealtimeBuilder {
+        self.purchases = purchases;
+        self
+    }
+
     /// See [`crate::realtime::RealtimeBuilder::eval`]
     pub fn eval(self) -> Result<Realtime, Error> {
-        Frame::new(self.text, self.combo, self.consume_components)
-            .map(|frame| Realtime(Rc::new(frame)))
+        Frame::new(self).map(|frame| Realtime(Rc::new(frame)))
     }
 }
 
@@ -127,7 +134,14 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    fn new(text: String, combo: Box<[ComboStep]>, consume_components: bool) -> Result<Self, Error> {
+    fn new(builder: RealtimeBuilder) -> Result<Self, Error> {
+        let RealtimeBuilder {
+            text,
+            combo,
+            consume_components,
+            purchases,
+        } = builder;
+
         let text = Owned::new(text.into_boxed_str());
         // SAFETY: the text is only freed when `Frame` drops, after everything
         // that borrows it, and it is never written
@@ -138,6 +152,7 @@ impl Frame {
             frame,
             combo,
             consume_components,
+            purchases,
         }));
 
         // SAFETY: as `source`, the request is freed after `realtime`

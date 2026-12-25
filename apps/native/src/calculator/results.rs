@@ -24,7 +24,7 @@ use gpui::{
     Render, StyleRefinement, Styled, Subscription, Window, div, prelude::*, px, rgb,
 };
 use math::{
-    CtxVar, L_MSTR,
+    CtxVar,
     model::{AbilityLevels, ColumnFilter, Damages, OutputGame},
 };
 use std::rc::Rc;
@@ -78,7 +78,7 @@ impl DamageTables {
         // Before the first result only the monster and turret placeholders are shown.
         match &self.game {
             Some(game) => {
-                let monsters = table(game.damages.monster_groups().len());
+                let monsters = table(game.monster_groups().len());
                 px(table(game.enemies.len()) + monsters + turrets + 2.0 * GAP)
             }
             None => px(table(MONSTER_PLACEHOLDER_ROWS) + turrets + GAP),
@@ -110,7 +110,7 @@ impl DamageTables {
         );
         let hidden = HiddenColumns::count(cx);
         let enemy_rows = (0..game.enemies.len())
-            .map(|i| damages.row(L_MSTR + i))
+            .map(|i| damages.row(i))
             .collect::<Vec<Damages<'_>>>();
 
         let mut enemy_columns = damage_columns(
@@ -154,7 +154,7 @@ impl DamageTables {
         );
 
         // Monsters whose damages are all the same share one row
-        let monster_groups = damages.monster_groups();
+        let monster_groups = game.monster_groups();
         let monster_rows = monster_groups
             .iter()
             .map(|group| damages.row(group.row))

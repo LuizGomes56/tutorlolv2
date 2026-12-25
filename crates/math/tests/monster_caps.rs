@@ -40,6 +40,7 @@ fn output(items: &'static [ItemId], game_map: GameMap) -> OutputGame {
         }],
         combo: &[ComboStep::Attack; 2],
         game_map,
+        monsters: true,
         ..Default::default()
     })
 }
@@ -55,7 +56,8 @@ fn assert_damages(
     let output = output(Box::leak(Box::new([item_id])), game_map);
 
     for r in 0..=L_MSTR {
-        let monster = Monster::VARIANTS.get(r).copied();
+        // The enemy's row comes first
+        let monster = r.checked_sub(1).map(|m| Monster::VARIANTS[m]);
         let ctx = output.damages.ctx(r);
         let modifier = output.damages.modifiers(r).damages.modifier(damage_type);
         let damages = output.damages.row(r).items;
@@ -138,10 +140,10 @@ fn combos_apply_the_caps_of_the_items_they_trigger() {
     let baron = Monster::BaronNashor;
     let modifier = output
         .damages
-        .modifiers(baron as usize)
+        .modifiers(1 + baron as usize)
         .damages
         .modifier(DamageType::Physical);
-    let attack = output.monster_view(baron).attacks().basic_attack;
+    let attack = output.monster_view(baron).unwrap().attacks().basic_attack;
     let steps = output.monster_combo(baron).unwrap().row.steps;
 
     // Baron's 9% is above 1000 damage on both attacks

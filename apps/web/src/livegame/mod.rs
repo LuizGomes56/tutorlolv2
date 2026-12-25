@@ -263,7 +263,7 @@ mod tests {
         let bytes = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/example.bincode"));
         let (input, _): (math::riot::RiotRealtime<'_>, _) =
             bincode::borrow_decode_from_slice(bytes, crate::utils::BINCODE_CONFIG).unwrap();
-        let output = math::realtime::realtime(&input).unwrap();
+        let output = input.builder().with_purchases(true).eval().unwrap();
         assert!(output.enemies.len() > 1);
         let game = Game::from(output.clone());
         let cloned = game.clone();

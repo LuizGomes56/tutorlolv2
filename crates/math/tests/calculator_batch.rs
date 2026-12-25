@@ -68,32 +68,9 @@ fn calculator_batch_matches_legacy_enemy_and_monster_rows() {
             ..ResistShred::default()
         };
         let layout = DamageLayout::new(&eval_data, false);
-        let mut legacy = DamageTable::zeroed(layout, L_MSTR + enemy_players.len(), 1);
+        let mut legacy = DamageTable::zeroed(layout, enemy_players.len() + L_MSTR, 1);
         let mut batched = legacy.clone();
-        let monster_level = 10;
-        for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
-            let full_state = EnemyState {
-                base_stats: monster.stats(monster_level),
-                target_kind: monster.kind(),
-                ..Default::default()
-            }
-            .full_state(shred);
-            legacy.fill(
-                i,
-                self_state.ctx(&full_state, GameMap::default()),
-                &eval_data,
-                modifiers.against(&full_state, self_state.adaptive_type),
-            );
-        }
-        batched.fill_monster_damages(
-            &self_state,
-            &eval_data,
-            shred,
-            modifiers,
-            champion.ability_batch,
-            GameMap::default(),
-            monster_level,
-        );
+        // The enemies' rows come first, and a table is filled in order
         let legacy_enemies = legacy.calculator_enemies(
             &enemy_players,
             &self_state,
@@ -114,6 +91,31 @@ fn calculator_batch_matches_legacy_enemy_and_monster_rows() {
             |damages, r, ctx, data, _, modifiers| {
                 damages.fill_batch(r, ctx, data, modifiers, champion.ability_batch);
             },
+        );
+        let monster_level = 10;
+        for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
+            let full_state = EnemyState {
+                base_stats: monster.stats(monster_level),
+                target_kind: monster.kind(),
+                ..Default::default()
+            }
+            .full_state(shred);
+            legacy.fill(
+                enemy_players.len() + i,
+                self_state.ctx(&full_state, GameMap::default()),
+                &eval_data,
+                modifiers.against(&full_state, self_state.adaptive_type),
+            );
+        }
+        batched.fill_monster_damages(
+            enemy_players.len(),
+            &self_state,
+            &eval_data,
+            shred,
+            modifiers,
+            champion.ability_batch,
+            GameMap::default(),
+            monster_level,
         );
         assert_eq!(legacy_enemies, batch_enemies, "{champion_id:?}");
         assert_eq!(legacy, batched, "{champion_id:?}");

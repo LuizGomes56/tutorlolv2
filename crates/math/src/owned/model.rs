@@ -10,7 +10,7 @@ use super::{
     realtime::{Frame, RiotEvent},
     to_js,
 };
-use crate::{ChampionId, ItemId, L_MSTR, Monster, model};
+use crate::{ChampionId, ItemId, Monster, model};
 use alloc::{rc::Rc, string::String, vec::Vec};
 use wasm_bindgen::prelude::*;
 
@@ -80,7 +80,9 @@ impl OutputGame {
 
     /// See [`crate::model::OutputGame::enemy_view`]
     pub fn enemy_view(&self, e: usize) -> Option<DamageView> {
-        (e < self.0.enemies.len()).then(|| self.view(L_MSTR + e))
+        self.0
+            .enemy_view(e)
+            .map(|_| DamageView(Row::Enemy(self.0.clone(), e)))
     }
 
     /// See [`crate::model::OutputGame::enemy_damages`]. `undefined` past the last enemy
@@ -89,8 +91,15 @@ impl OutputGame {
         to_js(&(e < self.0.enemies.len()).then(|| self.0.enemy_damages(e)))
     }
 
-    /// See [`crate::model::OutputGame::monster_damages`]
-    #[wasm_bindgen(unchecked_return_type = "Damages")]
+    /// See [`crate::model::OutputGame::monster_groups`]
+    #[wasm_bindgen(unchecked_return_type = "MonsterGroup[]")]
+    pub fn monster_groups(&self) -> Result<JsValue, Error> {
+        to_js(&self.0.monster_groups())
+    }
+
+    /// See [`crate::model::OutputGame::monster_damages`]. `undefined` without
+    /// `with_monsters`
+    #[wasm_bindgen(unchecked_return_type = "Damages | undefined")]
     pub fn monster_damages(
         &self,
         #[wasm_bindgen(unchecked_param_type = "MonsterId | Monster")] monster: JsValue,
@@ -102,17 +111,25 @@ impl OutputGame {
         )
     }
 
-    /// See [`crate::model::OutputGame::monster_view`]
+    /// See [`crate::model::OutputGame::monster_view`]. `undefined` without
+    /// `with_monsters`
     pub fn monster_view(
         &self,
         #[wasm_bindgen(unchecked_param_type = "MonsterId | Monster")] monster: JsValue,
-    ) -> Result<DamageView, Error> {
-        Ok(self.view(from_js_id::<Monster>(monster)? as usize))
+    ) -> Result<Option<DamageView>, Error> {
+        let monster = from_js_id::<Monster>(monster)?;
+
+        Ok(self
+            .0
+            .monster_view(monster)
+            .map(|_| DamageView(Row::Monster(self.0.clone(), monster))))
     }
 
     /// See [`crate::model::OutputGame::enemy_combo`]
     pub fn enemy_combo(&self, e: usize) -> Option<ComboView> {
-        self.0.enemy_combo(e).map(|_| self.combo_view(L_MSTR + e))
+        self.0
+            .enemy_combo(e)
+            .map(|_| ComboView(Row::Enemy(self.0.clone(), e)))
     }
 
     /// See [`crate::model::OutputGame::monster_combo`]
@@ -125,22 +142,12 @@ impl OutputGame {
         Ok(self
             .0
             .monster_combo(monster)
-            .map(|_| self.combo_view(monster as usize)))
+            .map(|_| ComboView(Row::Monster(self.0.clone(), monster))))
     }
 
     /// See [`crate::model::OutputGame::tower_damage`]
     pub fn tower_damage(&self, bulwark_stacks: usize) -> Option<i32> {
         self.0.tower_damage(bulwark_stacks)
-    }
-}
-
-impl OutputGame {
-    fn view(&self, row: usize) -> DamageView {
-        DamageView(Row::Game(self.0.clone(), row))
-    }
-
-    fn combo_view(&self, row: usize) -> ComboView {
-        ComboView(Row::Game(self.0.clone(), row))
     }
 }
 
@@ -397,18 +404,12 @@ impl DamageTable {
     pub fn modifiers(&self, r: usize) -> Result<JsValue, Error> {
         to_js(&self.checked(r).map(|r| self.get().modifiers(r)))
     }
-
-    /// See [`crate::model::DamageTable::monster_groups`]
-    #[wasm_bindgen(unchecked_return_type = "MonsterGroup[]")]
-    pub fn monster_groups(&self) -> Result<JsValue, Error> {
-        to_js(&self.get().monster_groups())
-    }
 }
 
 /// The row a view shows. Each is checked when its view is made
 enum Row {
-    /// Monsters first, then enemies, as in [`crate::model::DamageTable`]
-    Game(Rc<model::OutputGame>, usize),
+    Enemy(Rc<model::OutputGame>, usize),
+    Monster(Rc<model::OutputGame>, Monster),
     /// An enemy, and the simulated purchase if any
     Realtime(Rc<Frame>, usize, Option<ItemId>),
 }
@@ -420,10 +421,8 @@ pub struct DamageView(Row);
 impl DamageView {
     fn get(&self) -> model::DamageView<'_> {
         match self.0 {
-            Row::Game(ref game, row) => match row.checked_sub(L_MSTR) {
-                Some(e) => game.enemy_view(e),
-                None => Monster::from_repr(row as u8).map(|monster| game.monster_view(monster)),
-            },
+            Row::Enemy(ref game, e) => game.enemy_view(e),
+            Row::Monster(ref game, monster) => game.monster_view(monster),
             Row::Realtime(ref frame, e, None) => frame.get().enemy_view(e),
             Row::Realtime(ref frame, e, Some(item_id)) => frame.get().purchase_view(e, item_id),
         }
@@ -502,12 +501,8 @@ pub struct ComboView(Row);
 impl ComboView {
     fn get(&self) -> model::ComboView<'_> {
         match self.0 {
-            Row::Game(ref game, row) => match row.checked_sub(L_MSTR) {
-                Some(e) => game.enemy_combo(e),
-                None => {
-                    Monster::from_repr(row as u8).and_then(|monster| game.monster_combo(monster))
-                }
-            },
+            Row::Enemy(ref game, e) => game.enemy_combo(e),
+            Row::Monster(ref game, monster) => game.monster_combo(monster),
             Row::Realtime(ref frame, e, None) => frame.get().enemy_combo(e),
             Row::Realtime(ref frame, e, Some(item_id)) => frame.get().purchase_combo(e, item_id),
         }

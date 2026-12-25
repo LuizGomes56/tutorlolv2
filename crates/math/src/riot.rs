@@ -855,8 +855,7 @@ pub struct RiotRealtimeEvents<'a> {
     pub events: Box<[RealtimeEvent<'a>]>,
 }
 
-/// Struct holding all the useful information provided in Riot's API
-/// A realtime frame with the combo of the viewer, see
+/// A realtime frame with the combo of the viewer and what to evaluate, see
 /// [`crate::realtime::RealtimeBuilder`]
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -872,6 +871,10 @@ pub struct RealtimeRequest<'a> {
     /// [`crate::ItemId::consume_components`]
     #[cfg_attr(feature = "serde", serde(default))]
     pub consume_components: bool,
+    /// Simulates the items commonly built by the player's champion, see
+    /// [`crate::realtime::RealtimeBuilder::with_purchases`]
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub purchases: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]

@@ -323,6 +323,7 @@ fn game<'a>(
             ..Default::default()
         },
         enemy_players: enemies,
+        monsters: true,
         ..Default::default()
     }
 }

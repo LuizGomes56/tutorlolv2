@@ -693,8 +693,9 @@ impl PlayerStats {
 
 /// Receives data about some custom game, containing the minimum information about the
 /// current player and the enemy players, returning a new struct containing the calculated
-/// damages against several entities. This function is generally safe to use, but it assumes
-/// that the received struct [`InputGame`] is valid. There's no undefined behavior checks.
+/// damages against every enemy, and against every monster if [`InputGame::monsters`]. This
+/// function is generally safe to use, but it assumes that the received struct [`InputGame`]
+/// is valid. There's no undefined behavior checks.
 pub fn calculator(game: InputGame<'_>) -> OutputGame {
     // A rejected combo is dropped, so the damages still come out. Without one
     // there is nothing to reject
@@ -704,7 +705,7 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
 }
 
 /// Same as [`calculator`], and evaluates `combo` on every row of the table,
-/// monsters included, see [`crate::combo`]. The expanded steps are in
+/// those of the monsters included, see [`crate::combo`]. The expanded steps are in
 /// [`OutputGame::combo`] and each row's results in [`DamageTable::combo`]
 pub fn calculator_with_combo(
     game: InputGame<'_>,
@@ -733,6 +734,7 @@ pub fn calculator_with_combo(
         game_map,
         // The combo is the argument, which `calculator` takes from here
         combo: _,
+        monsters,
     } = game;
 
     let mut modifiers = const { Modifiers::default() };
@@ -833,7 +835,8 @@ pub fn calculator_with_combo(
 
     let combo = combo_source.expand(combo)?;
     let layout = DamageLayout::new(&eval_data, false).with_combo(combo.len());
-    let rows = L_MSTR + enemy_players.len();
+    // The enemies first, so that their rows are the same without the monsters
+    let rows = enemy_players.len() + if monsters { L_MSTR } else { 0 };
     let table_bytes = rows * layout.stride() * 4;
 
     if !combo.is_empty() && table_bytes > MAX_TABLE_BYTES {
@@ -869,17 +872,6 @@ pub fn calculator_with_combo(
         }
     };
 
-    damages.fill_monster_damages_with(
-        &self_state,
-        shred,
-        modifiers,
-        game_map,
-        Monster::level(
-            core::iter::once(level.get()).chain(enemy_players.iter().map(|e| e.level.get())),
-        ),
-        fill_row,
-    );
-
     let enemies = damages.calculator_enemies_with(
         enemy_players,
         &self_state,
@@ -895,6 +887,20 @@ pub fn calculator_with_combo(
         },
         |damages, r, ctx, _, state, modifiers| fill_row(damages, r, ctx, state, modifiers),
     );
+
+    if monsters {
+        damages.fill_monster_damages_with(
+            enemies.len(),
+            &self_state,
+            shred,
+            modifiers,
+            game_map,
+            Monster::level(
+                core::iter::once(level.get()).chain(enemy_players.iter().map(|e| e.level.get())),
+            ),
+            fill_row,
+        );
+    }
 
     Ok(OutputGame {
         current_player: OutputCurrentPlayer {
@@ -1040,7 +1046,7 @@ impl DamageTable {
                     ..modifiers
                 };
 
-                fill_row(self, L_MSTR + e, ctx, eval_data, &full_state, modifiers);
+                fill_row(self, e, ctx, eval_data, &full_state, modifiers);
 
                 OutputEnemy {
                     current_stats: full_state.current_stats,

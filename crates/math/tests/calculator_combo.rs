@@ -40,6 +40,7 @@ fn input(champion_id: ChampionId, items: &'static [ItemId]) -> InputGame<'static
             ..Default::default()
         },
         enemy_players: enemies(),
+        monsters: true,
         ..Default::default()
     }
 }
@@ -64,7 +65,7 @@ fn every_row_has_the_combo_and_its_total() {
     assert_eq!(&*output.combo, &[Attack; 3]);
 
     // Hyper procs on the third attack, against monsters and champions alike
-    for r in 0..L_MSTR + 2 {
+    for r in 0..2 + L_MSTR {
         let damages = output.damages.row(r);
         let combo = output.damages.combo(r).unwrap();
         let basic = damages.attacks.basic_attack;

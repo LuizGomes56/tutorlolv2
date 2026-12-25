@@ -5,8 +5,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    ChampionId, ItemId, RuneId, TypeMetadata, calculator::calculator, model::*, realtime::realtime,
-    riot::*, round,
+    ChampionId, ItemId, RuneId, TypeMetadata, calculator::calculator, model::*, riot::*, round,
 };
 
 /// Recomputes the ability, item and rune columns of row `r`. Returns how many
@@ -111,6 +110,7 @@ fn calculator_damages_are_their_formulas_times_the_modifiers() {
                 ..Default::default()
             },
         ])),
+        monsters: true,
         ..Default::default()
     };
     let out = calculator(input);
@@ -129,7 +129,7 @@ fn calculator_damages_are_their_formulas_times_the_modifiers() {
     assert!(checked > 50, "{checked} damages checked");
 
     // The modifiers carry the bonuses, not only the resists
-    let modifiers = out.damages.modifiers(out.damages.rows() - 1);
+    let modifiers = out.damages.modifiers(out.enemies.len() - 1);
     assert!(modifiers.damages.global_mod > 1.0);
     assert!(modifiers.abilities.r > modifiers.abilities.q);
 }
@@ -177,7 +177,7 @@ fn realtime_damages_are_their_formulas_times_the_modifiers() {
         ]),
         RiotRealtimeGameData::new(1800.0, 11),
     );
-    let out = realtime(&game).unwrap();
+    let out = game.builder().with_purchases(true).eval().unwrap();
     let rows_per_enemy = out.rows_per_enemy();
     let mut checked = 0;
 

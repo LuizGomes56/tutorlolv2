@@ -4,7 +4,7 @@
 #![cfg(feature = "engine")]
 
 use core::num::NonZeroU8;
-use math::{ChampionId, ItemId, model::AbilityLevels, realtime::realtime, riot::*};
+use math::{ChampionId, ItemId, model::AbilityLevels, riot::*};
 use strum::VariantArray;
 use types::Position;
 
@@ -52,7 +52,7 @@ fn simulated_items_are_damaging_recommendations() {
 #[test]
 fn the_player_position_picks_the_candidates() {
     let input = game("BOTTOM", 11);
-    let out = realtime(&input).unwrap();
+    let out = input.builder().with_purchases(true).eval().unwrap();
 
     assert_eq!(
         out.siml_items,
@@ -69,7 +69,12 @@ fn aram_uses_the_main_position() {
         let main = ChampionId::Ahri.main_position();
 
         assert_eq!(
-            realtime(&input).unwrap().siml_items,
+            input
+                .builder()
+                .with_purchases(true)
+                .eval()
+                .unwrap()
+                .siml_items,
             ChampionId::Ahri.siml_items(main)
         );
     }
@@ -102,7 +107,7 @@ fn gold_efficiency_values_stats_against_the_price() {
 #[test]
 fn the_item_ranking_is_sorted_by_score() {
     let input = game("MIDDLE", 11);
-    let out = realtime(&input).unwrap();
+    let out = input.builder().with_purchases(true).eval().unwrap();
     let ranking = out.item_ranking(0);
 
     assert_eq!(ranking.len(), out.siml_items.len());

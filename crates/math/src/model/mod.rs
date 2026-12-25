@@ -12,7 +12,7 @@ use {
     crate::{
         ChampionId, ItemId, RuneId,
         bitset::{BitSetArray, sizeof_bitset},
-        libgen::{L_MSTR, L_TWRD},
+        libgen::L_TWRD,
     },
     alloc::boxed::Box,
     core::{num::NonZeroU8, str::FromStr},
@@ -980,6 +980,8 @@ pub struct InputGame<'a> {
     /// [`crate::calculator::calculator`] drops a combo it rejects, see
     /// [`crate::calculator::calculator_with_combo`]
     pub combo: &'a [ComboStep],
+    /// Evaluates every [`crate::Monster`] too, in rows after those of the enemies
+    pub monsters: bool,
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
@@ -1151,8 +1153,8 @@ impl OutputCurrentPlayer {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputGame {
-    /// Rows of the monsters, then of the enemies. With a combo, each row also
-    /// holds its results, see [`DamageTable::combo`]
+    /// A row per enemy, then a row per monster if [`InputGame::monsters`]. With a
+    /// combo, each row also holds its results, see [`DamageTable::combo`]
     pub damages: DamageTable,
     pub current_player: OutputCurrentPlayer,
     pub enemies: Box<[OutputEnemy]>,
@@ -1173,20 +1175,36 @@ impl OutputGame {
         )
     }
 
+    /// Row of the monster `m` in [`Self::damages`]. `None` past the last monster, or
+    /// if they weren't asked for, see [`InputGame::monsters`]
+    fn monster_row(&self, m: usize) -> Option<usize> {
+        let r = self.enemies.len() + m;
+        (r < self.damages.rows()).then_some(r)
+    }
+
+    /// Rows of the monsters, none if they weren't asked for
     pub fn monster_rows(&self) -> impl Iterator<Item = Damages<'_>> + '_ {
-        (0..L_MSTR).map(|m| self.damages.row(m))
+        (self.enemies.len()..self.damages.rows()).map(|r| self.damages.row(r))
+    }
+
+    /// The monsters whose damages are all the same, see [`DamageTable::monster_groups`].
+    /// Empty if they weren't asked for
+    pub fn monster_groups(&self) -> ::alloc::vec::Vec<MonsterGroup> {
+        self.damages.monster_groups(self.enemies.len())
     }
 
     pub fn enemy_rows(&self) -> impl Iterator<Item = Damages<'_>> + '_ {
-        (0..self.enemies.len()).map(|e| self.damages.row(L_MSTR + e))
+        (0..self.enemies.len()).map(|e| self.damages.row(e))
     }
 
-    pub fn monster_damages(&self, m: usize) -> Damages<'_> {
-        self.damages.row(m)
+    /// Damages against the monster `m`, a [`crate::Monster`] as its number. `None` if
+    /// the monsters weren't asked for, see [`InputGame::monsters`]
+    pub fn monster_damages(&self, m: usize) -> Option<Damages<'_>> {
+        self.monster_row(m).map(|r| self.damages.row(r))
     }
 
     pub fn enemy_damages(&self, e: usize) -> Damages<'_> {
-        self.damages.row(L_MSTR + e)
+        self.damages.row(e)
     }
 }
 

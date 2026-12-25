@@ -1,6 +1,11 @@
 //! Synthetic Live Client Data fixtures. JSON parsing always happens before timing.
 use super::{Measurement, Result, Settings, SplitMix64, StatsMode, generate, summarize};
-use math::{ChampionId, Position, riot::*};
+use math::{
+    ChampionId, Position,
+    model::Realtime,
+    realtime::{RealtimeBuilder, RealtimeError},
+    riot::*,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
@@ -269,6 +274,13 @@ pub fn generate_realtime(
     }))?)
 }
 
+/// The call that is measured: a frame with every simulated purchase
+pub fn evaluate<'a>(
+    game: &'a RiotRealtime<'a>,
+) -> std::result::Result<Realtime<'a>, RealtimeError<'a>> {
+    RealtimeBuilder::new(game).with_purchases(true).eval()
+}
+
 pub fn run_realtime(games: &[RiotRealtime<'_>], settings: Settings) -> Result<Measurement> {
     if games.is_empty() || settings.iterations == 0 || settings.samples == 0 {
         return Err("games, iterations, and samples must be nonzero".into());
@@ -281,15 +293,13 @@ pub fn run_realtime(games: &[RiotRealtime<'_>], settings: Settings) -> Result<Me
 
     // Validate errors before timing; successful calls below measure the Result too.
     for game in games {
-        drop(math::realtime::realtime(game).map_err(|error| error.to_string())?);
+        drop(evaluate(game).map_err(|error| error.to_string())?);
     }
 
     let mut cursor = 0;
 
     for _ in 0..settings.warmup {
-        drop(black_box(math::realtime::realtime(black_box(
-            &games[cursor],
-        ))));
+        drop(black_box(evaluate(black_box(&games[cursor]))));
 
         cursor += 1;
 
@@ -313,7 +323,7 @@ pub fn run_realtime(games: &[RiotRealtime<'_>], settings: Settings) -> Result<Me
         for _ in 0..settings.iterations {
             let input = black_box(&games[cursor]);
             let start = Instant::now();
-            let output = black_box(math::realtime::realtime(input));
+            let output = black_box(evaluate(input));
 
             elapsed += start.elapsed();
             drop(output);

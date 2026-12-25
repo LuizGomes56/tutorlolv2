@@ -111,6 +111,7 @@ impl Game {
             let output = math::realtime::RealtimeBuilder::new(input)
                 .with_combo(combo)
                 .with_consume_components(consume_components)
+                .with_purchases(true)
                 .eval()
                 .map_err(|error| format!("Unable to calculate frame: {error}"))?;
 
@@ -124,6 +125,7 @@ impl Game {
                 frame: input.clone(),
                 combo: combo.into(),
                 consume_components,
+                purchases: true,
             };
             let response = crate::api::send::<::api::Realtime>(&request)?;
             Ok(response.decode()?.into())

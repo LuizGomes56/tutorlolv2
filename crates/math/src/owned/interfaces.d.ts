@@ -1389,8 +1389,8 @@ export type OutputEnemy = { base_stats: SimpleStats, bonus_stats: SimpleStats, c
 
 export type OutputGame = { 
 /**
- * Rows of the monsters, then of the enemies. With a combo, each row also
- * holds its results, see [`DamageTable::combo`]
+ * A row per enemy, then a row per monster if [`InputGame::monsters`]. With a
+ * combo, each row also holds its results, see [`DamageTable::combo`]
  */
 damages: DamageTable, current_player: OutputCurrentPlayer, enemies: Array<OutputEnemy>, tower_damages: [number, number, number, number, number], items_meta: Array<TypeMetadata<ItemId>>, runes_meta: Array<TypeMetadata<RuneId>>, 
 /**
@@ -1401,7 +1401,7 @@ combo: Array<ComboStep>, };
 
 export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, };
 
-export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: Dragons, game_map: GameMap, combo: Array<ComboStep>, };
+export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: Dragons, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
 
 export type OwnedInputMinData<T> = { stats: T | null, items: Array<ItemId>, item_exceptions: Array<ValueException>, stacks: number, level: number, champion_id: ChampionId, is_mega_gnar: boolean, };
 
