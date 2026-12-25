@@ -15,6 +15,7 @@ impl Generator for Aatrox {
             .take("Maximum Non-Minion Sweetspot Damage", Q(Max))?
             .take("Physical Damage", W(Min))?
             .take("Total Damage", W(Max))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(Q(_1Min)),

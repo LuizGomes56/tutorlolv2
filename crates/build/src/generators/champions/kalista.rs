@@ -11,6 +11,7 @@ impl Generator for Kalista {
 
         // Each additional spear deals the bonus of E(_1)
         self.edit(E(Void), |e| f![(e) + ((e1) * Stacks)])
+            .limit(W(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Attack,

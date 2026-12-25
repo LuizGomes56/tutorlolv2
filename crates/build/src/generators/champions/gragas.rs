@@ -7,6 +7,7 @@ impl Generator for Gragas {
             .take("Bonus Magic Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(W(Void)),

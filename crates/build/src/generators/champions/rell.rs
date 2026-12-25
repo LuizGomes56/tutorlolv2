@@ -8,6 +8,7 @@ impl Generator for Rell {
             .take("Bonus Magic Damage", E(Void))?
             .take("Magic Damage Per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .limit(E(Void), Limit::damage(CapPart::Bonus))?
             .end()
     }
 }

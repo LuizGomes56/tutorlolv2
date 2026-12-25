@@ -9,6 +9,7 @@ impl Generator for Zac {
             .take("Reduced Damage Per Hit", R(Void))?
             .take("Magic Damage Per Hit", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(Q(Max)),

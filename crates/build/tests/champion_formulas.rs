@@ -28,8 +28,10 @@ fn f_builds_formulas_with_precedence() {
 use {
     build::generators::champions::ChampionGenerator,
     build::generators::parser::champions::Champion,
+    build::generators::parser::monster_caps::{CapPart, Limit},
     types::AbilityId::*,
     types::AbilityName::*,
+    types::{Key, TargetKind},
     wiki::{
         champions::WikiChampion,
         wikitext::{ChampionModel, Lookup},
@@ -342,4 +344,103 @@ fn insert_adds_a_damage_no_effect_has() {
 
     let champion = c.finish().unwrap();
     assert_eq!(champion.abilities[&R(_1)].name, "Tibbers");
+}
+
+/// Values of `id` against a champion and a monster of 10000 health, at rank 1
+fn against(c: &ChampionGenerator, id: types::AbilityId) -> [f64; 2] {
+    [TargetKind::Champion, TargetKind::Monster].map(|kind| {
+        let sample = Sample::new([(QLevel, 1.0), (EnemyMaxHealth, 10_000.0)]).against(kind);
+        c.damage(id).unwrap().eval(&sample).unwrap()
+    })
+}
+
+#[test]
+fn limits_apply_the_caps_of_the_wiki_to_the_damage_or_to_its_part_of_health() {
+    let generator = |id| {
+        let effects = "|leveling = {{st|Magic Damage|{{ap|10 to 50}} {{as|(+ 5% of target's '''maximum''' health)}}}}\
+            {{st|Monster Percent Health Damage Cap|{{ap|150 to 350}}}}\
+            {{st|Monster Damage Cap Per Tick|{{ap|60 to 100}}}}\
+            {{st|Minimum Monster Damage Per Tick|{{ap|5 to 10}}}}";
+        let mut c = champion_v2(id, &[("Q0", data_named("Q", "Breath", effects))]);
+        c.take("Magic Damage", Q(Void)).unwrap();
+        c
+    };
+
+    let mut c = generator("LimitsHealth");
+    c.limit(Q(Void), Limit::health(CapPart::HealthRatio))
+        .unwrap();
+    assert_eq!(against(&c, Q(Void)), [510.0, 160.0]);
+
+    // The cap of each tick, not its minimum, on a total of 4 ticks
+    let mut c = generator("LimitsDamage");
+    c.limit(Q(Void), Limit::damage(CapPart::PerTick).times(4.0))
+        .unwrap();
+    assert_eq!(against(&c, Q(Void)), [510.0, 240.0]);
+
+    // A damage that adds the one of another ability has its cap
+    let mut c = champion_v2(
+        "LimitsOtherKey",
+        &[
+            (
+                "Q0",
+                data_named(
+                    "Q",
+                    "Breath",
+                    "|leveling = {{st|Capped Monster Damage|{{ap|100 to 300}}}}",
+                ),
+            ),
+            (
+                "R0",
+                data_named(
+                    "R",
+                    "Needles",
+                    "|leveling = {{st|Magic Damage|{{ap|700 to 900}}}}",
+                ),
+            ),
+        ],
+    );
+    c.take("Magic Damage", R(Void))
+        .unwrap()
+        .set(R(Void), wiki::wikitext::Formula::Const(700.0));
+    assert!(c.limit(R(Void), Limit::damage(CapPart::Damage)).is_err());
+    c.limit(R(Void), Limit::damage(CapPart::Damage).of(Key::Q))
+        .unwrap();
+    assert_eq!(against(&c, R(Void)), [700.0, 100.0]);
+
+    // No such cap, and a damage that was never taken
+    let mut c = generator("LimitsErrors");
+    assert!(c.limit(Q(Void), Limit::damage(CapPart::Bonus)).is_err());
+    assert!(c.limit(Q(Max), Limit::damage(CapPart::PerTick)).is_err());
+}
+
+#[test]
+fn a_cap_written_twice_is_the_same_one_or_an_error() {
+    let generator = |id, second| {
+        let page = |name: &str, cap: &str| {
+            let effects = format!(
+                "|leveling = {{{{st|{name} Damage|{{{{ap|500 to 900}}}}}}}}{{{{st|Capped Monster Damage|{{{{ap|{cap}}}}}}}}}"
+            );
+            data_named("Q", name, &effects)
+        };
+        let mut c = champion_v2(
+            id,
+            &[
+                ("Q0", page("First", "100 to 300")),
+                ("Q1", page("Second", second)),
+            ],
+        );
+        c.take("First Damage", Q(Void)).unwrap();
+        c
+    };
+
+    let mut same = generator("LimitsSame", "100 to 300");
+    same.limit(Q(Void), Limit::damage(CapPart::Damage)).unwrap();
+    assert_eq!(against(&same, Q(Void)), [500.0, 100.0]);
+
+    let mut different = generator("LimitsDifferent", "200 to 400");
+    assert!(
+        different
+            .limit(Q(Void), Limit::damage(CapPart::Damage))
+            .is_err()
+    );
 }

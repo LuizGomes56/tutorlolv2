@@ -25,6 +25,12 @@ impl Generator for Varus {
             .comment(W(_2), "Maximum Bonus Magic Damage at Max Stacks with Piercing Arrow")
             .take("Physical Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            // Blighted Quiver's active, and Blight's detonation by stack
+            .limit(W(Min), Limit::damage(CapPart::Damage))?
+            .limit(W(Max), Limit::damage(CapPart::Damage))?
+            .limit(W(_1Min), Limit::damage(CapPart::PerStack))?
+            .limit(W(_1Max), Limit::damage(CapPart::PerStack).times(blight_stacks))?
+            .limit(W(_2), Limit::damage(CapPart::PerStack).times(blight_stacks))?
             .combos([
             &[
                 Ability(R(Void)),

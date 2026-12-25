@@ -9,6 +9,7 @@ impl Generator for Volibear {
             .take("Magic Damage", E(Void))?
             .take("Physical Damage", R(Void))?
             .damage_type(W(Void), Physical)
+            .limit(E(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(Q(Void)),

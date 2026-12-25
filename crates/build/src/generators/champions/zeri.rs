@@ -32,6 +32,7 @@ impl Generator for Zeri {
             .damage_type(R(Void), Magic)
             .comment(P(Min), "Uncharged basic attack")
             .comment(P(Max), "Fully charged basic attack")
+            .limit(P(Max), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(E(Void)),

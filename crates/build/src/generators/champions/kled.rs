@@ -22,6 +22,7 @@ impl Generator for Kled {
             .take("Maximum Magic Damage", R(Max))?
             .damage_type(R(Min), Magic)
             .damage_type(R(Max), Magic)
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(R(Max)),

@@ -22,6 +22,8 @@ impl Generator for Skarner {
         let (mode, per_hit) = self.map_value(Key::Q, "''Shattered Earth'' base damage")?;
 
         self.map_base(Q(Max), mode, per_hit.times(attacks))?
+            .limit(P(Void), Limit::damage(CapPart::Damage))?
+            .limit(Q(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[Ability(R(Void)), Ability(W(Void))],
                 &[Ability(E(Void)), Ability(R(Void))],

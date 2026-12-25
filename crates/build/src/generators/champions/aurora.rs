@@ -10,6 +10,7 @@ impl Generator for Aurora {
             .take("Subsequent Bolt Minimum Magic Damage", Q(_1Min))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(R(Void)),

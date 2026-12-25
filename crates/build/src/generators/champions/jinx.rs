@@ -9,6 +9,10 @@ impl Generator for Jinx {
             .take("Maximum Secondary Damage", R(_1Max))?
             .take("Minimum Physical Damage", R(Min))?
             .take("Minimum Secondary Damage", R(_1Min))?
+            .limit(R(Min), Limit::health(CapPart::HealthRatio))?
+            .limit(R(Max), Limit::health(CapPart::HealthRatio))?
+            .limit(R(_1Min), Limit::health(CapPart::HealthRatio))?
+            .limit(R(_1Max), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(E(Void)),

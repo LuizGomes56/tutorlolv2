@@ -7,7 +7,10 @@ pub use crate::{
     generators::{
         Generator, GeneratorExt,
         constants::WithConstants,
-        parser::champions::Champion,
+        parser::{
+            champions::Champion,
+            monster_caps::{CapPart, Limit},
+        },
         utils::{RegExtractor, ticks},
     },
 };

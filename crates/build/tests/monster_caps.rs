@@ -319,3 +319,30 @@ fn a_cap_limits_the_damage_against_its_targets() {
         assert!(cap(text).limit(damage.clone()).is_err(), "{text}");
     }
 }
+
+#[test]
+fn a_cap_against_non_champions_covers_minions_and_monsters() {
+    let found = caps(
+        "Deals 8% of the target's current health, with a minimum threshold of 20 and capped at 400 \
+         against non-champion targets. Deals more, capped against non-champions.",
+        vec![
+            effect("Maximum Non-Champion Damage", Formula::Const(100.0)),
+            effect("Non-Champion Damage", Formula::Const(50.0)),
+        ],
+        vec![],
+    );
+
+    let summary = found
+        .iter()
+        .map(|cap| (cap.bound, cap.monsters, cap.minions, at_level(cap, 1.0)))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        summary,
+        [
+            (CapBound::Max, CapMonsters::All, true, 100.0),
+            (CapBound::Min, CapMonsters::All, true, 20.0),
+            (CapBound::Max, CapMonsters::All, true, 400.0),
+        ]
+    );
+}

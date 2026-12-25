@@ -11,6 +11,7 @@ impl Generator for Kayle {
             .map_change(E(Void), "Health ratio")?
             .take("Passive Damage", E(_1))?
             .take("Magic Damage", R(Void))?
+            .limit(E(Void), Limit::damage(CapPart::Bonus))?
             .combos([
                 &[Ability(Q(Void)), Attack, Ability(E(Void))],
                 &[

@@ -16,6 +16,12 @@ impl Generator for Rumble {
             .take("Maximum Magic Damage", R(Max))?
             // While overheated
             .trigger(P(Void), Trigger::WhileActive)
+            .limit(P(Void), Limit::health(CapPart::HealthRatio))?
+            // The cap is of the total of a cast
+            .limit(Q(Min), Limit::health(CapPart::HealthRatio))?
+            .limit(Q(Max), Limit::health(CapPart::HealthRatio))?
+            .limit(Q(_1Min), Limit::health(CapPart::HealthRatio))?
+            .limit(Q(_1Max), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(R(Max)),

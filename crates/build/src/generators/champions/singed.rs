@@ -23,6 +23,7 @@ impl Generator for Singed {
                 total.clone().times(1.0 / duration),
             )?
             .map_ratio(Q(Max), mode, &[AbilityPower], total.times(1.0 / ticks))?
+            .limit(E(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[Ability(Q(Void)), Attack, Ability(E(Void)), Attack],
                 &[Ability(Q(Void)), Ability(E(Void)), Attack, Attack],

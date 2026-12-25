@@ -723,6 +723,53 @@ impl Formula {
         }
     }
 
+    /// [`Self::capped`], limiting only the damage that scales with the target's health,
+    /// as the 7% in `20 + 7% of their maximum health`. `None` unless exactly one term
+    /// does, or if it multiplies other damage too, as `8 * (20 + 7% …)`
+    pub fn capped_health(self, targets: CapTargets, cap: Formula) -> Option<Formula> {
+        match self {
+            Formula::ByMap { default, maps } => Some(Formula::ByMap {
+                default: Box::new(default.capped_health(targets, cap.clone())?),
+                maps: maps
+                    .into_iter()
+                    .map(|(mode, value)| Some((mode, value.capped_health(targets, cap.clone())?)))
+                    .collect::<Option<_>>()?,
+            }),
+            Formula::Sum(mut terms) => {
+                let mut scaling = terms.iter_mut().filter(|term| term.reads_enemy_health());
+                let (Some(term), None) = (scaling.next(), scaling.next()) else {
+                    return None;
+                };
+
+                *term = term.clone().capped_health(targets, cap)?;
+                Some(Formula::Sum(terms))
+            }
+            Formula::Var(_) if self.reads_enemy_health() => Some(self.capped(targets, cap)),
+            // The health itself among its ratios
+            Formula::Product(ref factors) => {
+                let mut scaling = factors.iter().filter(|factor| factor.reads_enemy_health());
+
+                match (scaling.next(), scaling.next()) {
+                    (Some(Formula::Var(_)), None) => Some(self.capped(targets, cap)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the value depends on the health of the target. `Raw` is never read
+    fn reads_enemy_health(&self) -> bool {
+        [
+            CtxVar::EnemyBonusHealth,
+            CtxVar::EnemyCurrentHealth,
+            CtxVar::EnemyMaxHealth,
+            CtxVar::EnemyMissingHealthFlat,
+        ]
+        .into_iter()
+        .any(|var| self.replace_var(var, &Formula::Const(0.0)) != *self)
+    }
+
     /// Whether the formula displays without parentheses around it
     fn is_atom(&self) -> bool {
         matches!(self, Formula::Const(_) | Formula::Var(_))

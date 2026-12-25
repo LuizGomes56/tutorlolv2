@@ -22,6 +22,7 @@ impl Generator for Kindred {
             )?
             .take("Additional Physical Damage", E(Void))?
             .map_change(E(Void), "Base health ratio")?
+            .limit(E(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Attack,

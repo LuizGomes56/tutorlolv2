@@ -207,3 +207,15 @@ fn caps_of_some_targets_round_trip() {
         assert!(render(source).is_err(), "{source}");
     }
 }
+
+#[test]
+fn a_minimum_and_a_cap_follow_the_same_value() {
+    // Viego's Q, as rustfmt breaks it over lines
+    let source =
+        "(0.05 * ctx.ability_power)\n    .max(5 + 5 * ctx.level)\n    .min(ctx.monster_cap(80))";
+    assert_eq!(
+        render(source).unwrap(),
+        "(0.05 * ability_power).max(5 + 5 * level).min(monster_cap(80))"
+    );
+    assert!(render("ctx.level.max(2).other(3)").is_err());
+}

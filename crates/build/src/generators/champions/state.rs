@@ -24,7 +24,7 @@ use {
             constants::{Constant, WithConstants},
             parser::{
                 champions::{Ability, Champion},
-                monster_caps::MonsterCap,
+                monster_caps::{CapBound, Limit, MonsterCap},
             },
         },
     },
@@ -659,6 +659,46 @@ impl ChampionGenerator {
         self.damages.insert(new, damage);
 
         Ok(self)
+    }
+
+    /// Limits `id` by the maximum against monsters that the wiki gives to `limit.part`
+    /// of its key, or of `limit.key`. Fails unless there is exactly one, or the same one
+    /// on many pages
+    pub fn limit(&mut self, id: AbilityId, limit: Limit) -> MayFail<&mut Self> {
+        let Limit {
+            part,
+            key,
+            only_health,
+            times,
+        } = limit;
+
+        let error = |problem: String| format!("[{}] {id:?}: {problem}", self.champion_id());
+        let key = key.unwrap_or(id.as_key());
+        let mut caps = MonsterCap::extract(&self.model)
+            .into_iter()
+            .filter(|cap| cap.key == Some(key) && cap.part == part && cap.bound == CapBound::Max)
+            .map(|cap| cap.value())
+            .collect::<MayFail<Vec<_>>>()?;
+
+        caps.dedup();
+
+        let [(targets, cap)] = <[_; 1]>::try_from(caps).map_err(|caps| {
+            error(format!(
+                "expected one {part:?} cap of {key:?}, found {}",
+                caps.len()
+            ))
+        })?;
+
+        let cap = cap.times(times);
+        let damage = self.damage(id)?;
+        let damage = match only_health {
+            true => damage
+                .capped_health(targets, cap)
+                .ok_or_else(|| error("no single term of the target's health to cap".into()))?,
+            false => damage.capped(targets, cap),
+        };
+
+        Ok(self.set(id, damage))
     }
 
     pub fn comment(&mut self, id: AbilityId, comment: &str) -> &mut Self {

@@ -13,6 +13,7 @@ impl Generator for KogMaw {
             .take("Minimum Magic Damage", R(Min))?
             .take("Maximum Magic Damage", R(Max))?
             .trigger(W(Void), Trigger::WhileActive)
+            .limit(W(Void), Limit::damage(CapPart::Bonus))?
             .combos([
                 &[
                     Ability(E(Void)),

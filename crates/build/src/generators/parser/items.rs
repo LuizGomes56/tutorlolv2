@@ -257,7 +257,7 @@ pub struct Item {
     /// then ranged. Serialized, since the build reads the generator's output
     #[serde(default, skip_serializing_if = "super::no_map_damages")]
     pub map_damages: [Vec<(MapMode, String)>; 4],
-    /// Damage caps against monsters, read from the wiki but not applied yet
+    /// Damage caps against monsters, read from the wiki. The generator applies them
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub monster_caps: Vec<MonsterCap>,
 }

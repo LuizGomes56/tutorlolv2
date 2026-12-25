@@ -19,6 +19,9 @@ impl Generator for Ornn {
             .take("Physical Damage", E(Void))?
             .take("Magic Damage", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .limit(W(Min), Limit::damage(CapPart::PerTick))?
+            .limit(W(Max), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(Q(Void)),

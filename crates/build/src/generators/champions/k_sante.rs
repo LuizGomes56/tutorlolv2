@@ -18,8 +18,11 @@ impl Generator for KSante {
             .damage_type(P(Void), Physical)
             .comment(P(Void), "Mark consumption bonus damage")
             .map_ratio(P(Void), mode, &[EnemyMaxHealth], health)?
+            .limit(P(Void), Limit::health(CapPart::HealthRatio))?
             .take("Physical Damage", Q(Void))?
             .take("Physical Damage", W(Min))?
+            // Path Maker's cap doesn't mention the true damage of All Out
+            .limit(W(Min), Limit::damage(CapPart::Damage))?
             .derive(W(Max), W(Min), |w| {
                 f![(w) * PhysicalMultiplier + (all_out) * TrueMultiplier]
             })?

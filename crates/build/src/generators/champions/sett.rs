@@ -61,6 +61,8 @@ impl Generator for Sett {
             )
             .damage_type(R(Min), Physical)
             .damage_type(R(Max), Physical)
+            .limit(Q(Min), Limit::damage(CapPart::Damage))?
+            .limit(Q(Max), Limit::damage(CapPart::Damage).times(attacks))?
             .combos([
                 &[Ability(Q(Max)), Ability(E(Void)), Ability(R(Max))],
                 &[

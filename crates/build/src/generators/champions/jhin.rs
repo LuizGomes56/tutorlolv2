@@ -14,6 +14,7 @@ impl Generator for Jhin {
             .take("Maximum Physical Damage per Bullet", R(Max))?
             .take("Minimum Fourth Shot Damage", R(_1Min))?
             .take("Maximum Fourth Shot Damage", R(_1Max))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[
                     Attack,

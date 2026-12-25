@@ -16,6 +16,7 @@ impl Generator for Qiyana {
             .damage_type(P(Void), Physical)
             .damage_type(E(Void), Physical)
             .damage_type(R(Void), Physical)
+            .limit(R(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(R(Void)),

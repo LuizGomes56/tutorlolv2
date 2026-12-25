@@ -20,6 +20,7 @@ impl Generator for Hwei {
             .comment(E(_1), "Molten Fissure (QE)")
             .comment(E(_2), "Stirring Lights (WE)")
             .comment(E(_3), "Crushing Maw (EE)")
+            .limit(Q(_1), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(E(_1)),

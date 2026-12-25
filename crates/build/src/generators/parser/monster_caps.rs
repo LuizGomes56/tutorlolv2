@@ -1,6 +1,7 @@
 //! Damage caps against monsters, as "capped at 300 against monsters". They are read
-//! from the wiki into the JSON of champions and items. Items apply them to their
-//! formulas, see [`Item::limit`](super::items::Item::limit), and champions don't yet
+//! from the wiki into the JSON of champions and items. Their generators choose the
+//! damages that each one limits, see [`Item::limit`](super::items::Item::limit) and
+//! [`ChampionGenerator::limit`](crate::generators::champions::ChampionGenerator::limit)
 use {
     crate::MayFail,
     lazy_regex::regex,
@@ -75,10 +76,65 @@ pub enum CapMonsters {
     NonEpic,
 }
 
+/// How a cap of a champion's ability applies to one of its damages
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limit {
+    /// Selects the cap, among those of `key`
+    pub part: CapPart,
+    /// The ability with the cap, or `None` for the one that deals the damage
+    pub key: Option<Key>,
+    /// Whether it limits only the damage that scales with the target's health
+    pub only_health: bool,
+    /// Times the cap applies, as a total of many hits
+    pub times: f64,
+}
+
+impl Limit {
+    /// Limits the whole damage by the cap of `part`. The words of the wiki give
+    /// `part`, so it may be [`CapPart::HealthRatio`] when that is all the damage
+    pub const fn damage(part: CapPart) -> Self {
+        Self {
+            part,
+            key: None,
+            only_health: false,
+            times: 1.0,
+        }
+    }
+
+    /// Limits only the damage that scales with the target's health, see
+    /// [`Formula::capped_health`]
+    pub const fn health(part: CapPart) -> Self {
+        Self {
+            only_health: true,
+            ..Self::damage(part)
+        }
+    }
+
+    /// The cap of the ability of `key`, for a damage that adds the damage of that
+    /// ability, as each needle of Gwen's R applies her passive
+    pub const fn of(self, key: Key) -> Self {
+        Self {
+            key: Some(key),
+            ..self
+        }
+    }
+
+    /// The cap of `times` hits, for a total whose cap the wiki gives by hit
+    pub const fn times(self, times: f64) -> Self {
+        Self { times, ..self }
+    }
+}
+
 impl MonsterCap {
-    /// `damage` with this cap. Fails for the caps that formulas can't write yet:
-    /// minimums, and those of only some monsters
+    /// `damage` with this cap. Fails as [`Self::value`]
     pub fn limit(&self, damage: Formula) -> MayFail<Formula> {
+        let (targets, cap) = self.value()?;
+        Ok(damage.capped(targets, cap))
+    }
+
+    /// What the cap applies against, and its value. Fails for the caps that formulas
+    /// can't write yet: minimums, and those of only some monsters
+    pub fn value(&self) -> MayFail<(CapTargets, Formula)> {
         let Self {
             bound: CapBound::Max,
             monsters: CapMonsters::All,
@@ -94,7 +150,7 @@ impl MonsterCap {
             false => CapTargets::Monsters,
         };
 
-        Ok(damage.capped(targets, cap.clone()))
+        Ok((targets, cap.clone()))
     }
 
     /// A value written as an expression of the level `x` and of scalings, as
@@ -205,7 +261,7 @@ impl MonsterCap {
     fn from_effect(key: Key, ability: &str, effect: &EffectModel) -> Option<Self> {
         let label = effect.label.to_lowercase();
 
-        if !label.contains("monster")
+        if !CapMonsters::named_in(&label)
             || !regex!(r"\b(cap|capped|maximum|minimum)\b").is_match(&label)
         {
             return None;
@@ -221,7 +277,7 @@ impl MonsterCap {
             },
             part: CapPart::from_words(&label),
             monsters: CapMonsters::from_words(&label),
-            minions: label.contains("minion"),
+            minions: CapMonsters::minions_named_in(&label),
             formula: Some(effect.formula.clone()),
             text: effect.label.clone(),
         })
@@ -268,7 +324,9 @@ impl Description<'_> {
             let lower = sentence.to_lowercase();
 
             // A sentence that only says "250% damage to monsters" has no cap for them
-            if !regex!(r"(?:against|versus) [a-z\- ]*?\bmonsters?\b").is_match(&lower) {
+            if !regex!(r"(?:against|versus) [a-z\- ]*?\b(?:monsters?|non-champions?)\b")
+                .is_match(&lower)
+            {
                 continue;
             }
 
@@ -318,11 +376,11 @@ impl Description<'_> {
                 // monsters, the damage is capped at …"
                 let named_before = against
                     .captures_iter(&sentence[..found.get(0).map_or(0, |m| m.start())])
-                    .any(|t| t[1].to_lowercase().contains("monster"));
+                    .any(|t| CapMonsters::named_in(&t[1].to_lowercase()));
 
                 if target
                     .as_ref()
-                    .map_or(!named_before, |t| !t.contains("monster"))
+                    .map_or(!named_before, |t| !CapMonsters::named_in(t))
                     || value.is_empty()
                     || !value.starts_with(|c: char| c.is_ascii_digit())
                     || value.ends_with("stacks")
@@ -365,7 +423,7 @@ impl Description<'_> {
                     monsters: CapMonsters::from_words(target.as_deref().unwrap_or(&lower)),
                     // Only when its own target names them: the rest of the sentence
                     // may be about them for another reason
-                    minions: target.is_some_and(|target| target.contains("minion")),
+                    minions: target.is_some_and(|target| CapMonsters::minions_named_in(&target)),
                     formula: self.value_formula(value),
                     text: match continues {
                         true => value.to_owned(),
@@ -456,6 +514,16 @@ impl CapPart {
 }
 
 impl CapMonsters {
+    /// Whether lowercase `words` name monsters, which "non-champions" include
+    fn named_in(words: &str) -> bool {
+        words.contains("monster") || words.contains("non-champion")
+    }
+
+    /// Whether lowercase `words` name minions, which "non-champions" include
+    fn minions_named_in(words: &str) -> bool {
+        words.contains("minion") || words.contains("non-champion")
+    }
+
     fn from_words(words: &str) -> Self {
         let words = words.to_lowercase();
 

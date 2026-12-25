@@ -6,6 +6,7 @@ impl Generator for JarvanIV {
             .take("Physical Damage", Q(Void))?
             .take("Magic Damage", E(Void))?
             .take("Physical Damage", R(Void))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[Ability(E(Void)), Ability(Q(Void))],
                 &[Ability(Q(Void)), Ability(E(Void)), Ability(R(Void)), Attack],

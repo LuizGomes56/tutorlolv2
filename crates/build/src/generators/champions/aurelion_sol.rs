@@ -43,6 +43,7 @@ impl Generator for AurelionSol {
                 &[AbilityPower],
                 per_second.times(every * ticks),
             )?
+            .limit(Q(_2), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[Ability(E(Max)), Ability(R(Void)), Ability(Q(Max))],
                 &[

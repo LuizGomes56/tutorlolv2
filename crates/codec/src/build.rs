@@ -1231,12 +1231,14 @@ impl Parser<'_> {
 
         let mut value = self.parse_primary()?;
 
-        if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Dot)) {
+        // Methods in a row, as a minimum and then a cap
+        while matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Dot)) {
             self.bump();
 
             if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Ident(name)) if name == "min")
             {
-                return self.parse_cap(value);
+                value = self.parse_cap(value)?;
+                continue;
             }
 
             self.expect_ident("max")?;
@@ -1253,6 +1255,7 @@ impl Parser<'_> {
 
             value.end_line = end_line;
         }
+
         Ok(value)
     }
 
@@ -1355,8 +1358,13 @@ impl Parser<'_> {
     }
 
     fn expect_ident(&mut self, name: &str) -> Result<(), Error> {
-        self.expect(TokenKind::Ident(name.into()), "unexpected identifier")?;
-        Ok(())
+        let token = self.expect(TokenKind::Ident(name.into()), "unexpected identifier")?;
+
+        // `expect` compares only the kind of the tokens
+        match token.kind == TokenKind::Ident(name.into()) {
+            true => Ok(()),
+            false => Err(token.error(format!("expected `{name}`"))),
+        }
     }
 
     fn parse_numeric_table(&mut self, start: Token) -> Result<Parsed, Error> {

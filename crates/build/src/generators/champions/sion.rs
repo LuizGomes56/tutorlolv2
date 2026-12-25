@@ -13,6 +13,8 @@ impl Generator for Sion {
             .comment(P(Void), "Glory in Death bonus damage on-hit")
             // After his death
             .trigger(P(Void), Trigger::WhileActive)
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .limit(W(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Max)),

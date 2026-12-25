@@ -16,6 +16,7 @@ impl Generator for Lillia {
             .take("Increased Damage", W(Max))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(E(Void)),

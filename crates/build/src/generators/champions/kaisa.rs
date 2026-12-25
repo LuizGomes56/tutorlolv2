@@ -45,6 +45,7 @@ impl Generator for Kaisa {
             .comment(Q(_1), "Total Evolved Single-Target Damage")
             .take("Magic Damage", W(Void))?
             .trigger(P(Void), Trigger::EveryHit)
+            .limit(P(_1), Limit::damage(CapPart::HealthRatio))?
             .combos([
                 &[Ability(W(Void)), Ability(Q(Max)), Attack, Attack, Attack],
                 &[

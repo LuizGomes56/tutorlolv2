@@ -11,6 +11,7 @@ impl Generator for DrMundo {
             .take("Maximum Bonus Physical Damage", E(Max))?
             .damage_type(E(Min), Physical)
             .damage_type(E(Max), Physical)
+            .limit(Q(Max), Limit::damage(CapPart::Damage))?
             .end()
     }
 }

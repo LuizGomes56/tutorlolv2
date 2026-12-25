@@ -18,6 +18,7 @@ impl Generator for Jayce {
             .damage_type(Q(_1), Physical)
             .damage_type(W(_1Min), Physical)
             .damage_type(W(_1Max), Physical)
+            .limit(E(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[Ability(W(Max)), Attack, Attack, Ability(E(Void)), Attack],
                 &[Ability(Q(Max)), Attack, Ability(E(Void))],

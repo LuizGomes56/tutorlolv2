@@ -15,6 +15,7 @@ impl Generator for XinZhao {
             .take("Thrust Physical Damage", W(_1))?
             .take("Magic Damage", E(Void))?
             .take("Physical Damage", R(Void))?
+            .limit(R(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Void)),

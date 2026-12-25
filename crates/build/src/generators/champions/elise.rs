@@ -8,6 +8,10 @@ impl Generator for Elise {
             .take("Magic Damage", W(Void))?
             .insert_pet(R(Void), "Spiderling")?
             .role(Q(_1), AttackRole::AppliesOnhit)
+            // Its label caps the whole damage, but its text the part of the target's health.
+            // The base damage alone goes above the cap
+            .limit(Q(_1), Limit::health(CapPart::Damage))?
+            .limit(Q(_2), Limit::health(CapPart::Damage))?
             .combos([
                 &[
                     Ability(W(Void)),

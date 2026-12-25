@@ -11,6 +11,7 @@ impl Generator for Illaoi {
             .take("Additional Physical Damage", W(Max))?
             .take("Minimum Physical Damage", W(Min))?
             .take("Physical Damage", R(Void))?
+            .limit(W(Max), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Void)),

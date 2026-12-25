@@ -68,3 +68,50 @@ fn modes_and_variables_reach_both_sides_of_the_cap() {
     assert!(!capped.is_zero());
     assert!(health(0.0).capped(Monsters, Formula::Const(3.0)).is_zero());
 }
+
+#[test]
+fn only_the_term_of_the_targets_health_is_capped() {
+    let cap = || Formula::Const(300.0);
+    let capped = |ratio| health(ratio).capped(Monsters, cap());
+    let rest = || Formula::Const(20.0) + Formula::Var(Level).scale(0.7);
+
+    // On any side of the other terms, and on each mode that changes the damage
+    assert_eq!(
+        (rest() + health(0.07)).capped_health(Monsters, cap()),
+        Some(rest() + capped(0.07))
+    );
+    assert_eq!(
+        health(0.07).capped_health(Monsters, cap()),
+        Some(capped(0.07))
+    );
+    assert_eq!(
+        (rest() + health(0.07))
+            .with_map(MapMode::Arena, rest() + health(0.09))
+            .capped_health(Monsters, cap()),
+        Some((rest() + capped(0.07)).with_map(MapMode::Arena, rest() + capped(0.09)))
+    );
+}
+
+#[test]
+fn a_damage_without_one_clear_term_of_health_has_none_to_cap() {
+    let cap = || Formula::Const(300.0);
+
+    for formula in [
+        // No health
+        Formula::Var(Level),
+        // Two terms
+        health(0.05) + health(0.02),
+        // The factor would multiply the cap too, or the cap would take the constant
+        Formula::Product(vec![
+            Formula::Const(8.0),
+            Formula::Const(20.0) + health(0.01),
+        ]),
+        Formula::Raw("ctx.enemy_max_health".into()),
+    ] {
+        assert_eq!(
+            formula.clone().capped_health(Monsters, cap()),
+            None,
+            "{formula}"
+        );
+    }
+}

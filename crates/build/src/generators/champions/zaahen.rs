@@ -25,6 +25,7 @@ impl Generator for Zaahen {
             .damage_type(E(Void), Magic)
             .damage_type(E(Min), Physical)
             .damage_type(E(Max), Physical)
+            .limit(E(Void), Limit::damage(CapPart::Bonus))?
             .end()
     }
 }
