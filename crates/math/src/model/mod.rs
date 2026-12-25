@@ -19,7 +19,7 @@ use {
     strum::EnumCount,
     types::{
         AbilityId, AbilityName, AdaptiveType, AttackSpeedRatio, Attrs, Ctx, CtxAttacker, CtxTarget,
-        DamageMultipliers, DamageType, GameMap, Position, TypeMetadata,
+        DamageMultipliers, DamageType, GameMap, Position, TargetKind, TypeMetadata,
     },
 };
 
@@ -277,6 +277,8 @@ pub struct EnemyState<'a> {
     pub level: NonZeroU8,
     pub item_exceptions: &'a [ValueException],
     pub game_map: GameMap,
+    /// What it is, [`TargetKind::Champion`] by default
+    pub target_kind: TargetKind,
 }
 
 /// Defines the state of the current player, that will be used
@@ -326,8 +328,7 @@ pub struct EnemyFullState {
     pub steelcaps: bool,
     pub rocksolid: bool,
     pub randuin: bool,
-    /// Resists may go below zero after penetration, as for monsters
-    pub accept_negatives: bool,
+    pub target_kind: TargetKind,
 }
 
 #[doc(hidden)]
@@ -1310,6 +1311,7 @@ impl Default for EnemyState<'_> {
                 level: NonZeroU8::MIN,
                 item_exceptions: &[],
                 game_map: GameMap::Unknown,
+                target_kind: TargetKind::Champion,
             }
         }
     }

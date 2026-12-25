@@ -59,7 +59,7 @@ fn purchase_and_context_helpers_are_const_callable() {
         steelcaps: false,
         rocksolid: false,
         randuin: false,
-        accept_negatives: false,
+        target_kind: types::TargetKind::Champion,
     };
     const SELF_CTX: math::Ctx = PURCHASE.ctx(&ENEMY, GameMap::SummonersRift);
     const ENEMY_CTX: math::Ctx = ENEMY.ctx(&PURCHASE, GameMap::SummonersRift);
@@ -83,7 +83,7 @@ fn inferred_stats(champion_id: ChampionId, level: u8, stacks: u32, items: &[Item
         },
         ..Default::default()
     }
-    .full_state(ResistShred::new(&PlayerStats::default()), false)
+    .full_state(ResistShred::new(&PlayerStats::default()))
     .current_stats
 }
 
@@ -172,16 +172,14 @@ fn supplied_enemy_stats_skip_inference_in_const_context() {
         earth_dragons: 3,
         level: NonZeroU8::MIN,
         game_map: GameMap::Unknown,
+        target_kind: types::TargetKind::Champion,
     }
-    .full_state(
-        ResistShred {
-            armor_penetration_flat: 10.0,
-            armor_penetration_percent: 25.0,
-            magic_penetration_flat: 5.0,
-            magic_penetration_percent: 50.0,
-        },
-        false,
-    );
+    .full_state(ResistShred {
+        armor_penetration_flat: 10.0,
+        armor_penetration_percent: 25.0,
+        magic_penetration_flat: 5.0,
+        magic_penetration_percent: 50.0,
+    });
     assert_eq!(FULL.current_stats, SUPPLIED);
     assert_eq!(FULL.current_stats.missing_health_ratio(), 0.25);
     assert_eq!(
@@ -226,12 +224,12 @@ fn supplied_and_inferred_enemies_keep_defensive_effects_and_item_flags() {
             ..Default::default()
         };
         let shred = ResistShred::default();
-        let inferred = enemy.full_state(shred, false);
+        let inferred = enemy.full_state(shred);
         let supplied = EnemyState {
             current_stats: Some(inferred.current_stats),
             ..enemy
         }
-        .full_state(shred, false);
+        .full_state(shred);
         for state in [inferred, supplied] {
             close(state.modifiers.magic_mod, 0.9);
             assert_eq!(
@@ -780,7 +778,7 @@ fn coup_de_grace_and_cut_down_depend_on_enemy_health() {
             }),
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
     };
 
     const BOTH: &[RuneId] = &[RuneId::CoupDeGrace, RuneId::CutDown];
@@ -817,7 +815,7 @@ fn shadowflame_only_applies_below_its_health_threshold() {
             }),
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
     };
 
     for (health_ratio, expected) in [(0.2, 1.2), (0.39, 1.2), (0.4, 1.0), (1.0, 1.0)] {
@@ -959,7 +957,7 @@ fn inferred_warmogs_vitality_amplifies_health_converted_by_awe() {
             },
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
         .current_stats
         .max_health
     };
@@ -1003,7 +1001,7 @@ fn inferred_dragonheart_multiplies_health_after_warmogs_vitality() {
             },
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
         .current_stats
     };
 
@@ -1256,7 +1254,7 @@ fn arena_changes_retribution_and_plating() {
 
     let plating = |map: GameMap| {
         math::Ctx {
-            flags: math::CtxFlags::target(true, false, false, false),
+            flags: math::CtxFlags::target(true, false, false, types::TargetKind::Champion),
             map: map.mode(),
             ..Default::default()
         }

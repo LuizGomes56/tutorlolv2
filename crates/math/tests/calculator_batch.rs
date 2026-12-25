@@ -74,9 +74,10 @@ fn calculator_batch_matches_legacy_enemy_and_monster_rows() {
         for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
             let full_state = EnemyState {
                 base_stats: monster.stats(monster_level),
+                target_kind: monster.kind(),
                 ..Default::default()
             }
-            .full_state(shred, true);
+            .full_state(shred);
             legacy.fill(
                 i,
                 self_state.ctx(&full_state, GameMap::default()),

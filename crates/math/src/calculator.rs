@@ -19,7 +19,7 @@ use {
     },
     alloc::boxed::Box,
     core::num::NonZeroU8,
-    types::{AdaptiveType, AttackType, MapMode, StatName},
+    types::{AdaptiveType, AttackType, MapMode, StatName, TargetKind},
 };
 
 #[derive(Debug)]
@@ -1011,8 +1011,9 @@ impl DamageTable {
                     item_exceptions: e_item_exceptions,
                     earth_dragons: enemy_earth_dragons,
                     game_map,
+                    target_kind: TargetKind::Champion,
                 }
-                .full_state(shred, false);
+                .full_state(shred);
 
                 let ctx = full_state.ctx(self_state, game_map);
                 let map_mod = champion_id.map_damage_modifier(&e_champion_id, game_map);

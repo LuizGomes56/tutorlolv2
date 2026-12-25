@@ -487,7 +487,7 @@ fn eval<'a>(
                 game_map,
                 ..Default::default()
             }
-            .full_state(shred, false);
+            .full_state(shred);
 
             let map_mod = current_player_champion_id.map_damage_modifier(&e_champion_id, game_map);
             let base_row = e * rows_per_enemy;
@@ -539,7 +539,7 @@ fn eval<'a>(
                     false => kept,
                 };
 
-                let target = full_state.with_shred(*shred, false);
+                let target = full_state.with_shred(*shred);
                 let ctx = state.ctx(&target, game_map);
                 let mut buffs = *buffs;
 

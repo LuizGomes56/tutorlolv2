@@ -79,8 +79,9 @@ pub fn ctx(
 }
 
 /// Every variable a formula reads, by its name in snake case, as `bonus_ad`,
-/// with `map`, the mode of the map. A formula in JavaScript runs with this as
-/// its `ctx`, and the derived values here, as `bonus_ad`, are those `eval` reads
+/// with `map`, the mode of the map, and `target_kind`, what the target is. A
+/// formula in JavaScript runs with this as its `ctx`, and the derived values here,
+/// as `bonus_ad`, are those `eval` reads
 #[wasm_bindgen(unchecked_return_type = "CtxVariables")]
 pub fn ctx_variables(
     #[wasm_bindgen(unchecked_param_type = "Ctx | Partial<CtxFields>")] ctx: JsValue,
@@ -97,13 +98,14 @@ impl serde::Serialize for CtxVariables {
         use strum::VariantArray;
 
         let vars = types::CtxVar::VARIANTS;
-        let mut object = serializer.serialize_struct("CtxVariables", vars.len() + 1)?;
+        let mut object = serializer.serialize_struct("CtxVariables", vars.len() + 2)?;
 
         for var in vars {
             object.serialize_field(var.to_snake_case(), &self.0.get(*var))?;
         }
 
         object.serialize_field("map", &self.0.map)?;
+        object.serialize_field("target_kind", &self.0.flags.target_kind())?;
         object.end()
     }
 }

@@ -3,7 +3,7 @@ use build::generators::parser::monster_caps::{
     CapBound, CapMonsters, CapPart, CapSource, MonsterCap,
 };
 use std::collections::BTreeMap;
-use types::{CtxVar, DamageType, Key};
+use types::{CapTargets, CtxVar, DamageType, Key};
 use wiki::{
     items::item_parser::{ItemEffect, ItemEffects},
     wikitext::{AbilityModel, ChampionModel, EffectModel, Formula, Sample},
@@ -269,4 +269,53 @@ fn items_read_their_caps_from_the_wikitext_of_each_effect() {
             ),
         ]
     );
+}
+
+#[test]
+fn a_cap_knows_whether_it_covers_minions() {
+    let covers_minions = |text| match &caps(text, vec![], vec![])[..] {
+        [cap] => cap.minions,
+        caps => panic!("{caps:?}"),
+    };
+
+    assert!(covers_minions(
+        "Deals damage, with a maximum of 100 against minions and monsters."
+    ));
+    assert!(!covers_minions(
+        "Deals damage, capped at 100 against monsters."
+    ));
+    assert!(!covers_minions(
+        "Kills minions. Deals damage, capped at 100 against monsters."
+    ));
+}
+
+#[test]
+fn a_cap_limits_the_damage_against_its_targets() {
+    let damage = Formula::Var(CtxVar::EnemyMaxHealth);
+    let cap = |text| caps(text, vec![], vec![]).remove(0);
+
+    assert_eq!(
+        cap("Damage capped at 100 against minions and monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage
+            .clone()
+            .capped(CapTargets::NonChampions, Formula::Const(100.0))
+    );
+    assert_eq!(
+        cap("Damage capped at 100 against monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage
+            .clone()
+            .capped(CapTargets::Monsters, Formula::Const(100.0))
+    );
+
+    // Not supported yet, so a generator can't apply them as something else
+    for text in [
+        "Damage capped at 100 against epic monsters.",
+        "Deals a minimum of 100 against monsters.",
+    ] {
+        assert!(cap(text).limit(damage.clone()).is_err(), "{text}");
+    }
 }

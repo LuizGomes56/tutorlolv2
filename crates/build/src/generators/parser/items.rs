@@ -8,6 +8,7 @@ use {
                 DamageRange, GeneratorFnSig, Parser, WithMapChanges, infer_damage_type,
                 likely_damages,
                 model::{RiotCdn, RiotCdnItem, RiotCdnItemGold},
+                monster_caps::{CapPart, MonsterCap},
             },
             utils::RegExtractor,
         },
@@ -258,7 +259,7 @@ pub struct Item {
     pub map_damages: [Vec<(MapMode, String)>; 4],
     /// Damage caps against monsters, read from the wiki but not applied yet
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub monster_caps: Vec<super::monster_caps::MonsterCap>,
+    pub monster_caps: Vec<MonsterCap>,
 }
 
 #[derive(Copy, Clone, Debug)]
@@ -342,7 +343,7 @@ impl TryFrom<WikiItem> for Item {
             attributes: Attrs::NONE,
             constants: Default::default(),
             map_damages: Default::default(),
-            monster_caps: super::monster_caps::MonsterCap::from_item(&data.effects),
+            monster_caps: MonsterCap::from_item(&data.effects),
             data,
         })
     }
@@ -807,6 +808,28 @@ impl Item {
 
         self[attack_type][var] = damage.on(MapMode::Default).rust();
         self
+    }
+
+    /// `damage` with the cap against monsters that the wiki gives to `part` of
+    /// the damage of `source`
+    pub fn limit(&self, source: Source, part: CapPart, damage: Formula) -> MayFail<Formula> {
+        let effect = self.checked_effect(source)?;
+        let name = effect.name.as_deref().unwrap_or(source.slot());
+        let caps = self
+            .monster_caps
+            .iter()
+            .filter(|cap| cap.ability == name && cap.part == part)
+            .collect::<Vec<_>>();
+
+        match caps[..] {
+            [cap] => cap.limit(damage),
+            _ => Err(format!(
+                "{} expected exactly one {part:?} cap of {name:?}, found {}",
+                self.data.item_id,
+                caps.len()
+            )
+            .into()),
+        }
     }
 
     pub fn damage(

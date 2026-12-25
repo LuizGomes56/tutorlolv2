@@ -254,7 +254,7 @@ pub fn generate(
                     earth_dragons: dragons.enemy_earth_dragons,
                     ..Default::default()
                 }
-                .full_state(ResistShred::new(&PlayerStats::default()), false);
+                .full_state(ResistShred::new(&PlayerStats::default()));
 
                 let mut stats = state.current_stats;
 

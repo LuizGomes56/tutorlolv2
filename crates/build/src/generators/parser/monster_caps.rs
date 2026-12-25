@@ -1,10 +1,11 @@
 //! Damage caps against monsters, as "capped at 300 against monsters". They are read
-//! from the wiki into the JSON of champions and items, and the engine doesn't apply
-//! them yet
+//! from the wiki into the JSON of champions and items. Items apply them to their
+//! formulas, see [`Item::limit`](super::items::Item::limit), and champions don't yet
 use {
+    crate::MayFail,
     lazy_regex::regex,
     serde::{Deserialize, Serialize},
-    types::Key,
+    types::{CapTargets, Key},
     wiki::{
         items::item_parser::{ItemEffects, Variant, resolve_text},
         wikitext::{ChampionModel, EffectModel, Formula, Nodes, Sample},
@@ -24,6 +25,8 @@ pub struct MonsterCap {
     pub bound: CapBound,
     pub part: CapPart,
     pub monsters: CapMonsters,
+    /// Whether it applies to minions too, as "against minions and monsters"
+    pub minions: bool,
     /// Value of the cap, if it could be read. A description's cap takes the formula
     /// of the description table with its numbers, or its only number
     pub formula: Option<Formula>,
@@ -73,6 +76,27 @@ pub enum CapMonsters {
 }
 
 impl MonsterCap {
+    /// `damage` with this cap. Fails for the caps that formulas can't write yet:
+    /// minimums, and those of only some monsters
+    pub fn limit(&self, damage: Formula) -> MayFail<Formula> {
+        let Self {
+            bound: CapBound::Max,
+            monsters: CapMonsters::All,
+            formula: Some(cap),
+            ..
+        } = self
+        else {
+            return Err(format!("Unsupported cap of {}: {}", self.ability, self.text).into());
+        };
+
+        let targets = match self.minions {
+            true => CapTargets::NonChampions,
+            false => CapTargets::Monsters,
+        };
+
+        Ok(damage.capped(targets, cap.clone()))
+    }
+
     /// A value written as an expression of the level `x` and of scalings, as
     /// "150 + (300-150)/17*(x-1) for 20" or "15 (+ 100% bonus AD) (+ 50% AP)". `None`
     /// for values with ranges, as "50/4 to (50/4)*3"
@@ -197,6 +221,7 @@ impl MonsterCap {
             },
             part: CapPart::from_words(&label),
             monsters: CapMonsters::from_words(&label),
+            minions: label.contains("minion"),
             formula: Some(effect.formula.clone()),
             text: effect.label.clone(),
         })
@@ -338,6 +363,9 @@ impl Description<'_> {
                     bound,
                     part: part.unwrap_or_else(|| CapPart::from_words(&before)),
                     monsters: CapMonsters::from_words(target.as_deref().unwrap_or(&lower)),
+                    // Only when its own target names them: the rest of the sentence
+                    // may be about them for another reason
+                    minions: target.is_some_and(|target| target.contains("minion")),
                     formula: self.value_formula(value),
                     text: match continues {
                         true => value.to_owned(),

@@ -2,8 +2,14 @@ use super::*;
 
 impl Generator for BladeOfTheRuinedKing {
     fn generate(&mut self) -> MayFail {
-        let melee = self.formula_for(Named("Mist's Edge"), Melee)?;
-        let ranged = self.formula_for(Named("Mist's Edge"), Ranged)?;
+        // At most 100 against minions and monsters
+        let damage = |attack_type| {
+            let damage = self.formula_for(Named("Mist's Edge"), attack_type)?;
+            self.limit(Named("Mist's Edge"), CapPart::HealthRatio, damage)
+        };
+
+        let melee = damage(Melee)?;
+        let ranged = damage(Ranged)?;
 
         // Old formula in which basic attack is included as well as the physical
         // damage multiplier

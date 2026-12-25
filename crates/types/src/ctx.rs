@@ -230,8 +230,8 @@ macro_rules! create_eval_struct {
                 pub randuin: bool,
                 /// See [`CtxFlags::ROCKSOLID`]
                 pub rocksolid: bool,
-                /// See [`CtxFlags::NEGATIVE_RESISTS`]
-                pub negative_resists: bool,
+                /// What the target is, which some damage caps depend on
+                pub target_kind: TargetKind,
                 pub map: MapMode,
             }
 
@@ -259,7 +259,7 @@ macro_rules! create_eval_struct {
                     steelcaps: false,
                     randuin: false,
                     rocksolid: false,
-                    negative_resists: false,
+                    target_kind: TargetKind::Champion,
                     map: MapMode::Default,
                 };
 
@@ -286,7 +286,7 @@ macro_rules! create_eval_struct {
                             self.steelcaps,
                             self.randuin,
                             self.rocksolid,
-                            self.negative_resists,
+                            self.target_kind,
                         ),
                     };
 
@@ -465,17 +465,17 @@ impl Default for DamageMultipliers {
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct CtxFlags(u8);
 
-/// Bits of [`CtxFlags`], 6 of 8 used:
+/// Bits of [`CtxFlags`], 7 of 8 used:
 ///
 /// | Bit | Flag | Side |
 /// |---|---|---|
 /// | 0 | [`CtxFlags::STEELCAPS`] | target |
 /// | 1 | [`CtxFlags::RANDUIN`] | target |
 /// | 2 | [`CtxFlags::ROCKSOLID`] | target |
-/// | 3 | [`CtxFlags::NEGATIVE_RESISTS`] | target |
+/// | 3 | free | |
 /// | 4 | [`CtxFlags::MAGIC_ADAPTIVE`] | attacker |
 /// | 5 | [`CtxFlags::INFINITY_EDGE`] | attacker |
-/// | 6, 7 | free | |
+/// | 6, 7 | [`CtxFlags::target_kind`] | target |
 impl CtxFlags {
     /// The enemy owns Plated Steelcaps or Armored Advance
     pub const STEELCAPS: u8 = 1 << 0;
@@ -483,12 +483,12 @@ impl CtxFlags {
     pub const RANDUIN: u8 = 1 << 1;
     /// The enemy owns an item with the Rocksolid passive
     pub const ROCKSOLID: u8 = 1 << 2;
-    /// Resists may go below zero after penetration, as for monsters
-    pub const NEGATIVE_RESISTS: u8 = 1 << 3;
     /// Adaptive damage is magic rather than physical
     pub const MAGIC_ADAPTIVE: u8 = 1 << 4;
     /// The attacker owns Infinity Edge, see [`Ctx::infinity_edge`]
     pub const INFINITY_EDGE: u8 = 1 << 5;
+    /// First bit of the target's [`TargetKind`], stored as its discriminant
+    const TARGET_KIND_SHIFT: u32 = 6;
 
     const fn bit(set: bool, flag: u8) -> u8 {
         if set { flag } else { 0 }
@@ -509,21 +509,30 @@ impl CtxFlags {
         steelcaps: bool,
         randuin: bool,
         rocksolid: bool,
-        accept_negatives: bool,
+        target_kind: TargetKind,
     ) -> Self {
         Self(
             Self::bit(steelcaps, Self::STEELCAPS)
                 | Self::bit(randuin, Self::RANDUIN)
                 | Self::bit(rocksolid, Self::ROCKSOLID)
-                | Self::bit(accept_negatives, Self::NEGATIVE_RESISTS),
+                | (target_kind as u8) << Self::TARGET_KIND_SHIFT,
         )
     }
 
     /// Bits that come from the attacker's state
     pub const ATTACKER: Self = Self(Self::MAGIC_ADAPTIVE | Self::INFINITY_EDGE);
     /// Bits that come from the target
-    pub const TARGET: Self =
-        Self(Self::STEELCAPS | Self::RANDUIN | Self::ROCKSOLID | Self::NEGATIVE_RESISTS);
+    pub const TARGET: Self = Self::target(true, true, true, TargetKind::EpicMonster);
+
+    /// What the target is
+    pub const fn target_kind(&self) -> TargetKind {
+        match self.0 >> Self::TARGET_KIND_SHIFT {
+            0 => TargetKind::Champion,
+            1 => TargetKind::Minion,
+            2 => TargetKind::Monster,
+            _ => TargetKind::EpicMonster,
+        }
+    }
 
     pub const fn contains(&self, flag: u8) -> bool {
         self.0 & flag != 0
@@ -535,6 +544,80 @@ impl CtxFlags {
 
     pub const fn intersection(self, other: Self) -> Self {
         Self(self.0 & other.0)
+    }
+}
+
+/// What the target of a [`Ctx`] is. The first variant is zero, so a zeroed context
+/// is against a champion. [`CtxFlags`] stores it in 2 bits, so it can't grow
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    strum::EnumIter,
+    strum::IntoStaticStr,
+)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
+#[repr(u8)]
+pub enum TargetKind {
+    #[default]
+    Champion,
+    /// Also the Rift Herald once summoned, which isn't a monster
+    Minion,
+    /// Every monster that isn't epic
+    Monster,
+    /// Dragons, Voidgrubs, the Rift Herald, Atakhan and Baron Nashor
+    EpicMonster,
+}
+
+impl TargetKind {
+    /// Whether resists below zero raise the damage, as for a super minion's magic
+    /// resist
+    pub const fn accepts_negative_resists(self) -> bool {
+        !matches!(self, Self::Champion)
+    }
+}
+
+/// Targets a damage cap applies to, as "capped at 100 against minions and
+/// monsters". Formulas write each one as a method of [`Ctx`]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, strum::EnumIter, strum::FromRepr)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[repr(u8)]
+pub enum CapTargets {
+    /// Minions and monsters
+    NonChampions,
+    /// Monsters, epic or not
+    Monsters,
+}
+
+impl CapTargets {
+    pub const fn contains(self, target_kind: TargetKind) -> bool {
+        match self {
+            Self::NonChampions => !matches!(target_kind, TargetKind::Champion),
+            Self::Monsters => {
+                matches!(target_kind, TargetKind::Monster | TargetKind::EpicMonster)
+            }
+        }
+    }
+
+    /// Method of [`Ctx`] that gives the cap against these targets
+    pub const fn method(self) -> &'static str {
+        match self {
+            Self::NonChampions => "non_champion_cap",
+            Self::Monsters => "monster_cap",
+        }
+    }
+
+    /// The targets of a method of [`Ctx`], see [`Self::method`]
+    pub fn from_method(method: &str) -> Option<Self> {
+        <Self as strum::IntoEnumIterator>::iter().find(|targets| targets.method() == method)
     }
 }
 
@@ -611,6 +694,25 @@ impl Ctx {
     /// whose critical strikes it increases, as Garen's E
     pub const fn infinity_edge(&self) -> f32 {
         self.flags.contains(CtxFlags::INFINITY_EDGE) as u8 as f32
+    }
+
+    /// `cap` against minions and monsters and no limit against champions, for the
+    /// formulas capped at a value, as `(damage).min(ctx.non_champion_cap(100.0))`
+    pub const fn non_champion_cap(&self, cap: f32) -> f32 {
+        self.cap(CapTargets::NonChampions, cap)
+    }
+
+    /// `cap` against monsters and no limit against champions and minions, see
+    /// [`Self::non_champion_cap`]
+    pub const fn monster_cap(&self, cap: f32) -> f32 {
+        self.cap(CapTargets::Monsters, cap)
+    }
+
+    const fn cap(&self, targets: CapTargets, cap: f32) -> f32 {
+        match targets.contains(self.flags.target_kind()) {
+            true => cap,
+            false => f32::INFINITY,
+        }
     }
 
     const fn select(&self, flag: u8, value: f32) -> f32 {
@@ -697,7 +799,7 @@ impl Ctx {
             self.armor_penetration_percent().clamp(0.0, 100.0),
             self.armor_penetration_flat,
             self.enemy_armor,
-            self.flags.contains(CtxFlags::NEGATIVE_RESISTS),
+            self.flags.target_kind().accepts_negative_resists(),
         )
         .modifier
     }
@@ -708,7 +810,7 @@ impl Ctx {
             self.magic_penetration_percent().clamp(0.0, 100.0),
             self.magic_penetration_flat,
             self.enemy_magic_resist,
-            self.flags.contains(CtxFlags::NEGATIVE_RESISTS),
+            self.flags.target_kind().accepts_negative_resists(),
         )
         .modifier
     }

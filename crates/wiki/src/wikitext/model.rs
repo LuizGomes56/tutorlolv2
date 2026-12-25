@@ -10,7 +10,7 @@ use {
         fmt,
         ops::{Add, Div, Mul, Neg, Sub},
     },
-    types::{Attrs, CtxVar, DamageType, Key, MapMode},
+    types::{Attrs, CapTargets, CtxVar, DamageType, Key, MapMode, TargetKind},
 };
 
 /// Abilities of a champion, by key. The `Vec` is ordered by the page files
@@ -122,6 +122,13 @@ pub enum Formula {
     Pow(Box<Formula>, u8),
     /// The greater of both, as a damage with a minimum: `(a).max(b)`
     Max(Box<Formula>, Box<Formula>),
+    /// `value`, at most `cap` against `targets`, as "capped at 100 against
+    /// monsters": `(value).min(ctx.monster_cap(cap))`
+    Capped {
+        value: Box<Formula>,
+        targets: CapTargets,
+        cap: Box<Formula>,
+    },
     /// Expression kept as written, from a `f![...]` override
     Raw(String),
     /// A value that game modes change: `default` everywhere else, and each arm's
@@ -132,11 +139,12 @@ pub enum Formula {
     },
 }
 
-/// Values of the variables a [`Formula`] is evaluated with, and the map
+/// Values of the variables a [`Formula`] is evaluated with, the map and the target
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sample {
     pub vars: BTreeMap<CtxVar, f64>,
     pub map: MapMode,
+    pub target_kind: TargetKind,
 }
 
 /// An exclusive slice of level samples sharing one constant or growth rule.
@@ -147,17 +155,26 @@ struct LevelRun {
 }
 
 impl Sample {
-    /// Sample with `vars`, on the default map
+    /// Sample with `vars`, on the default map and against a champion
     pub fn new(vars: impl IntoIterator<Item = (CtxVar, f64)>) -> Self {
         Self {
             vars: vars.into_iter().collect(),
             map: MapMode::Default,
+            target_kind: TargetKind::Champion,
         }
     }
 
     /// The same sample on `map`
     pub fn on(self, map: MapMode) -> Self {
         Self { map, ..self }
+    }
+
+    /// The same sample against `target_kind`
+    pub fn against(self, target_kind: TargetKind) -> Self {
+        Self {
+            target_kind,
+            ..self
+        }
     }
 
     /// Value of `var`, or 0 if the sample does not have it
@@ -405,6 +422,14 @@ impl Formula {
             Formula::Neg(value) => -value.eval(sample)?,
             Formula::Pow(base, power) => base.eval(sample)?.powi(i32::from(*power)),
             Formula::Max(lhs, rhs) => lhs.eval(sample)?.max(rhs.eval(sample)?),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => match targets.contains(sample.target_kind) {
+                true => value.eval(sample)?.min(cap.eval(sample)?),
+                false => value.eval(sample)?,
+            },
             Formula::Raw(_) => return None,
             Formula::ByMap { default, maps } => maps
                 .iter()
@@ -684,12 +709,21 @@ impl Formula {
         f.write_str(" }")
     }
 
-    /// Whether the formula displays without parentheses around it
     /// The greater of `self` and `other`, see [`Formula::Max`]
     pub fn max(self, other: Formula) -> Formula {
         Formula::Max(Box::new(self), Box::new(other))
     }
 
+    /// `self`, at most `cap` against `targets`, see [`Formula::Capped`]
+    pub fn capped(self, targets: CapTargets, cap: Formula) -> Formula {
+        Formula::Capped {
+            value: Box::new(self),
+            targets,
+            cap: Box::new(cap),
+        }
+    }
+
+    /// Whether the formula displays without parentheses around it
     fn is_atom(&self) -> bool {
         matches!(self, Formula::Const(_) | Formula::Var(_))
     }
@@ -735,6 +769,15 @@ impl Formula {
             Formula::Neg(value) => Formula::Neg(on(value)),
             Formula::Pow(base, power) => Formula::Pow(on(base), *power),
             Formula::Max(lhs, rhs) => Formula::Max(on(lhs), on(rhs)),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => Formula::Capped {
+                value: on(value),
+                targets: *targets,
+                cap: on(cap),
+            },
             other => other.clone(),
         }
     }
@@ -790,6 +833,15 @@ impl Formula {
             Formula::Neg(value) => Formula::Neg(go(value)),
             Formula::Pow(base, power) => Formula::Pow(go(base), *power),
             Formula::Max(lhs, rhs) => Formula::Max(go(lhs), go(rhs)),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => Formula::Capped {
+                value: go(value),
+                targets: *targets,
+                cap: go(cap),
+            },
             Formula::ByMap { default, maps } => Formula::ByMap {
                 default: go(default),
                 maps: maps
@@ -811,7 +863,10 @@ impl Formula {
             | Formula::NumericTable { values, .. } => values.iter().all(|value| *value == 0.0),
             Formula::Sum(terms) => terms.iter().all(Formula::is_zero),
             Formula::Product(factors) => factors.iter().any(Formula::is_zero),
-            Formula::Div(lhs, _) | Formula::Neg(lhs) | Formula::Pow(lhs, _) => lhs.is_zero(),
+            Formula::Div(value, _)
+            | Formula::Neg(value)
+            | Formula::Pow(value, _)
+            | Formula::Capped { value, .. } => value.is_zero(),
             Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => lhs.is_zero() && rhs.is_zero(),
             Formula::ByMap { default, maps } => {
                 default.is_zero() && maps.iter().all(|(_, value)| value.is_zero())
@@ -840,7 +895,14 @@ impl Formula {
             Formula::Sum(formulas) | Formula::Product(formulas) => {
                 formulas.iter().for_each(|f| f.collect_modes(modes))
             }
-            Formula::Div(lhs, rhs) | Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => {
+            Formula::Div(lhs, rhs)
+            | Formula::Sub(lhs, rhs)
+            | Formula::Max(lhs, rhs)
+            | Formula::Capped {
+                value: lhs,
+                cap: rhs,
+                ..
+            } => {
                 lhs.collect_modes(modes);
                 rhs.collect_modes(modes);
             }
@@ -1028,6 +1090,17 @@ impl Formula {
                 f.write_str(").max(")?;
                 rhs.write(f, syntax)?;
                 f.write_str(")")
+            }
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => {
+                f.write_str("(")?;
+                value.write(f, syntax)?;
+                write!(f, ").min(ctx.{}(", targets.method())?;
+                cap.write(f, syntax)?;
+                f.write_str("))")
             }
             Formula::Raw(text) => write!(f, "({text})"),
             Formula::ByMap { default, maps } => {

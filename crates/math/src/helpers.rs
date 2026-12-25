@@ -787,7 +787,7 @@ pub const fn get_damaging_items(input: &[ItemId]) -> BitSet {
 /// the closures of the current champion. Champion and item specific bonus stats
 /// are applied in this function
 impl EnemyState<'_> {
-    pub const fn full_state(&self, shred: ResistShred, accept_negatives: bool) -> EnemyFullState {
+    pub const fn full_state(&self, shred: ResistShred) -> EnemyFullState {
         let EnemyState {
             current_stats,
             base_stats,
@@ -798,6 +798,7 @@ impl EnemyState<'_> {
             level,
             item_exceptions,
             game_map,
+            target_kind,
         } = *self;
 
         // Health granted by the map is base health, so it is part of the base
@@ -976,14 +977,14 @@ impl EnemyState<'_> {
             armor_penetration_percent,
             armor_penetration_flat,
             e_current_stats.armor,
-            accept_negatives,
+            target_kind.accepts_negative_resists(),
         );
 
         let magic_values = ResistValue::new(
             magic_penetration_percent,
             magic_penetration_flat,
             e_current_stats.magic_resist,
-            accept_negatives,
+            target_kind.accepts_negative_resists(),
         );
 
         let e_bonus_stats = e_current_stats.bonus_stats(base_stats);
@@ -1004,7 +1005,7 @@ impl EnemyState<'_> {
             steelcaps: has_item(&origin, [ItemId::PlatedSteelcaps, ItemId::ArmoredAdvance]),
             rocksolid: has_item(&origin, [ItemId::WardensMail]),
             randuin: has_item(&origin, [ItemId::RanduinsOmen]),
-            accept_negatives,
+            target_kind,
         }
     }
 }
@@ -1404,7 +1405,9 @@ impl SelfState {
 }
 
 impl EnemyFullState {
-    pub(crate) const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
+    pub(crate) const fn with_shred(mut self, shred: ResistShred) -> Self {
+        let accept_negatives = self.target_kind.accepts_negative_resists();
+
         self.armor_values = ResistValue::new(
             shred.armor_penetration_percent,
             shred.armor_penetration_flat,
@@ -1419,7 +1422,6 @@ impl EnemyFullState {
             accept_negatives,
         );
 
-        self.accept_negatives = accept_negatives;
         self
     }
 
@@ -1508,7 +1510,7 @@ impl EnemyFullState {
             steelcaps,
             rocksolid,
             randuin,
-            accept_negatives,
+            target_kind,
             ..
         } = *self;
 
@@ -1518,7 +1520,7 @@ impl EnemyFullState {
             enemy_current_health,
             enemy_max_health,
             enemy_magic_resist,
-            flags: CtxFlags::target(steelcaps, randuin, rocksolid, accept_negatives),
+            flags: CtxFlags::target(steelcaps, randuin, rocksolid, target_kind),
         }
     }
 }
@@ -1705,9 +1707,10 @@ impl DamageTable {
         for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
             let full_state = EnemyState {
                 base_stats: monster.stats(monster_level),
+                target_kind: monster.kind(),
                 ..Default::default()
             }
-            .full_state(shred, true);
+            .full_state(shred);
 
             let ctx = self_state.ctx(&full_state, game_map);
             let modifiers = modifiers.against(&full_state, self_state.adaptive_type);

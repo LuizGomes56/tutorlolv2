@@ -1,8 +1,8 @@
 use crate::common::{
-    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_BIN_MAX, OP_CTX,
-    OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK, OP_MAP_MATCH_INLINE,
-    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32,
-    OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
+    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_BIN_MAX, OP_CAPPED,
+    OP_CTX, OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK,
+    OP_MAP_MATCH_INLINE, OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG,
+    OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
 use crate::common::{ParseError, const_try};
 use crate::markup::{Html, Markup};
@@ -10,6 +10,7 @@ use crate::markup::{Html, Markup};
 use crate::prelude::*;
 use core::fmt::{self, Display};
 use heck::ToPascalCase;
+use types::{CapTargets, TargetKind};
 
 #[repr(u8)]
 #[derive(
@@ -595,6 +596,19 @@ impl FormulaRenderer<'_, '_, '_> {
                 self.expr(cursor, out)?;
                 self.close_bracket(out, ")");
             }
+            OP_CAPPED => {
+                let targets = cursor.cap_targets()?;
+
+                self.expr(cursor, out)?;
+                self.raw(out, ".");
+                self.styled(out, Class::Function, "min");
+                self.open_bracket(out, "(");
+                self.styled(out, Class::Function, targets.method());
+                self.open_bracket(out, "(");
+                self.expr(cursor, out)?;
+                self.close_bracket(out, ")");
+                self.close_bracket(out, ")");
+            }
             OP_MAX_ZERO => {
                 self.expr(cursor, out)?;
                 self.raw(out, ".");
@@ -1129,19 +1143,38 @@ impl FormulaRenderer<'_, '_, '_> {
 
                 self.styled(out, Class::Variable, "axis");
             }
-            OP_MAX | OP_MAX_ZERO => {
-                self.styled(out, Class::Type, "Math");
-                self.raw(out, ".");
-                self.styled(out, Class::Function, "max");
-                self.open_bracket(out, "(");
+            OP_CAPPED => {
+                let targets = cursor.cap_targets()?;
 
-                // Rust groups the receiver of `.max`, an argument here
-                if cursor.bytes.get(cursor.pos) == Some(&OP_GROUP) {
-                    cursor.pos += 1;
+                self.js_math(cursor, out, "min")?;
+
+                // The shortest test of the targets
+                let kinds: &[(&str, TargetKind)] = match targets {
+                    CapTargets::NonChampions => &[(" !== ", TargetKind::Champion)],
+                    CapTargets::Monsters => &[
+                        (" === ", TargetKind::Monster),
+                        (" === ", TargetKind::EpicMonster),
+                    ],
+                };
+
+                for (i, (operator, kind)) in kinds.iter().enumerate() {
+                    if i != 0 {
+                        self.raw(out, " || ");
+                    }
+
+                    self.js_ctx(out, "target_kind");
+                    self.raw(out, operator);
+                    self.styled(out, Class::String, &format!("\"{}\"", <&str>::from(*kind)));
                 }
 
+                self.raw(out, " ? ");
                 self.expr(cursor, out)?;
-                self.raw(out, ", ");
+                self.raw(out, " : ");
+                self.styled(out, Class::Constant, "Infinity");
+                self.close_bracket(out, ")");
+            }
+            OP_MAX | OP_MAX_ZERO => {
+                self.js_math(cursor, out, "max")?;
 
                 match opcode {
                     OP_MAX => self.expr(cursor, out)?,
@@ -1279,6 +1312,29 @@ impl FormulaRenderer<'_, '_, '_> {
                 self.rust_expr(cursor, out)?;
             }
         }
+
+        Ok(())
+    }
+
+    /// `Math.max(value, `, for the Rust method of the same name, whose receiver
+    /// is an argument here and needs no group
+    fn js_math(
+        &mut self,
+        cursor: &mut Cursor<'_>,
+        out: &mut String,
+        function: &str,
+    ) -> Result<(), Error> {
+        self.styled(out, Class::Type, "Math");
+        self.raw(out, ".");
+        self.styled(out, Class::Function, function);
+        self.open_bracket(out, "(");
+
+        if cursor.bytes.get(cursor.pos) == Some(&OP_GROUP) {
+            cursor.pos += 1;
+        }
+
+        self.expr(cursor, out)?;
+        self.raw(out, ", ");
 
         Ok(())
     }
@@ -1603,6 +1659,11 @@ impl<'a> Cursor<'a> {
         self.pos += 1;
 
         Ok(value)
+    }
+
+    /// Targets of a cap, see [`OP_CAPPED`]
+    fn cap_targets(&mut self) -> Result<CapTargets, Error> {
+        CapTargets::from_repr(self.u8()?).ok_or(Error::Corrupt("unknown targets of a cap"))
     }
 
     fn u32(&mut self) -> Result<u32, Error> {

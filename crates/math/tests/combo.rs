@@ -205,7 +205,7 @@ fn invalid_combos_are_rejected() {
 
     let lich = ComboStep::Item(ItemId::LichBane);
     let nashor = ComboStep::Item(ItemId::NashorsTooth);
-    let unknown = AbilityId::Q(AbilityName::_8);
+    let unknown = AbilityId::Q(AbilityName::_6);
 
     // Damaging items that are not simulated can only be listed when owned
     let not_candidate = <ItemId as strum::VariantArray>::VARIANTS

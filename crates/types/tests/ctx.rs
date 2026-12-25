@@ -1,6 +1,7 @@
 use strum::IntoEnumIterator;
 use types::{
-    AdaptiveType, Ctx, CtxAttacker, CtxFlags, CtxTarget, CtxVar, GameMap, MapMode, ResistValue,
+    AdaptiveType, CapTargets, Ctx, CtxAttacker, CtxFlags, CtxTarget, CtxVar, GameMap, MapMode,
+    ResistValue, TargetKind,
 };
 
 #[test]
@@ -17,7 +18,7 @@ fn flags_select_the_protections_and_the_adaptive_multiplier() {
         armor_penetration_percent: types::Percent::new(150.0),
         enemy_armor: 100.0,
         enemy_magic_resist: 50.0,
-        flags: CtxFlags::target(true, false, true, false)
+        flags: CtxFlags::target(true, false, true, TargetKind::Champion)
             .union(CtxFlags::attacker(AdaptiveType::Magic, false)),
         ..Default::default()
     };
@@ -35,11 +36,11 @@ fn flags_select_the_protections_and_the_adaptive_multiplier() {
 #[test]
 fn penetration_stops_at_zero_resist() {
     // 30 flat penetration against 10 armor leaves 0 armor, never a bonus
-    for negatives in [false, true] {
+    for target_kind in [TargetKind::Champion, TargetKind::Monster] {
         let resist = Ctx {
             armor_penetration_flat: 30.0,
             enemy_armor: 10.0,
-            flags: CtxFlags::target(false, false, false, negatives),
+            flags: CtxFlags::target(false, false, false, target_kind),
             ..Default::default()
         }
         .physical_resist();
@@ -49,20 +50,27 @@ fn penetration_stops_at_zero_resist() {
 }
 
 #[test]
-fn negative_resists_need_their_flag() {
+fn negative_resists_only_count_for_minions_and_monsters() {
     // A super minion's -30 magic resist amplifies the damage, penetration aside
-    let resist = |negatives| {
+    let resist = |target_kind| {
         Ctx {
             magic_penetration_flat: 18.0,
             enemy_magic_resist: -30.0,
-            flags: CtxFlags::target(false, false, false, negatives),
+            flags: CtxFlags::target(false, false, false, target_kind),
             ..Default::default()
         }
         .magic_resist()
     };
 
-    assert_eq!(resist(false), 1.0);
-    assert_eq!(resist(true), 2.0 - 100.0 / 130.0);
+    assert_eq!(resist(TargetKind::Champion), 1.0);
+
+    for target_kind in [
+        TargetKind::Minion,
+        TargetKind::Monster,
+        TargetKind::EpicMonster,
+    ] {
+        assert_eq!(resist(target_kind), 2.0 - 100.0 / 130.0);
+    }
 }
 
 #[test]
@@ -94,7 +102,7 @@ fn attacker_and_target_parts_rebuild_the_context() {
             e: 3,
             r: 2,
         },
-        flags: CtxFlags::target(true, true, false, true)
+        flags: CtxFlags::target(true, true, false, TargetKind::EpicMonster)
             .union(CtxFlags::attacker(AdaptiveType::Magic, false)),
         ..Default::default()
     };
@@ -121,7 +129,7 @@ fn attacker_and_target_parts_rebuild_the_context() {
     );
     assert_eq!(
         ctx.target().flags,
-        CtxFlags::target(true, true, false, true)
+        CtxFlags::target(true, true, false, TargetKind::EpicMonster)
     );
 }
 
@@ -147,4 +155,45 @@ fn a_zeroed_context_has_no_map_changes() {
     assert_eq!(zeroed.map, MapMode::Default);
     // Multipliers are written with every row, see `DamageMultipliers`
     assert_eq!(zeroed.with_multipliers(Default::default()), Ctx::default());
+}
+
+#[test]
+fn flags_keep_the_kind_of_target_beside_the_others() {
+    for target_kind in TargetKind::iter() {
+        for owned in [false, true] {
+            let flags = CtxFlags::target(owned, owned, owned, target_kind);
+
+            assert_eq!(flags.target_kind(), target_kind);
+            assert_eq!(flags.contains(CtxFlags::STEELCAPS), owned);
+            assert_eq!(flags.contains(CtxFlags::ROCKSOLID), owned);
+            assert_eq!(flags.intersection(CtxFlags::TARGET), flags);
+            assert_eq!(flags.intersection(CtxFlags::ATTACKER), CtxFlags::default());
+        }
+    }
+}
+
+#[test]
+fn caps_only_limit_their_targets() {
+    let caps = |target_kind| {
+        let ctx = Ctx {
+            flags: CtxFlags::target(false, false, false, target_kind),
+            ..Default::default()
+        };
+
+        [ctx.non_champion_cap(100.0), ctx.monster_cap(20.0)]
+    };
+
+    assert_eq!(caps(TargetKind::Champion), [f32::INFINITY; 2]);
+    assert_eq!(caps(TargetKind::Minion), [100.0, f32::INFINITY]);
+    assert_eq!(caps(TargetKind::Monster), [100.0, 20.0]);
+    assert_eq!(caps(TargetKind::EpicMonster), [100.0, 20.0]);
+}
+
+#[test]
+fn cap_targets_are_named_after_the_methods_of_the_context() {
+    for targets in CapTargets::iter() {
+        assert_eq!(CapTargets::from_method(targets.method()), Some(targets));
+    }
+
+    assert_eq!(CapTargets::from_method("level"), None);
 }

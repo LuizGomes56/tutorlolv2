@@ -1131,7 +1131,7 @@ impl ComboSource<'_> {
                     ),
                     shred.armor_penetration_flat,
                     state.current_stats.armor,
-                    state.accept_negatives,
+                    state.target_kind.accepts_negative_resists(),
                 );
 
                 armor_ratio = armor_values.modifier / base_armor;

@@ -108,7 +108,7 @@ impl Declarations {
 
 impl Declarations {
     /// The object `ctx_variables` returns: every `CtxVar` by its name in snake
-    /// case, and the mode of the map
+    /// case, the mode of the map and the kind of the target
     fn ctx_variables(&mut self) {
         use strum::VariantArray;
 
@@ -121,7 +121,7 @@ impl Declarations {
             "CtxVariables".into(),
             format!(
                 "/** Every variable a formula reads, as `ctx_variables` gives them */\n\
-                 export type CtxVariables = {{\n{fields}    map: MapMode;\n}};\n\n"
+                 export type CtxVariables = {{\n{fields}    map: MapMode;\n    target_kind: TargetKind;\n}};\n\n"
             ),
         );
     }

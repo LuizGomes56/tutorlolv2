@@ -134,8 +134,8 @@ fn context_variables_parse_both_spellings_but_not_expressions() {
 #[test]
 fn ability_name_conversion_accepts_the_last_variant() {
     assert_eq!(
-        AbilityName::from_repr(AbilityName::MonsterMax as u8),
-        Some(AbilityName::MonsterMax)
+        AbilityName::from_repr(AbilityName::Mega as u8),
+        Some(AbilityName::Mega)
     );
 }
 
@@ -165,12 +165,12 @@ fn numeric_conversions_accept_exactly_the_defined_discriminants() {
 fn numeric_conversions_remain_const() {
     const LAST_STAT: Option<StatName> = StatName::from_repr(23);
     const INVALID_STAT: Option<StatName> = StatName::from_repr(24);
-    const LAST_ABILITY: Option<AbilityName> = AbilityName::from_repr(AbilityName::MonsterMax as u8);
+    const LAST_ABILITY: Option<AbilityName> = AbilityName::from_repr(AbilityName::Mega as u8);
     const RANGED: Option<AttackType> = AttackType::from_repr(1);
     const MAX: Option<DamageIndex> = DamageIndex::from_repr(1);
     assert_eq!(LAST_STAT, Some(StatName::Tenacity));
     assert_eq!(INVALID_STAT, None);
-    assert_eq!(LAST_ABILITY, Some(AbilityName::MonsterMax));
+    assert_eq!(LAST_ABILITY, Some(AbilityName::Mega));
     assert_eq!(RANGED, Some(AttackType::Ranged));
     assert_eq!(MAX, Some(DamageIndex::Max));
 }
