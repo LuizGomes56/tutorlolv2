@@ -536,7 +536,8 @@ pub struct RiotMonsterKill<'a> {
 }
 
 /// What happened in a [`RealtimeEvent`], with the fields of each `EventName`.
-/// Names are Riot IDs, or internal names for structures and minions
+/// Players are named by their Riot ID without its tag, see
+/// [`RiotAllPlayers::is_named`], and structures and minions by internal names
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -986,6 +987,17 @@ impl RiotAllPlayers<'_> {
     pub fn is_champion(&self) -> bool {
         !self.champion_name.is_empty()
             || raw_skin_key(self.raw_skin_name).is_some_and(|key| parse_key(key).is_some())
+    }
+
+    /// Whether `name` is this player's. Events name players without the tag of
+    /// their Riot ID, `Player` rather than `Player#TAG`. Both are accepted
+    pub fn is_named(&self, name: &str) -> bool {
+        let game_name = self
+            .riot_id
+            .rsplit_once('#')
+            .map_or(self.riot_id, |(game_name, _)| game_name);
+
+        !name.is_empty() && (game_name == name || self.riot_id == name)
     }
 
     /// Whether this Gnar is in Mega form, in any client language

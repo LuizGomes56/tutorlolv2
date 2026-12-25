@@ -684,7 +684,7 @@ pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: T
             kill: RiotMonsterKill { killer_name, .. },
         } = event.kind
             // We need to know the player's team
-            && let Some(player) = players.iter().find(|p| p.riot_id == killer_name)
+            && let Some(player) = players.iter().find(|p| p.is_named(killer_name))
         {
             let player_team = Team::from_str(player.team).unwrap_or_default();
             let ally = player_team == team;

@@ -226,10 +226,11 @@ fn events_round_trip_as_json() {
     assert_eq!(serde_json::to_string(&event(dragon)).unwrap(), dragon);
 }
 
+/// Events name players without the tag of their Riot ID
 #[test]
 fn dragons_count_for_the_killer_team() {
     let mut game = parse(PRACTICE_TOOL);
-    let killer = game.all_players[0].riot_id;
+    let killer = game.all_players[0].riot_id_game_name;
     let team = game.all_players[0].team.parse().unwrap();
     let kill = |dragon_type| {
         let kill = RiotMonsterKill::new(killer, Box::new([]), false);
@@ -241,4 +242,32 @@ fn dragons_count_for_the_killer_team() {
 
     assert_eq!(dragons.ally_earth_dragons, 1);
     assert_eq!(dragons.ally_fire_dragons, 1);
+}
+
+#[test]
+fn enemy_dragons_count_for_the_enemy_team() {
+    let mut game = parse(PRACTICE_TOOL);
+    let team = game.all_players[0].team.parse().unwrap();
+    let kill = RiotMonsterKill::new(game.all_players[1].riot_id_game_name, Box::new([]), false);
+    let dragon_type = "Earth";
+    let kind = RiotEventKind::DragonKill { dragon_type, kill };
+    game.events.events = Box::new([RealtimeEvent::new(0, 0.0, kind)]);
+
+    let dragons = math::realtime::get_dragons(&game.events.events, &game.all_players, team);
+
+    assert_eq!(dragons.enemy_earth_dragons, 1);
+    assert_eq!(dragons.ally_earth_dragons, 0);
+}
+
+#[test]
+fn players_are_named_with_or_without_their_tag() {
+    let game = parse(PRACTICE_TOOL);
+    let player = &game.all_players[0];
+
+    assert!(player.is_named("Player1"));
+    assert!(player.is_named("Player1#TAG"));
+    assert!(!player.is_named("Player"));
+    assert!(!player.is_named("Player2"));
+    // Minions and turrets kill too, and entities without a Riot ID have an empty one
+    assert!(!RiotAllPlayers::default().is_named(""));
 }

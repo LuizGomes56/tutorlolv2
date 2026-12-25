@@ -838,36 +838,32 @@ impl EnemyState<'_> {
                 let mut has_warmogs = false;
                 let mut i = 0;
 
-                while i < item_exceptions.len() {
-                    if let Some(item_id) = item_exceptions[i].get_item_id() {
-                        match item_id {
-                            ItemId::WintersApproach => {
-                                core::hint::cold_path();
+                while i < items.len() {
+                    match items[i] {
+                        ItemId::WintersApproach => {
+                            core::hint::cold_path();
 
-                                let awe =
-                                    items::winters_approach::awe_bonus_mana_ratio(game_map.mode())
-                                        * bonus_mana;
+                            let awe =
+                                items::winters_approach::awe_bonus_mana_ratio(game_map.mode())
+                                    * bonus_mana;
 
-                                e_default_stats.max_health += awe;
-                                item_health += awe;
-                            }
-                            ItemId::Fimbulwinter => {
-                                core::hint::cold_path();
-
-                                let awe =
-                                    items::fimbulwinter::awe_bonus_mana_ratio(game_map.mode())
-                                        * bonus_mana;
-
-                                e_default_stats.max_health += awe;
-                                item_health += awe;
-                            }
-                            ItemId::WarmogsArmor => {
-                                core::hint::cold_path();
-
-                                has_warmogs = true
-                            }
-                            _ => {}
+                            e_default_stats.max_health += awe;
+                            item_health += awe;
                         }
+                        ItemId::Fimbulwinter => {
+                            core::hint::cold_path();
+
+                            let awe = items::fimbulwinter::awe_bonus_mana_ratio(game_map.mode())
+                                * bonus_mana;
+
+                            e_default_stats.max_health += awe;
+                            item_health += awe;
+                        }
+                        ItemId::WarmogsArmor => {
+                            core::hint::cold_path();
+                            has_warmogs = true
+                        }
+                        _ => {}
                     }
 
                     i += 1;

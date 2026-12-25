@@ -446,6 +446,10 @@ impl PlayerStats {
                 // Shards are never exceptions: a shard taken twice is listed twice
                 RuneId::AdaptiveForce => *adaptive_force += rules::shards::ADAPTIVE_FORCE,
                 RuneId::AttackSpeed => self.attack_speed += rules::shards::ATTACK_SPEED,
+                // Its stacks are an exception, see `Self::assign_rune_exceptions_on`
+                RuneId::LegendAlacrity => {
+                    self.attack_speed += runes::legend_alacrity::BASE_ATTACK_SPEED
+                }
                 RuneId::HealthScaling => {
                     self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL * level.get() as f32
                 }
@@ -557,6 +561,12 @@ impl PlayerStats {
                             } else {
                                 level.get() as usize - 1
                             }];
+                    }
+                    RuneId::LegendAlacrity => {
+                        use runes::legend_alacrity::*;
+
+                        self.attack_speed +=
+                            ATTACK_SPEED_PER_STACK * (stacks as f32).min(MAX_STACKS)
                     }
                     RuneId::Conqueror => {
                         use runes::conqueror::{

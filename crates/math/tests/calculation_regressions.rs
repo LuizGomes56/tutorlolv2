@@ -948,16 +948,10 @@ fn warmogs_vitality_amplifies_health_converted_by_awe() {
 #[test]
 fn inferred_warmogs_vitality_amplifies_health_converted_by_awe() {
     let enemy = |items: &[ItemId]| {
-        let exceptions = items
-            .iter()
-            .map(|&item_id| ValueException::pack_item_id(item_id, 0))
-            .collect::<Vec<_>>();
-
         EnemyState {
             champion_id: ChampionId::Garen,
             level: NonZeroU8::new(18).unwrap(),
             items,
-            item_exceptions: &exceptions,
             base_stats: SimpleStats {
                 armor: 100.0,
                 magic_resist: 100.0,
@@ -1013,23 +1007,66 @@ fn inferred_dragonheart_multiplies_health_after_warmogs_vitality() {
         .current_stats
     };
 
-    let warmogs = ValueException::pack_item_id(ItemId::WarmogsArmor, 0);
+    // 25% from Demon King's Crown applies to Warmog's bonus too
+    close(
+        enemy(&[ValueException::pack_item_id(ItemId::DemonKingsCrown, 25)]).max_health,
+        (1000.0 + 1000.0 * 1.12) * 1.25,
+    );
+}
 
-    // In either order, 25% from Demon King's Crown applies to Warmog's bonus too
-    for exceptions in [
-        [
-            ValueException::pack_item_id(ItemId::DemonKingsCrown, 25),
-            warmogs,
-        ],
-        [
-            warmogs,
-            ValueException::pack_item_id(ItemId::DemonKingsCrown, 25),
-        ],
+/// Enemies infer the health passives of their items as the player does, from
+/// the items alone: a live game has no exceptions
+#[test]
+fn enemies_infer_the_health_passives_of_their_items() {
+    for item in [
+        ItemId::WarmogsArmor,
+        ItemId::Fimbulwinter,
+        ItemId::WintersApproach,
     ] {
+        let items = [item];
+        let enemies = [InputMinData {
+            items: &items,
+            level: NonZeroU8::new(18).unwrap(),
+            champion_id: ChampionId::Ahri,
+            ..Default::default()
+        }];
+        let mut input = game(&items, &[], &enemies);
+        input.active_player.data.champion_id = ChampionId::Ahri;
+        input.active_player.data.level = NonZeroU8::new(18).unwrap();
+
+        let output = calculator(input);
+
         close(
-            enemy(&exceptions).max_health,
-            (1000.0 + 1000.0 * 1.12) * 1.25,
+            output.enemies[0].current_stats.max_health,
+            output.current_player.current_stats.max_health,
         );
+    }
+}
+
+/// 3% bonus attack speed when owned, and 1.5% for each of up to 10 stacks
+#[test]
+fn legend_alacrity_grants_attack_speed_by_stacks() {
+    let runes = [RuneId::LegendAlacrity];
+    let attack_speed = |runes: &[RuneId], exceptions: &[ValueException]| {
+        let mut input = game(&[], runes, &[]);
+        input.active_player.rune_exceptions = exceptions;
+        calculator(input).current_player.current_stats.attack_speed
+    };
+
+    let without = attack_speed(&[], &[]);
+    let ratio = game(&[], &[], &[])
+        .active_player
+        .data
+        .champion_id
+        .stats()
+        .attack_speed_ratio;
+
+    close(attack_speed(&runes, &[]) - without, ratio * 0.03);
+
+    for (stacks, percent) in [(0, 0.03), (4, 0.09), (10, 0.18), (50, 0.18)] {
+        let exceptions = [ValueException::pack_rune_id(RuneId::LegendAlacrity, stacks)];
+
+        close(attack_speed(&runes, &exceptions) - without, ratio * percent);
     }
 }
 
