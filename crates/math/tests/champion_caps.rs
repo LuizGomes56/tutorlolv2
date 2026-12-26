@@ -1,18 +1,28 @@
-//! Champions whose damage the wiki caps against monsters apply the cap inside the
-//! formula of the ability, before the resistances. The caps here are written by
-//! hand from the wiki, so they don't come from the parser that generates them
+//! Champions whose damage the wiki changes or caps against minions and monsters do it
+//! inside the formula of the ability, before the resistances. The caps and bonuses
+//! here are written by hand from the wiki, so they don't come from the parser that
+//! generates them
 
 #![cfg(feature = "engine")]
 
 use math::{AbilityId, AbilityName, ChampionId, Ctx};
+use std::collections::BTreeSet;
 use types::{
-    CapTargets::{self, Monsters, NonChampions},
-    CtxFields, MapMode, TargetKind,
+    CtxFields, MapMode,
+    TargetGroup::{self, Monsters, NonChampions},
+    TargetKind,
 };
 
 use AbilityId::*;
 use AbilityName::*;
 use Part::*;
+
+const KINDS: [TargetKind; 4] = [
+    TargetKind::Champion,
+    TargetKind::Minion,
+    TargetKind::Monster,
+    TargetKind::EpicMonster,
+];
 
 /// What a cap limits
 #[derive(Clone, Copy, PartialEq)]
@@ -58,7 +68,7 @@ fn flamespitter(ctx: &Ctx) -> f32 {
     by_level_growth(ctx, 65.0, 300.0)
 }
 
-type Cap = (ChampionId, AbilityId, Part, CapTargets, fn(&Ctx) -> f32);
+type Cap = (ChampionId, AbilityId, Part, TargetGroup, fn(&Ctx) -> f32);
 
 const CAPS: &[Cap] = &[
     (ChampionId::Aatrox, P(Void), Damage, Monsters, |c| {
@@ -248,13 +258,6 @@ fn ctx(level: f32, rank: u8, health: f32, map: MapMode, target_kind: TargetKind)
 
 #[test]
 fn caps_limit_the_damage_against_their_targets_only() {
-    const KINDS: [TargetKind; 4] = [
-        TargetKind::Champion,
-        TargetKind::Minion,
-        TargetKind::Monster,
-        TargetKind::EpicMonster,
-    ];
-
     for &(champion_id, ability, part, targets, cap) in CAPS {
         let name = format!("{champion_id:?} {ability:?}");
         let mut limited = 0;
@@ -300,8 +303,11 @@ fn caps_limit_the_damage_against_their_targets_only() {
 
 #[test]
 fn no_other_damage_of_these_champions_scales_with_the_health_of_monsters() {
-    let mut champions = CAPS.iter().map(|cap| cap.0).collect::<Vec<_>>();
-    champions.dedup();
+    let champions = CAPS
+        .iter()
+        .map(|cap| cap.0)
+        .chain(BONUSES.iter().map(|bonus| bonus.0))
+        .collect::<BTreeSet<_>>();
 
     let uncapped = champions
         .into_iter()
@@ -319,18 +325,33 @@ fn no_other_damage_of_these_champions_scales_with_the_health_of_monsters() {
 
             high > low
         })
-        .collect::<Vec<_>>();
+        .collect::<BTreeSet<_>>();
 
     let known = [
-        // Its physical part is capped, and the wiki doesn't tell about its true damage
-        (ChampionId::KSante, W(Max)),
-        // Capped after the damage that monsters receive is increased, not written yet
-        (ChampionId::Kindred, W(Void)),
         // Only champions receive these
+        (ChampionId::Camille, R(Void)),
         (ChampionId::Kled, R(Min)),
         (ChampionId::Kled, R(Max)),
         (ChampionId::Viego, R(Max)),
-    ];
+        // Its physical part is capped, and the wiki doesn't tell about its true damage
+        (ChampionId::KSante, W(Max)),
+        // Capped at 9999
+        (ChampionId::Maokai, Q(Void)),
+        // The wiki has no cap for them
+        (ChampionId::Shyvana, E(Void)),
+        (ChampionId::Shyvana, E(Min)),
+        (ChampionId::Shyvana, E(Max)),
+        // Capped against epic monsters only
+        (ChampionId::Renata, P(Void)),
+        (ChampionId::Sejuani, P(Void)),
+        (ChampionId::Zed, P(Void)),
+        // Their caps aren't applied yet
+        (ChampionId::Pantheon, W(Void)),
+        (ChampionId::Smolder, Q(Min)),
+        (ChampionId::Smolder, Q(Max)),
+    ]
+    .into_iter()
+    .collect::<BTreeSet<_>>();
 
     assert_eq!(uncapped, known);
 }
@@ -346,4 +367,445 @@ fn a_damage_made_from_a_capped_one_is_capped() {
     let physical = eval(TargetKind::Champion, W(Min));
 
     assert!((monster - (champion - physical + 500.0)).abs() < 1.0);
+}
+
+/// A damage against `kind`, as champions take it, and what the formulas read
+struct Hit {
+    champion_id: ChampionId,
+    kind: TargetKind,
+    /// Against `kind`
+    ctx: Ctx,
+    /// The same one against a champion
+    champion: Ctx,
+    /// The part that scales with the health of the target
+    health: f32,
+    rest: f32,
+}
+
+impl Hit {
+    fn total(&self) -> f32 {
+        self.rest + self.health
+    }
+
+    /// `damage` against `targets`, else the damage of champions
+    fn when(&self, targets: TargetGroup, damage: f32) -> f32 {
+        match targets.contains(self.kind) {
+            true => damage,
+            false => self.total(),
+        }
+    }
+
+    /// The value for `kind`, of minions, monsters and epic monsters. 1 for champions
+    fn pick(&self, [minion, monster, epic]: [f32; 3]) -> f32 {
+        match self.kind {
+            TargetKind::Champion => 1.0,
+            TargetKind::Minion => minion,
+            TargetKind::Monster => monster,
+            TargetKind::EpicMonster => epic,
+        }
+    }
+
+    fn ratio(&self, ratios: [f32; 3]) -> f32 {
+        self.total() * self.pick(ratios)
+    }
+
+    /// Another damage of the same champion, as champions take it
+    fn other(&self, ability: AbilityId) -> f32 {
+        self.champion_id.eval(&self.champion, ability)
+    }
+}
+
+type Bonus = (ChampionId, &'static [AbilityId], fn(&Hit) -> f32);
+
+/// Only monsters, epic or not
+const fn monsters(ratio: f32) -> [f32; 3] {
+    [1.0, ratio, ratio]
+}
+
+const BONUSES: &[Bonus] = &[
+    // 25 on the first cast, increased as its base damage: 1.75 by the Sweetspot, and
+    // 1.25 and 1.5 by the next casts
+    (ChampionId::Aatrox, &[Q(_1Min)], |h| {
+        h.when(Monsters, h.total() + 25.0)
+    }),
+    (ChampionId::Aatrox, &[Q(_1Max)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 1.75)
+    }),
+    (ChampionId::Aatrox, &[Q(_2Min)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 1.25)
+    }),
+    (ChampionId::Aatrox, &[Q(_2Max)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 1.25 * 1.75)
+    }),
+    (ChampionId::Aatrox, &[Q(_3Min)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 1.5)
+    }),
+    (ChampionId::Aatrox, &[Q(_3Max)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 1.5 * 1.75)
+    }),
+    (ChampionId::Aatrox, &[Q(Min)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 3.75)
+    }),
+    (ChampionId::Aatrox, &[Q(Max)], |h| {
+        h.when(Monsters, h.total() + 25.0 * 3.75 * 1.75)
+    }),
+    (ChampionId::Akshan, &[Q(Min), Q(Max)], |h| {
+        h.when(NonChampions, h.total() * by_rank(h.ctx.q_level(), 0.4, 0.1))
+    }),
+    (
+        ChampionId::Ambessa,
+        &[Q(Min), Q(Max), Q(_1Min), Q(_1Max)],
+        |h| {
+            let cap = by_level(&h.ctx, 100.0, 300.0);
+            h.when(Monsters, h.rest + 75.0 + h.health.min(cap))
+        },
+    ),
+    (
+        ChampionId::Aurora,
+        &[Q(Min), Q(Max), Q(_1Min), Q(_1Max)],
+        |h| h.ratio([0.4, 0.5, 0.5]),
+    ),
+    (ChampionId::Belveth, &[Q(Void)], |h| {
+        h.when(Monsters, h.total() + 70.0)
+    }),
+    (ChampionId::Belveth, &[E(Min), E(Max)], |h| {
+        h.ratio(monsters(2.0))
+    }),
+    (ChampionId::Belveth, &[R(Void)], |h| {
+        h.when(Monsters, h.total().min(1500.0))
+    }),
+    // One stack, of 16 ticks
+    (ChampionId::Brand, &[P(Void)], |h| {
+        let cap = h.pick([0.0, 200.0, 320.0]);
+        h.when(Monsters, (h.total() * 2.7).min(cap))
+    }),
+    (ChampionId::Brand, &[P(_1)], |h| {
+        let cap = match h.ctx.level {
+            ..6.0 => 270.0,
+            ..11.0 => 355.0,
+            ..16.0 => 440.0,
+            _ => 525.0,
+        };
+        h.when(Monsters, h.total().min(cap))
+    }),
+    (ChampionId::Briar, &[W(Void)], |h| {
+        h.when(NonChampions, h.rest * 1.1 + (h.health * 1.1).min(400.0))
+    }),
+    // 110% AD instead of 60% to 80%
+    (ChampionId::Caitlyn, &[P(Void)], |h| {
+        let ratio = match h.ctx.level {
+            ..7.0 => 0.6,
+            ..13.0 => 0.7,
+            _ => 0.8,
+        };
+        h.when(
+            NonChampions,
+            h.total() + (1.1 - ratio) * h.ctx.attack_damage,
+        )
+    }),
+    (ChampionId::Camille, &[W(Min)], |h| h.ratio([1.0, 0.5, 1.0])),
+    (ChampionId::Camille, &[W(Max)], |h| {
+        let ratio = h.pick([1.0, 0.5, 1.0]);
+        h.when(Monsters, h.rest * ratio + (h.health * ratio).min(300.0))
+    }),
+    (ChampionId::Chogath, &[E(Min)], |h| {
+        let damage = by_rank(h.ctx.e_level(), 110.0, 50.0) + 0.3 * h.ctx.ability_power;
+        h.when(Monsters, damage)
+    }),
+    (ChampionId::Chogath, &[E(Max)], |h| {
+        let damage = by_rank(h.ctx.e_level(), 330.0, 150.0) + 0.9 * h.ctx.ability_power;
+        h.when(Monsters, damage)
+    }),
+    (ChampionId::Chogath, &[R(Void)], |h| {
+        let damage = 1200.0 + 0.5 * h.ctx.ability_power + 0.1 * h.ctx.bonus_health();
+        h.when(NonChampions, damage)
+    }),
+    (ChampionId::Darius, &[P(Min), P(Max)], |h| {
+        h.ratio(monsters(2.5))
+    }),
+    (ChampionId::Diana, &[P(Void)], |h| h.ratio(monsters(2.7))),
+    (ChampionId::DrMundo, &[E(Min), E(Max)], |h| {
+        h.ratio([1.4; 3])
+    }),
+    (ChampionId::Ekko, &[P(Void)], |h| h.ratio(monsters(2.7))),
+    (ChampionId::Ezreal, &[R(Void)], |h| {
+        let ctx = &h.ctx;
+        let modified =
+            by_rank(ctx.r_level(), 150.0, 75.0) + ctx.bonus_ad() + 1.1 * ctx.ability_power;
+
+        match h.kind {
+            TargetKind::Minion | TargetKind::Monster => modified,
+            _ => h.total(),
+        }
+    }),
+    (ChampionId::Fiddlesticks, &[Q(Min), Q(Max)], |h| {
+        h.when(Monsters, h.total().min(400.0))
+    }),
+    (ChampionId::Fiddlesticks, &[W(Min)], |h| {
+        h.ratio([0.5, 1.35, 1.35])
+    }),
+    (
+        ChampionId::Fiddlesticks,
+        &[W(Max), W(_1)],
+        |h| match Monsters.contains(h.kind) {
+            true => h.rest * 1.35 + (h.health * 1.35).min(400.0),
+            false => h.ratio([0.5, 1.0, 1.0]),
+        },
+    ),
+    (ChampionId::Fizz, &[W(Void), W(_1)], |h| {
+        h.when(Monsters, h.total() + 90.0)
+    }),
+    (ChampionId::Galio, &[E(Void)], |h| h.ratio([0.8; 3])),
+    (ChampionId::Hwei, &[E(_1)], |h| h.ratio([0.6, 1.35, 1.35])),
+    (ChampionId::Hwei, &[W(Min)], |h| h.ratio([0.5, 0.5, 1.0])),
+    // The bonus damage of low health targets is capped at 300
+    (ChampionId::Hwei, &[W(Max)], |h| {
+        let ratio = h.pick([0.5, 0.5, 1.0]);
+        let base = h.other(W(Min)) * ratio;
+        let bonus = h.total() * ratio - base;
+
+        match Monsters.contains(h.kind) {
+            true => base + bonus.min(300.0),
+            false => base + bonus,
+        }
+    }),
+    (ChampionId::Jayce, &[Q(_1), Q(Min), Q(Max)], |h| {
+        h.when(Monsters, h.total() + 10.0)
+    }),
+    (ChampionId::Kalista, &[E(Void), E(_1)], |h| {
+        h.ratio([1.0, 1.0, 0.5])
+    }),
+    (ChampionId::Kayn, &[Q(Min)], |h| {
+        h.when(NonChampions, h.total() + 40.0)
+    }),
+    (ChampionId::Kayn, &[Q(Max)], |h| {
+        h.when(NonChampions, h.total() + 80.0)
+    }),
+    (ChampionId::Kennen, &[E(Void)], |h| h.ratio([0.65; 3])),
+    (ChampionId::Kindred, &[W(Void)], |h| {
+        let cap = 112.5 + 15.0 * h.ctx.stacks;
+        h.when(Monsters, h.rest * 1.65 + (h.health * 1.65).min(cap))
+    }),
+    (ChampionId::Malphite, &[W(_1), W(_2)], |h| {
+        h.ratio(monsters(1.8))
+    }),
+    (ChampionId::Malzahar, &[W(Void)], |h| {
+        h.ratio([1.0, 1.0, 0.5])
+    }),
+    (ChampionId::Maokai, &[Q(Void)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.q_level(), 150.0, 10.0))
+    }),
+    // The first hit, one of the next at 25%, and all of 1 and 3
+    (ChampionId::MasterYi, &[Q(Min)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.q_level(), 60.0, 25.0))
+    }),
+    (ChampionId::MasterYi, &[Q(_1)], |h| {
+        let bonus = 0.25 * by_rank(h.ctx.q_level(), 60.0, 25.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (ChampionId::MasterYi, &[Q(Max)], |h| {
+        let bonus = 1.75 * by_rank(h.ctx.q_level(), 60.0, 25.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (
+        ChampionId::Morgana,
+        &[W(Min), W(Max), W(_1Min), W(_1Max)],
+        |h| h.ratio(monsters(1.7)),
+    ),
+    // Only the first hit
+    (ChampionId::Nautilus, &[E(Min), E(Max)], |h| {
+        let first = by_rank(h.ctx.e_level(), 125.0, 40.0) + 0.5 * h.ctx.ability_power;
+        h.when(Monsters, h.total() - h.other(E(Min)) + first)
+    }),
+    (ChampionId::Neeko, &[Q(Min), Q(_1)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.q_level(), 35.0, 15.0))
+    }),
+    (ChampionId::Neeko, &[Q(Max)], |h| {
+        let bonus = 3.0 * by_rank(h.ctx.q_level(), 35.0, 15.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (ChampionId::Neeko, &[W(Void)], |h| {
+        h.when(Monsters, h.total() + 75.0)
+    }),
+    (ChampionId::Nunu, &[Q(Void)], |h| {
+        h.when(NonChampions, by_rank(h.ctx.q_level(), 400.0, 200.0))
+    }),
+    (ChampionId::Olaf, &[Q(Void)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.q_level(), 20.0, 25.0))
+    }),
+    (
+        ChampionId::Pantheon,
+        &[Q(_1Min), Q(_1Max), Q(_2Min), Q(_2Max), Q(_3Min), Q(_3Max)],
+        |h| h.ratio([0.7, 0.8, 0.8]),
+    ),
+    (
+        ChampionId::Qiyana,
+        &[Q(Min), Q(Max), Q(_1), Q(_2), Q(_3)],
+        |h| h.ratio(monsters(1.6)),
+    ),
+    (ChampionId::Quinn, &[P(Void)], |h| {
+        h.when(Monsters, h.total() + 75.0)
+    }),
+    (ChampionId::Quinn, &[Q(Void)], |h| h.ratio(monsters(2.0))),
+    (ChampionId::Renata, &[P(Void)], |h| {
+        h.when(TargetGroup::EpicMonsters, h.total().min(150.0))
+    }),
+    (ChampionId::Rengar, &[W(Void)], |h| {
+        h.when(Monsters, h.total() + by_level(&h.ctx, 65.0, 130.0))
+    }),
+    (ChampionId::Sejuani, &[P(Void)], |h| {
+        h.when(TargetGroup::EpicMonsters, h.total().min(250.0))
+    }),
+    (ChampionId::Sett, &[E(Void)], |h| {
+        h.when(Monsters, h.total() + by_level(&h.ctx, 125.0, 250.0))
+    }),
+    (ChampionId::Shaco, &[W(Min), W(Max)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.w_level(), 20.0, 15.0))
+    }),
+    // Each of 3 attacks has the cap
+    (ChampionId::Shen, &[Q(Min), Q(_1Min)], |h| {
+        let cap = by_rank(h.ctx.q_level(), 120.0, 20.0);
+        h.when(Monsters, (h.total() * 2.0).min(cap))
+    }),
+    (ChampionId::Shen, &[Q(Max), Q(_1Max)], |h| {
+        let cap = 3.0 * by_rank(h.ctx.q_level(), 120.0, 20.0);
+        h.when(Monsters, (h.total() * 2.0).min(cap))
+    }),
+    (ChampionId::Shyvana, &[Q(Void)], |h| {
+        h.when(Monsters, h.total() + 10.0)
+    }),
+    (ChampionId::Sion, &[Q(Min), Q(Max)], |h| {
+        h.ratio([0.6, 1.65, 1.65])
+    }),
+    (ChampionId::Smolder, &[R(Min), R(Max)], |h| {
+        h.ratio([0.5; 3])
+    }),
+    (ChampionId::Sylas, &[P(Min), P(Max)], |h| {
+        h.ratio(monsters(1.15))
+    }),
+    // The bonus is of each shard, so it changes as the shard does: 1.8 empowered, 0.4
+    // for the ones after the first, and 2.6 all of them
+    (ChampionId::Taliyah, &[Q(Min)], |h| {
+        h.when(Monsters, h.total() + by_rank(h.ctx.q_level(), 20.0, 5.0))
+    }),
+    (ChampionId::Taliyah, &[Q(_1)], |h| {
+        let bonus = 1.8 * by_rank(h.ctx.q_level(), 20.0, 5.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (ChampionId::Taliyah, &[Q(_2)], |h| {
+        let bonus = 0.4 * by_rank(h.ctx.q_level(), 20.0, 5.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (ChampionId::Taliyah, &[Q(Max)], |h| {
+        let bonus = 2.6 * by_rank(h.ctx.q_level(), 20.0, 5.0);
+        h.when(Monsters, h.total() + bonus)
+    }),
+    (ChampionId::Taliyah, &[E(Void), E(_1), E(_2)], |h| {
+        h.ratio(monsters(2.25))
+    }),
+    (ChampionId::Teemo, &[E(Void), E(Min), E(Max)], |h| {
+        h.ratio(monsters(1.6))
+    }),
+    (ChampionId::Vayne, &[W(Void)], |h| {
+        h.when(Monsters, by_rank(h.ctx.w_level(), 140.0, 15.0))
+    }),
+    (ChampionId::Vex, &[P(Void)], |h| {
+        let damage = match h.ctx.level {
+            ..6.0 => 40.0,
+            ..9.0 => 45.0,
+            ..13.0 => 50.0,
+            ..16.0 => 55.0,
+            _ => 60.0,
+        };
+        h.when(NonChampions, damage)
+    }),
+    (ChampionId::Zaahen, &[Q(Void), Q(Min), Q(Max)], |h| {
+        h.ratio(monsters(2.0))
+    }),
+    (ChampionId::Zaahen, &[E(Min), E(Max)], |h| {
+        h.when(Monsters, h.total() + 50.0)
+    }),
+    (ChampionId::Zed, &[P(Void)], |h| match h.kind {
+        TargetKind::EpicMonster => (h.total() * 0.75).min(175.0),
+        _ => h.ratio([1.0, 0.75, 1.0]),
+    }),
+];
+
+#[test]
+fn damages_change_against_their_targets_only() {
+    let mut failures = Vec::new();
+
+    for &(champion_id, abilities, expected) in BONUSES {
+        for &ability in abilities {
+            let mut changed = false;
+            let mut failure = None;
+
+            for (level, rank) in [(1.0, 1), (11.0, 3), (18.0, 5)] {
+                for map in [MapMode::Default, MapMode::Aram, MapMode::Arena] {
+                    for health in [100.0, 1500.0, 100_000.0] {
+                        for kind in KINDS {
+                            let eval = |ctx: &Ctx| champion_id.eval(ctx, ability);
+                            let champion = ctx(level, rank, health, map, TargetKind::Champion);
+                            let rest = eval(&ctx(level, rank, 0.0, map, TargetKind::Champion));
+                            let hit = Hit {
+                                champion_id,
+                                kind,
+                                ctx: ctx(level, rank, health, map, kind),
+                                champion,
+                                health: eval(&champion) - rest,
+                                rest,
+                            };
+                            let expected = match kind {
+                                TargetKind::Champion => hit.total(),
+                                _ => expected(&hit),
+                            };
+                            let result = eval(&hit.ctx);
+
+                            changed |= (result - hit.total()).abs() > 0.5;
+
+                            if (result - expected).abs() > 0.001 * expected.max(1.0) {
+                                failure.get_or_insert_with(|| {
+                                    format!(
+                                        "{champion_id:?} {ability:?} against a {kind:?} with \
+                                         {health} health at level {level}, {map:?}: {result}, \
+                                         expected {expected}"
+                                    )
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !changed {
+                failure.get_or_insert(format!("{champion_id:?} {ability:?} never changes"));
+            }
+
+            failures.extend(failure);
+        }
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Consume is magic damage to champions, and true damage to the others
+#[test]
+fn true_damage_ignores_the_resistance_of_a_magic_ability() {
+    let damage = |target_kind| {
+        let ctx = CtxFields {
+            level: 18.0,
+            q_level: 5,
+            enemy_max_health: 3000.0,
+            enemy_magic_resist: 150.0,
+            target_kind,
+            ..Default::default()
+        }
+        .build();
+
+        // As the calculator applies the type of the damage
+        ChampionId::Nunu.eval(&ctx, Q(Void)) * ctx.magic_multiplier()
+    };
+
+    assert!((damage(TargetKind::Monster) - 1200.0).abs() < 0.5);
+    assert!(damage(TargetKind::Champion) < 220.0);
 }

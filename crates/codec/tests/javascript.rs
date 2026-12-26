@@ -143,3 +143,16 @@ fn rust_is_unchanged() {
     // The default language, as the apps render it
     assert_eq!(Language::default(), Language::Rust);
 }
+
+#[test]
+fn values_against_some_targets_are_conditions() {
+    assert_eq!(
+        render("5 * ctx.against_minions(0.6, 1)"),
+        "5 * (ctx.target_kind === \"Minion\" ? 0.6 : 1)"
+    );
+    assert_eq!(
+        render("ctx.against_monsters(3 * ctx.level, 0)"),
+        "(ctx.target_kind === \"Monster\" || ctx.target_kind === \"EpicMonster\" \
+         ? 3 * ctx.level : 0)"
+    );
+}

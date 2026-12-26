@@ -2,11 +2,15 @@ use super::*;
 
 impl Generator for Zed {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::P, "monsters")?;
+
         self.take("Innate", P(Void))?
             .take("Physical Damage", Q(Max))?
             .take("Reduced Damage", Q(Min))?
             .take("Physical Damage", E(Void))?
             .take("Physical Damage", R(Void))?
+            .edit(P(Void), |p| f![p * monsters])
+            .limit(P(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Void)),

@@ -6,7 +6,7 @@ use {
     crate::MayFail,
     lazy_regex::regex,
     serde::{Deserialize, Serialize},
-    types::{CapTargets, Key},
+    types::{Key, TargetGroup},
     wiki::{
         items::item_parser::{ItemEffects, Variant, resolve_text},
         wikitext::{ChampionModel, EffectModel, Formula, Nodes, Sample},
@@ -87,6 +87,9 @@ pub struct Limit {
     pub only_health: bool,
     /// Times the cap applies, as a total of many hits
     pub times: f64,
+    /// Heading of the description with the cap, when the ability has another one of the
+    /// same part
+    pub heading: Option<&'static str>,
 }
 
 impl Limit {
@@ -98,6 +101,7 @@ impl Limit {
             key: None,
             only_health: false,
             times: 1.0,
+            heading: None,
         }
     }
 
@@ -119,6 +123,14 @@ impl Limit {
         }
     }
 
+    /// The cap written in the description under `heading`
+    pub const fn described_in(self, heading: &'static str) -> Self {
+        Self {
+            heading: Some(heading),
+            ..self
+        }
+    }
+
     /// The cap of `times` hits, for a total whose cap the wiki gives by hit
     pub const fn times(self, times: f64) -> Self {
         Self { times, ..self }
@@ -133,11 +145,12 @@ impl MonsterCap {
     }
 
     /// What the cap applies against, and its value. Fails for the caps that formulas
-    /// can't write yet: minimums, and those of only some monsters
-    pub fn value(&self) -> MayFail<(CapTargets, Formula)> {
+    /// can't write yet: minimums, and those of minions and only some monsters
+    pub fn value(&self) -> MayFail<(TargetGroup, Formula)> {
         let Self {
             bound: CapBound::Max,
-            monsters: CapMonsters::All,
+            monsters,
+            minions,
             formula: Some(cap),
             ..
         } = self
@@ -145,9 +158,15 @@ impl MonsterCap {
             return Err(format!("Unsupported cap of {}: {}", self.ability, self.text).into());
         };
 
-        let targets = match self.minions {
-            true => CapTargets::NonChampions,
-            false => CapTargets::Monsters,
+        let targets = match (monsters, minions) {
+            (CapMonsters::All, true) => TargetGroup::NonChampions,
+            (CapMonsters::All, false) => TargetGroup::Monsters,
+            (CapMonsters::NonEpic, true) => TargetGroup::MinionsAndNonEpics,
+            (CapMonsters::NonEpic, false) => TargetGroup::NonEpicMonsters,
+            (CapMonsters::Epic, false) => TargetGroup::EpicMonsters,
+            (CapMonsters::Epic, true) => {
+                return Err(format!("Unsupported cap of {}: {}", self.ability, self.text).into());
+            }
         };
 
         Ok((targets, cap.clone()))
@@ -376,11 +395,12 @@ impl Description<'_> {
                 // monsters, the damage is capped at …"
                 let named_before = against
                     .captures_iter(&sentence[..found.get(0).map_or(0, |m| m.start())])
-                    .any(|t| CapMonsters::named_in(&t[1].to_lowercase()));
+                    .map(|t| t[1].to_lowercase())
+                    .find(|t| CapMonsters::named_in(t));
 
-                if target
-                    .as_ref()
-                    .map_or(!named_before, |t| !CapMonsters::named_in(t))
+                let named = target.as_ref().or(named_before.as_ref());
+
+                if !named.is_some_and(|t| CapMonsters::named_in(t))
                     || value.is_empty()
                     || !value.starts_with(|c: char| c.is_ascii_digit())
                     || value.ends_with("stacks")
@@ -421,9 +441,9 @@ impl Description<'_> {
                     bound,
                     part: part.unwrap_or_else(|| CapPart::from_words(&before)),
                     monsters: CapMonsters::from_words(target.as_deref().unwrap_or(&lower)),
-                    // Only when its own target names them: the rest of the sentence
-                    // may be about them for another reason
-                    minions: target.is_some_and(|target| CapMonsters::minions_named_in(&target)),
+                    // Only when the words of its target name them: the rest of the
+                    // sentence may be about them for another reason
+                    minions: named.is_some_and(|t| CapMonsters::minions_named_in(t)),
                     formula: self.value_formula(value),
                     text: match continues {
                         true => value.to_owned(),

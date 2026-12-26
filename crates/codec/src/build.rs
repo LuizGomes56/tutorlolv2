@@ -1,14 +1,14 @@
 use crate::common::{
-    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_CAPPED, OP_CTX,
-    OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK, OP_MAP_MATCH_INLINE,
-    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32,
-    OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
+    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AGAINST, OP_AXIS, OP_BIN_BASE, OP_CAPPED,
+    OP_CTX, OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK,
+    OP_MAP_MATCH_INLINE, OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG,
+    OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
 #[allow(unused_imports)]
 use crate::prelude::*;
 use std::collections::HashMap;
 use std::convert::TryFrom;
-use types::CapTargets;
+use types::TargetGroup;
 
 pub type CtxResolver = fn(&str) -> Option<u8>;
 
@@ -35,8 +35,14 @@ enum Ast {
     /// `(value).min(ctx.monster_cap(cap))`
     Capped {
         value: Box<Ast>,
-        targets: CapTargets,
+        targets: TargetGroup,
         cap: Box<Ast>,
+    },
+    /// `ctx.against_monsters(value, other)`
+    Against {
+        targets: TargetGroup,
+        value: Box<Ast>,
+        other: Box<Ast>,
     },
     Number(u32),
     Ctx(u8),
@@ -127,6 +133,10 @@ impl Ast {
                 value.count_numbers(freq);
                 cap.count_numbers(freq);
             }
+            Self::Against { value, other, .. } => {
+                value.count_numbers(freq);
+                other.count_numbers(freq);
+            }
             Self::Axis => {}
             Self::Number(bits) => *freq.entry(*bits).or_default() += 1,
             Self::Binary { left, right, .. } => {
@@ -183,6 +193,16 @@ impl Ast {
                 out.push(*targets as u8);
                 value.encode(constants, out);
                 cap.encode(constants, out);
+            }
+            Self::Against {
+                targets,
+                value,
+                other,
+            } => {
+                out.push(OP_AGAINST);
+                out.push(*targets as u8);
+                value.encode(constants, out);
+                other.encode(constants, out);
             }
             Self::Number(bits) => constants.encode_number(*bits, out),
             Self::Ctx(id) => {
@@ -1288,7 +1308,7 @@ impl Parser<'_> {
 
         let dot = self.expect(TokenKind::Dot, "expected `.` after `ctx`")?;
         let targets = match self.bump().map(|token| token.kind) {
-            Some(TokenKind::Ident(method)) => CapTargets::from_method(&method),
+            Some(TokenKind::Ident(method)) => TargetGroup::from_cap(&method),
             _ => None,
         }
         .ok_or_else(|| dot.error("expected a cap of `ctx`, as `monster_cap`"))?;
@@ -1441,6 +1461,10 @@ impl Parser<'_> {
             _ => return Err(field_token.error("expected ctx field identifier")),
         };
 
+        if let Some(targets) = TargetGroup::from_against(&field) {
+            return self.parse_against(start, targets);
+        }
+
         let id = (self.ctx_resolver)(&field).ok_or_else(|| Error::UnknownCtxVar(field.clone()))?;
 
         Ok(Parsed {
@@ -1448,6 +1472,32 @@ impl Parser<'_> {
             start_line: start.line,
             start_col: start.column,
             end_line: field_token.line,
+        })
+    }
+
+    /// `(value, other)`, after `ctx.against_monsters`
+    fn parse_against(&mut self, start: Token, targets: TargetGroup) -> Result<Parsed, Error> {
+        self.expect(TokenKind::LParen, "expected `(`")?;
+
+        let value = self.parse_expression(0)?;
+
+        self.expect(TokenKind::Comma, "expected the value against other targets")?;
+
+        let other = self.parse_expression(0)?;
+
+        self.skip_comma();
+
+        let close = self.expect(TokenKind::RParen, "expected `)`")?;
+
+        Ok(Parsed {
+            ast: Ast::Against {
+                targets,
+                value: Box::new(value.ast),
+                other: Box::new(other.ast),
+            },
+            start_line: start.line,
+            start_col: start.column,
+            end_line: close.line,
         })
     }
 

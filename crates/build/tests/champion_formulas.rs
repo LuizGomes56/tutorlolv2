@@ -444,3 +444,169 @@ fn a_cap_written_twice_is_the_same_one_or_an_error() {
             .is_err()
     );
 }
+
+/// A generator with a damage of 100 on Q, whose description is `text`
+fn described(id: &str, text: &str) -> ChampionGenerator {
+    let fields = format!(
+        "|leveling = {{{{st|Magic Damage|{{{{ap|100 to 500}}}}}}}}\n|description = {{{{sbc|Active:}}}} {text}"
+    );
+    let mut c = champion_v2(id, &[("Q0", data_named("Q", "Breath", &fields))]);
+    c.take("Magic Damage", Q(Void)).unwrap();
+    c
+}
+
+/// Against a champion, a minion, a monster and an epic monster
+fn kinds(formula: &wiki::wikitext::Formula) -> [f64; 4] {
+    [
+        TargetKind::Champion,
+        TargetKind::Minion,
+        TargetKind::Monster,
+        TargetKind::EpicMonster,
+    ]
+    .map(|kind| formula.eval(&Sample::default().against(kind)).unwrap())
+}
+
+#[test]
+fn ratios_against_targets_are_read_from_the_descriptions() {
+    for (i, (text, targets, expected)) in [
+        (
+            "Breath deals 160% damage against monsters.",
+            "monsters",
+            [1.0, 1.0, 1.6, 1.6],
+        ),
+        (
+            "Breath deals 200% damage to monsters, and heals.",
+            "monsters",
+            [1.0, 1.0, 2.0, 2.0],
+        ),
+        (
+            "Deals 270% damage per tick to monsters.",
+            "monsters",
+            [1.0, 1.0, 2.7, 2.7],
+        ),
+        (
+            "Against monsters, his attacks deal 165% damage and slow.",
+            "monsters",
+            [1.0, 1.0, 1.65, 1.65],
+        ),
+        (
+            "Damage is reduced to 60% against minions and increased to 135% against monsters.",
+            "monsters",
+            [1.0, 1.0, 1.35, 1.35],
+        ),
+        (
+            "Damage is reduced to 60% against minions and increased to 135% against monsters.",
+            "minions",
+            [1.0, 0.6, 1.0, 1.0],
+        ),
+        (
+            "Damage is reduced to 80% against monsters and to 70% against minions.",
+            "minions",
+            [1.0, 0.7, 1.0, 1.0],
+        ),
+        (
+            "Voidlings deal magic damage, reduced by 20% against epic monsters.",
+            "epic monsters",
+            [1.0, 1.0, 1.0, 0.8],
+        ),
+        (
+            "Non-epic monsters take 50% damage from Breath.",
+            "non-epic monsters",
+            [1.0, 1.0, 0.5, 1.0],
+        ),
+        (
+            "Deals 110% damage against minions and monsters.",
+            "minions and monsters",
+            [1.0, 1.1, 1.1, 1.1],
+        ),
+        (
+            "Damage reduced to 80% against non-champions.",
+            "non-champions",
+            [1.0, 0.8, 0.8, 0.8],
+        ),
+        (
+            "Bolt deals 50% damage to minions and non-epic monsters.",
+            "minions and non-epic monsters",
+            [1.0, 0.5, 0.5, 1.0],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("Ratio{i}"), text);
+        let ratio = c.ratio_against(Key::Q, targets).unwrap();
+        for (value, expected) in kinds(&ratio).into_iter().zip(expected) {
+            assert!((value - expected).abs() < 1e-9, "{text}: {ratio}");
+        }
+    }
+
+    // Another target, a heal, two different values, or an unknown group
+    for (i, (text, targets)) in [
+        ("Deals 50% damage against epic monsters.", "monsters"),
+        (
+            "Heals for a portion of the damage dealt, reduced to 45% against monsters.",
+            "monsters",
+        ),
+        (
+            "Deals 50% damage against monsters. Deals 70% damage against monsters.",
+            "monsters",
+        ),
+        ("Deals 50% damage against turrets.", "turrets"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("RatioError{i}"), text);
+        assert!(c.ratio_against(Key::Q, targets).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn flat_bonuses_against_targets_are_read_from_the_descriptions() {
+    for (i, (text, targets, expected)) in [
+        (
+            "Void Surge deals 70 bonus physical damage to monsters.",
+            "monsters",
+            [0.0, 0.0, 70.0, 70.0],
+        ),
+        (
+            "Against monsters, Sweep deals 75 bonus physical damage and more.",
+            "monsters",
+            [0.0, 0.0, 75.0, 75.0],
+        ),
+        (
+            "Both deal 40 bonus physical damage against minion and monster.",
+            "minions and monsters",
+            [0.0, 40.0, 40.0, 40.0],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("Flat{i}"), text);
+        let bonus = c.bonus_against(Key::Q, targets).unwrap();
+        assert_eq!(kinds(&bonus), expected, "{text}");
+    }
+
+    let c = described(
+        "FlatError",
+        "Deals 100 to 200 bonus magic damage to monsters.",
+    );
+    assert!(c.bonus_against(Key::Q, "monsters").is_err());
+}
+
+#[test]
+fn a_cap_is_chosen_by_the_heading_of_its_description() {
+    let mut c = described("CapHeading", "Deals damage, capped at 50 against monsters.");
+    let cap = Limit::damage(CapPart::Damage);
+    assert!(c.limit(Q(Void), cap.described_in("Passive")).is_err());
+    c.limit(Q(Void), cap.described_in("Active")).unwrap();
+    assert_eq!(
+        kinds(
+            &c.damage(Q(Void))
+                .unwrap()
+                .replace_var(QLevel, &wiki::wikitext::Formula::Const(1.0))
+        )[2],
+        50.0
+    );
+}

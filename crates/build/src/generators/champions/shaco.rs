@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Shaco {
     fn generate(&mut self) -> MayFail {
+        let monsters = self
+            .value("Bonus Monster Damage", Key::W)?
+            .against(Monsters, Formula::Const(0.0));
+
         self.take("Innate", P(Void))?
             .take("Bonus Physical Damage", Q(Void))?
             .take("Magic Damage", W(Min))?
@@ -12,6 +16,8 @@ impl Generator for Shaco {
             .take("Modified Magic Damage", R(Min))?
             .take("Increased Modified Damage", R(Max))?
             .damage_type(Q(Void), Physical)
+            .edit(W(Min), |w| f![w + monsters])
+            .edit(W(Max), |w| f![w + monsters])
             .combos([
                 &[
                     Ability(R(Void)),

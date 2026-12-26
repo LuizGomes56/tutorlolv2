@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Maokai {
     fn generate(&mut self) -> MayFail {
+        let monsters = self
+            .value("Bonus Monster Damage", Key::Q)?
+            .against(Monsters, Formula::Const(0.0));
+
         self.take("Magic Damage", Q(Void))?
             .map_change(Q(Void), "AP ratio")?
             .take("Magic Damage", W(Void))?
@@ -10,6 +14,7 @@ impl Generator for Maokai {
             .take("Non-Minion Total Magic Damage", E(Max))?
             .map_change(E(Max), "Total enhanced AP ratio")?
             .take("Magic Damage", R(Void))?
+            .edit(Q(Void), |q| f![q + monsters])
             .combos([
                 &[
                     Ability(R(Void)),

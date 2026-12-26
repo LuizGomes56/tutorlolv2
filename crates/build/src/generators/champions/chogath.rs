@@ -2,6 +2,11 @@ use super::*;
 
 impl Generator for Chogath {
     fn generate(&mut self) -> MayFail {
+        // The damages that others take instead of the one of champions
+        let monsters = self.value("Monster Damage", Key::E)?;
+        let monsters_total = self.value("Total Monster Damage", Key::E)?;
+        let non_champions = self.value("Non-Champion True Damage", Key::R)?;
+
         let feast_health = self
             .value("Bonus Health Per Stack", Key::R)?
             .default_values()
@@ -13,6 +18,9 @@ impl Generator for Chogath {
             .take("Magic Damage", E(Min))?
             .take("Total Magic Damage", E(Max))?
             .take("Champion True Damage", R(Void))?
+            .edit(E(Min), |e| monsters.clone().against(Monsters, e))
+            .edit(E(Max), |e| monsters_total.clone().against(Monsters, e))
+            .edit(R(Void), |r| non_champions.clone().against(NonChampions, r))
             .combos([
                 &[
                     Ability(W(Void)),

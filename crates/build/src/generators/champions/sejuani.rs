@@ -9,6 +9,7 @@ impl Generator for Sejuani {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Min))?
             .take("Increased Damage", R(Max))?
+            .limit(P(Void), Limit::damage(CapPart::Bonus))?
             .combos([
                 &[
                     Attack,

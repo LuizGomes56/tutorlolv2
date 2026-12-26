@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Darius {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::P, "monsters")?;
+
         let apprehend_armor_penetration = self
             .value("Armor Penetration", Key::E)?
             .default_values()
@@ -20,6 +22,8 @@ impl Generator for Darius {
             .role(W(Void), AttackRole::EmpowersAttack)
             .take("True Damage", R(Min))?
             .take("Maximum True Damage", R(Max))?
+            .edit(P(Min), |p| f![p * monsters])
+            .edit(P(Max), |p| f![p * monsters])
             .combos([
                 &[
                     Attack,

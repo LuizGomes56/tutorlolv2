@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Ekko {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::P, "monsters")?;
+
         self.take("Innate - Resonance", P(Void))?
             .map_change(P(Void), "Base damage")?
             .take("Initial Magic Damage", Q(_1))?
@@ -16,6 +18,7 @@ impl Generator for Ekko {
         self.set(Q(Void), f![initial + secondary])
             .take("Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            .edit(P(Void), |p| f![p * monsters])
             .combos([
                 &[
                     Ability(E(Void)),

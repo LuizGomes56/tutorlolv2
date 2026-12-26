@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Malzahar {
     fn generate(&mut self) -> MayFail {
+        let epics = self.ratio_against(Key::W, "epic monsters")?;
+
         // Null Zone's damage is capped by tick
         let [duration, every] = self.description(Key::R, "Active")?.capture(regex!(
             r"lasts ([\d.]+) seconds, dealing magic damage every ([\d.]+) seconds"
@@ -18,6 +20,7 @@ impl Generator for Malzahar {
             .take_nth("Total Magic Damage", 1, R(Max))?
             .limit(R(Min), Limit::damage(CapPart::PerTick))?
             .limit(R(Max), Limit::damage(CapPart::PerTick).times(ticks))?
+            .edit(W(Void), |w| f![w * epics])
             .combos([
                 &[
                     Ability(Q(Void)),

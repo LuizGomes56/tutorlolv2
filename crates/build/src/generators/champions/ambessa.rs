@@ -27,13 +27,17 @@ impl Generator for Ambessa {
             .description_in(Key::Q, "Sundering Slam", "Active")?
             .capture(regex!(r"The damage is (\w+) against the first enemy hit"))?;
 
+        let monsters = self.bonus_against(Key::Q, "monsters")?;
+
         for (id, share) in [
             (Q(Max), 1.0),
             (Q(_1Max), 1.0),
             (Q(Min), 1.0 / increase),
             (Q(_1Min), 1.0 / slam_increase),
         ] {
-            self.map_ratio(id, mode, &[EnemyMaxHealth], health.clone().times(share))?;
+            self.map_ratio(id, mode, &[EnemyMaxHealth], health.clone().times(share))?
+                .edit(id, |q| f![q + monsters])
+                .limit(id, Limit::health(CapPart::HealthRatio))?;
         }
 
         self.combos([

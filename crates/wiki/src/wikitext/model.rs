@@ -10,7 +10,7 @@ use {
         fmt,
         ops::{Add, Div, Mul, Neg, Sub},
     },
-    types::{Attrs, CapTargets, CtxVar, DamageType, Key, MapMode, TargetKind},
+    types::{Attrs, CtxVar, DamageType, Key, MapMode, TargetGroup, TargetKind},
 };
 
 /// Abilities of a champion, by key. The `Vec` is ordered by the page files
@@ -126,8 +126,16 @@ pub enum Formula {
     /// monsters": `(value).min(ctx.monster_cap(cap))`
     Capped {
         value: Box<Formula>,
-        targets: CapTargets,
+        targets: TargetGroup,
         cap: Box<Formula>,
+    },
+    /// `value` against `targets`, and `other` against the rest:
+    /// `ctx.against_monsters(value, other)`. A multiplier when `other` is 1, as "deals
+    /// 160% damage against monsters", and a flat bonus when it is 0
+    Against {
+        targets: TargetGroup,
+        value: Box<Formula>,
+        other: Box<Formula>,
     },
     /// Expression kept as written, from a `f![...]` override
     Raw(String),
@@ -430,6 +438,14 @@ impl Formula {
                 true => value.eval(sample)?.min(cap.eval(sample)?),
                 false => value.eval(sample)?,
             },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => match targets.contains(sample.target_kind) {
+                true => value.eval(sample)?,
+                false => other.eval(sample)?,
+            },
             Formula::Raw(_) => return None,
             Formula::ByMap { default, maps } => maps
                 .iter()
@@ -715,7 +731,7 @@ impl Formula {
     }
 
     /// `self`, at most `cap` against `targets`, see [`Formula::Capped`]
-    pub fn capped(self, targets: CapTargets, cap: Formula) -> Formula {
+    pub fn capped(self, targets: TargetGroup, cap: Formula) -> Formula {
         Formula::Capped {
             value: Box::new(self),
             targets,
@@ -723,10 +739,20 @@ impl Formula {
         }
     }
 
+    /// `self` against `targets`, else `other`, see [`Formula::Against`]
+    pub fn against(self, targets: TargetGroup, other: Formula) -> Formula {
+        Formula::Against {
+            targets,
+            value: Box::new(self),
+            other: Box::new(other),
+        }
+    }
+
     /// [`Self::capped`], limiting only the damage that scales with the target's health,
-    /// as the 7% in `20 + 7% of their maximum health`. `None` unless exactly one term
-    /// does, or if it multiplies other damage too, as `8 * (20 + 7% …)`
-    pub fn capped_health(self, targets: CapTargets, cap: Formula) -> Option<Formula> {
+    /// as the 7% in `20 + 7% of their maximum health`. The factors of the whole damage,
+    /// as in `1.5 * (20 + 7% …)`, multiply it before the cap. `None` unless exactly one
+    /// term scales with it
+    pub fn capped_health(self, targets: TargetGroup, cap: Formula) -> Option<Formula> {
         match self {
             Formula::ByMap { default, maps } => Some(Formula::ByMap {
                 default: Box::new(default.capped_health(targets, cap.clone())?),
@@ -745,12 +771,32 @@ impl Formula {
                 Some(Formula::Sum(terms))
             }
             Formula::Var(_) if self.reads_enemy_health() => Some(self.capped(targets, cap)),
-            // The health itself among its ratios
-            Formula::Product(ref factors) => {
-                let mut scaling = factors.iter().filter(|factor| factor.reads_enemy_health());
+            Formula::Product(mut factors) => {
+                let mut scaling = (0..factors.len()).filter(|&i| factors[i].reads_enemy_health());
+                let (Some(i), None) = (scaling.next(), scaling.next()) else {
+                    return None;
+                };
 
-                match (scaling.next(), scaling.next()) {
-                    (Some(Formula::Var(_)), None) => Some(self.capped(targets, cap)),
+                match factors[i] {
+                    // The health itself among its ratios
+                    Formula::Var(_) => Some(Formula::Product(factors).capped(targets, cap)),
+                    // The damage with its health, multiplied by the other factors
+                    Formula::Sum(_) => {
+                        let Formula::Sum(terms) = factors.remove(i) else {
+                            return None;
+                        };
+                        let (health, rest) = terms
+                            .into_iter()
+                            .partition::<Vec<_>, _>(Formula::reads_enemy_health);
+                        let [health] = <[_; 1]>::try_from(health).ok()?;
+                        let factors = Formula::Product(factors);
+                        let health = (health * factors.clone()).capped_health(targets, cap)?;
+
+                        Some(match rest.is_empty() {
+                            true => health,
+                            false => Formula::Sum(rest) * factors + health,
+                        })
+                    }
                     _ => None,
                 }
             }
@@ -772,7 +818,10 @@ impl Formula {
 
     /// Whether the formula displays without parentheses around it
     fn is_atom(&self) -> bool {
-        matches!(self, Formula::Const(_) | Formula::Var(_))
+        matches!(
+            self,
+            Formula::Const(_) | Formula::Var(_) | Formula::Against { .. }
+        )
     }
 
     /// The formula written as the generated code evaluates it: as [`fmt::Display`],
@@ -824,6 +873,15 @@ impl Formula {
                 value: on(value),
                 targets: *targets,
                 cap: on(cap),
+            },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => Formula::Against {
+                targets: *targets,
+                value: on(value),
+                other: on(other),
             },
             other => other.clone(),
         }
@@ -889,6 +947,15 @@ impl Formula {
                 targets: *targets,
                 cap: go(cap),
             },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => Formula::Against {
+                targets: *targets,
+                value: go(value),
+                other: go(other),
+            },
             Formula::ByMap { default, maps } => Formula::ByMap {
                 default: go(default),
                 maps: maps
@@ -914,7 +981,13 @@ impl Formula {
             | Formula::Neg(value)
             | Formula::Pow(value, _)
             | Formula::Capped { value, .. } => value.is_zero(),
-            Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => lhs.is_zero() && rhs.is_zero(),
+            Formula::Sub(lhs, rhs)
+            | Formula::Max(lhs, rhs)
+            | Formula::Against {
+                value: lhs,
+                other: rhs,
+                ..
+            } => lhs.is_zero() && rhs.is_zero(),
             Formula::ByMap { default, maps } => {
                 default.is_zero() && maps.iter().all(|(_, value)| value.is_zero())
             }
@@ -948,6 +1021,11 @@ impl Formula {
             | Formula::Capped {
                 value: lhs,
                 cap: rhs,
+                ..
+            }
+            | Formula::Against {
+                value: lhs,
+                other: rhs,
                 ..
             } => {
                 lhs.collect_modes(modes);
@@ -1145,9 +1223,20 @@ impl Formula {
             } => {
                 f.write_str("(")?;
                 value.write(f, syntax)?;
-                write!(f, ").min(ctx.{}(", targets.method())?;
+                write!(f, ").min(ctx.{}(", targets.cap_method())?;
                 cap.write(f, syntax)?;
                 f.write_str("))")
+            }
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => {
+                write!(f, "ctx.{}(", targets.against_method())?;
+                value.write(f, syntax)?;
+                f.write_str(", ")?;
+                other.write(f, syntax)?;
+                f.write_str(")")
             }
             Formula::Raw(text) => write!(f, "({text})"),
             Formula::ByMap { default, maps } => {

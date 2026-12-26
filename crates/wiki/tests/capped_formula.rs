@@ -1,8 +1,10 @@
-//! [`Formula::Capped`] limits a damage against some targets only
+//! [`Formula::Capped`] limits a damage against some targets only, and
+//! [`Formula::Against`] gives them another value
 use types::{
-    CapTargets::{Monsters, NonChampions},
     CtxVar::{EnemyMaxHealth, Level},
-    MapMode, TargetKind,
+    MapMode,
+    TargetGroup::{Monsters, NonChampions},
+    TargetKind,
 };
 use wiki::wikitext::{Formula, Sample};
 
@@ -101,11 +103,6 @@ fn a_damage_without_one_clear_term_of_health_has_none_to_cap() {
         Formula::Var(Level),
         // Two terms
         health(0.05) + health(0.02),
-        // The factor would multiply the cap too, or the cap would take the constant
-        Formula::Product(vec![
-            Formula::Const(8.0),
-            Formula::Const(20.0) + health(0.01),
-        ]),
         Formula::Raw("ctx.enemy_max_health".into()),
     ] {
         assert_eq!(
@@ -114,4 +111,69 @@ fn a_damage_without_one_clear_term_of_health_has_none_to_cap() {
             "{formula}"
         );
     }
+}
+
+#[test]
+fn a_factor_multiplies_the_damage_before_its_term_of_health_is_capped() {
+    let cap = || Formula::Const(300.0);
+    let ratio = || Formula::Const(1.5).against(Monsters, Formula::Const(1.0));
+    let capped = ((Formula::Const(20.0) + Formula::Var(Level) + health(0.1)) * ratio())
+        .capped_health(Monsters, cap())
+        .unwrap();
+    let eval = |health, kind| {
+        let sample = Sample::new([(EnemyMaxHealth, health), (Level, 10.0)]);
+        capped.eval(&sample.against(kind)).unwrap()
+    };
+
+    assert_eq!(eval(1000.0, TargetKind::Champion), 130.0);
+    assert_eq!(eval(1000.0, TargetKind::Monster), 195.0);
+    // 45 of the rest, and the cap
+    assert_eq!(eval(9000.0, TargetKind::Monster), 345.0);
+    assert_eq!(eval(9000.0, TargetKind::Minion), 930.0);
+}
+
+#[test]
+fn a_value_against_some_targets_replaces_the_other_one() {
+    let value = Formula::Var(Level).against(NonChampions, health(0.1));
+    let sample = Sample::new([(EnemyMaxHealth, 500.0), (Level, 3.0)]);
+    let text = "ctx.against_non_champions(ctx.level, 0.1 * ctx.enemy_max_health)";
+
+    assert_eq!(value.to_string(), text);
+    assert_eq!(value.rust(), text);
+    assert_eq!(value.eval(&sample), Some(50.0));
+    assert_eq!(
+        value.eval(&sample.clone().against(TargetKind::Minion)),
+        Some(3.0)
+    );
+
+    // Modes and variables reach both sides
+    let modes = Formula::Const(1.0)
+        .with_map(MapMode::Aram, Formula::Const(2.0))
+        .against(
+            Monsters,
+            Formula::Var(Level).with_map(MapMode::Arena, Formula::Const(3.0)),
+        );
+
+    assert_eq!(
+        modes.modes().into_iter().collect::<Vec<_>>(),
+        [MapMode::Aram, MapMode::Arena]
+    );
+    assert_eq!(
+        modes
+            .on(MapMode::Aram)
+            .replace_var(Level, &Formula::Const(7.0)),
+        Formula::Const(2.0).against(Monsters, Formula::Const(7.0))
+    );
+
+    // Only zero when both are, as a damage that champions don't take
+    assert!(
+        !Formula::Const(9.0)
+            .against(Monsters, Formula::Const(0.0))
+            .is_zero()
+    );
+    assert!(
+        Formula::Const(0.0)
+            .against(Monsters, Formula::Const(0.0))
+            .is_zero()
+    );
 }

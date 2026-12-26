@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Malphite {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::W, "monsters")?;
+
         // Thunderclap passive bonus armor, as a ratio of armor
         let bonus_armor = match self.value("Bonus Armor", Key::W)? {
             Formula::Product(factors) => factors.iter().find_map(Formula::default_values),
@@ -20,6 +22,8 @@ impl Generator for Malphite {
             .role(W(_1), AttackRole::EmpowersAttack)
             // The cone of his attacks, for a while
             .trigger(W(_2), Trigger::WhileActive)
+            .edit(W(_1), |w| f![w * monsters])
+            .edit(W(_2), |w| f![w * monsters])
             .combos([
                 &[
                     Ability(R(Void)),

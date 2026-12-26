@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Aurora {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+        let monsters = self.ratio_against(Key::Q, "monsters")?;
+        let changed = |q| f![q * minions * monsters];
+
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "Third stack bonus magic damage")
             .take("Maximum Magic Damage", Q(Max))?
@@ -11,6 +15,10 @@ impl Generator for Aurora {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .edit(Q(Min), changed)
+            .edit(Q(Max), changed)
+            .edit(Q(_1Min), changed)
+            .edit(Q(_1Max), changed)
             .combos([
                 &[
                     Ability(R(Void)),

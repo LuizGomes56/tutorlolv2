@@ -2,6 +2,12 @@ use super::*;
 
 impl Generator for Akshan {
     fn generate(&mut self) -> MayFail {
+        // A percentage by rank
+        let non_champions = self
+            .value("Non-Champion Damage", Key::Q)?
+            .times(0.01)
+            .against(NonChampions, Formula::Const(1.0));
+
         // The shots of Heroic Swing and Comeuppance apply on-hit effects at a reduced
         // effectiveness, see `ChampionId::onhits`
         let [e_onhit] = self
@@ -51,6 +57,8 @@ impl Generator for Akshan {
         let arena = f![(base + bonus_ad * BonusAd) * (1 + per_100 * BonusAttackSpeed / 100)];
 
         self.edit(E(Void), |shot| shot.with_map(mode, arena.clone()))
+            .edit(Q(Min), |q| f![q * non_champions])
+            .edit(Q(Max), |q| f![q * non_champions])
             .combos([
                 &[
                     Attack,

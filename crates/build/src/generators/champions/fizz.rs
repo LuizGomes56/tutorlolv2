@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Fizz {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.bonus_against(Key::W, "monsters")?;
+
         self.take("Magic Damage", Q(Void))?
             .take("Active Magic Damage", W(Void))?
             .take("Active On-Hit Magic Damage", W(_1))?
@@ -18,6 +20,8 @@ impl Generator for Fizz {
             .take("Gigalodon Damage", R(Max))?
             .damage_type(Q(Void), Magic)
             .role(Q(Void), AttackRole::AppliesOnhit)
+            .edit(W(Void), |w| f![w + monsters])
+            .edit(W(_1), |w| f![w + monsters])
             .combos([
                 &[
                     Ability(Q(Void)),

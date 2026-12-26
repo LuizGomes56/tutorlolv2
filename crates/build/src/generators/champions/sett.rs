@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Sett {
     fn generate(&mut self) -> MayFail {
+        let monsters = self
+            .value("Active", Key::E)?
+            .against(Monsters, Formula::Const(0.0));
+
         let [attacks] = self
             .description(Key::Q, "Active")?
             .capture(regex!(r"empowers his next (\w+) basic attacks"))?;
@@ -63,6 +67,7 @@ impl Generator for Sett {
             .damage_type(R(Max), Physical)
             .limit(Q(Min), Limit::damage(CapPart::Damage))?
             .limit(Q(Max), Limit::damage(CapPart::Damage).times(attacks))?
+            .edit(E(Void), |e| f![e + monsters])
             .combos([
                 &[Ability(Q(Max)), Ability(E(Void)), Ability(R(Max))],
                 &[

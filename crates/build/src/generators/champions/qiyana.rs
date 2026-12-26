@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Qiyana {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::Q, "monsters")?;
+        let changed = |q| f![q * monsters];
+
         self.take_nth("Innate", 0, P(Void))?
             .take_in("Edge of Ixtal", "Physical Damage", Q(Min))?
             .take_in("Edge of Ixtal", "Reduced Damage", Q(_1))?
@@ -17,6 +20,11 @@ impl Generator for Qiyana {
             .damage_type(E(Void), Physical)
             .damage_type(R(Void), Physical)
             .limit(R(Void), Limit::health(CapPart::HealthRatio))?
+            .edit(Q(Min), changed)
+            .edit(Q(Max), changed)
+            .edit(Q(_1), changed)
+            .edit(Q(_2), changed)
+            .edit(Q(_3), changed)
             .combos([
                 &[
                     Ability(R(Void)),

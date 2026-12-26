@@ -15,7 +15,33 @@ impl Generator for Aatrox {
             .take("Maximum Non-Minion Sweetspot Damage", Q(Max))?
             .take("Physical Damage", W(Min))?
             .take("Total Damage", W(Max))?
-            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?;
+
+        // The bonus of the first cast is increased by the next ones and by the Sweetspot,
+        // as its base damage
+        let monsters = self.bonus_against(Key::Q, "monsters")?;
+        let base = |damage: Formula| {
+            damage
+                .eval(&Sample::new([(QLevel, 1.0), (AttackDamage, 0.0)]))
+                .ok_or("[Aatrox] Q has no base damage")
+        };
+        let first = base(self.damage(Q(_1Min))?)?;
+
+        for id in [
+            Q(_1Min),
+            Q(_1Max),
+            Q(_2Min),
+            Q(_2Max),
+            Q(_3Min),
+            Q(_3Max),
+            Q(Min),
+            Q(Max),
+        ] {
+            let increase = base(self.damage(id)?)? / first;
+            self.edit(id, |q| f![q + increase * monsters]);
+        }
+
+        self
             .combos([
                 &[
                     Ability(Q(_1Min)),

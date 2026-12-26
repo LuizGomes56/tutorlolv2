@@ -219,3 +219,28 @@ fn a_minimum_and_a_cap_follow_the_same_value() {
     );
     assert!(render("ctx.level.max(2).other(3)").is_err());
 }
+
+#[test]
+fn values_against_some_targets_round_trip() {
+    for source in [
+        "(60 + 0.8 * ctx.bonus_ad) * ctx.against_monsters(1.6, 1)",
+        "10 + ctx.against_non_champions(40 * ctx.level, 0)",
+        "ctx.against_epic_monsters(ctx.against_minions(1, 2), 3 * ctx.level)",
+    ] {
+        assert_eq!(render(source).unwrap(), source.replace("ctx.", ""));
+    }
+
+    // As rustfmt breaks it over lines
+    assert_eq!(
+        render("ctx.against_monsters(\n    3 * ctx.level,\n    10,\n)").unwrap(),
+        "against_monsters(3 * level, 10)"
+    );
+
+    for source in [
+        "ctx.against_monsters(1)",
+        "ctx.against_monsters(1, 2, 3)",
+        "ctx.against_nobody(1, 2)",
+    ] {
+        assert!(render(source).is_err(), "{source}");
+    }
+}

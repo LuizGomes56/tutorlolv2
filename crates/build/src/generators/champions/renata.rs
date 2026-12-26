@@ -5,6 +5,7 @@ impl Generator for Renata {
         self.take_nth("Innate", 0, P(Void))?
             .take("Magic Damage", Q(Void))?
             .take("Magic Damage", E(Void))?
+            .limit(P(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(Q(Void)),

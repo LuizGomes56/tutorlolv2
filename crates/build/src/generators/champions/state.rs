@@ -24,14 +24,15 @@ use {
             constants::{Constant, WithConstants},
             parser::{
                 champions::{Ability, Champion},
-                monster_caps::{CapBound, Limit, MonsterCap},
+                monster_caps::{CapBound, CapSource, Limit, MonsterCap},
             },
         },
     },
-    lazy_regex::regex,
+    lazy_regex::{Regex, regex},
     std::{collections::BTreeMap, path::Path, sync::LazyLock},
     types::{
-        AbilityId, AttackRole, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode, Trigger,
+        AbilityId, AttackRole, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode, TargetGroup,
+        Trigger,
     },
     wiki::{
         JsonRead,
@@ -670,13 +671,22 @@ impl ChampionGenerator {
             key,
             only_health,
             times,
+            heading,
         } = limit;
 
         let error = |problem: String| format!("[{}] {id:?}: {problem}", self.champion_id());
         let key = key.unwrap_or(id.as_key());
         let mut caps = MonsterCap::extract(&self.model)
             .into_iter()
-            .filter(|cap| cap.key == Some(key) && cap.part == part && cap.bound == CapBound::Max)
+            .filter(|cap| {
+                let described = match (heading, &cap.source) {
+                    (None, _) => true,
+                    (Some(heading), CapSource::Description(source)) => heading == source,
+                    (Some(_), CapSource::Effect) => false,
+                };
+
+                described && cap.key == Some(key) && cap.part == part && cap.bound == CapBound::Max
+            })
             .map(|cap| cap.value())
             .collect::<MayFail<Vec<_>>>()?;
 
@@ -769,6 +779,131 @@ impl ChampionGenerator {
                 self.champion_id(),
                 matches.len()
             )
+            .into()),
+        }
+    }
+
+    /// The factor that the descriptions of `key` give the damage against `targets`, named
+    /// as in them: 1.6 for the `monsters` of "deals 160% damage against monsters", and 1
+    /// against the rest. Fails unless they give exactly one
+    pub fn ratio_against(&self, key: Key, targets: &str) -> MayFail<Formula> {
+        const VALUE: &str = r"([\d.]+)(\*100)?%";
+
+        let share = |text: &str, pattern: &str| {
+            Regex::new(pattern).map(|pattern| {
+                pattern
+                    .captures(text)
+                    // The share that a heal takes from the damage is not one of it
+                    .filter(|found| !text[..found.get(0).map_or(0, |m| m.start())].contains("heal"))
+                    .and_then(|found| Some((found[1].parse::<f64>().ok()?, found.get(2).is_some())))
+                    .map(|(value, is_ratio)| match is_ratio {
+                        true => value,
+                        false => value / 100.0,
+                    })
+            })
+        };
+
+        self.value_against(key, targets, Formula::Const(1.0), |sentence| {
+            // "reduced by 50%", unlike "reduced to 50%"
+            let reduced = format!(r"reduced by {VALUE} (?:to|against) {targets}\b");
+
+            if let Some(reduction) = share(sentence, &reduced)? {
+                return Ok(Some(1.0 - reduction));
+            }
+
+            for pattern in [
+                format!(r"{VALUE}(?: damage)?(?: per tick)? (?:to|against) {targets}\b"),
+                format!(r"(?:^|: )against {targets}, [^.]*?deals? {VALUE} damage"),
+                format!(r"(?:^|: ){targets} take {VALUE} damage"),
+            ] {
+                if let Some(ratio) = share(sentence, &pattern)? {
+                    return Ok(Some(ratio));
+                }
+            }
+
+            Ok(None)
+        })
+    }
+
+    /// The flat damage that the descriptions of `key` add against `targets`, named as in
+    /// [`Self::ratio_against`]: 70 for "70 bonus physical damage to monsters", and 0
+    /// against the rest. Fails unless they give exactly one number
+    pub fn bonus_against(&self, key: Key, targets: &str) -> MayFail<Formula> {
+        const VALUE: &str = r"([\d.]+) bonus (?:physical|magic|true) damage";
+
+        // The wiki writes "against minion and monster" too
+        let words = targets
+            .replace("minions", "minions?")
+            .replace("monsters", "monsters?");
+
+        self.value_against(key, targets, Formula::Const(0.0), |sentence| {
+            for pattern in [
+                format!(r"{VALUE} (?:to|against) {words}\b"),
+                format!(r"(?:^|: )against {words}, [^.]*?deals? {VALUE}"),
+            ] {
+                if let Some(found) = Regex::new(&pattern)?.captures(sentence) {
+                    // Not the end of a range, as "125 to 250 bonus physical damage"
+                    let before = &sentence[..found.get(1).map_or(0, |m| m.start())];
+
+                    return Ok(match before.ends_with(" to ") {
+                        true => None,
+                        false => found[1].parse::<f64>().ok(),
+                    });
+                }
+            }
+
+            Ok(None)
+        })
+    }
+
+    /// The only value that `read` finds in the lowercase sentences of `key` about damage,
+    /// against the targets named `targets`, else `other`
+    fn value_against(
+        &self,
+        key: Key,
+        targets: &str,
+        other: Formula,
+        read: impl Fn(&str) -> MayFail<Option<f64>>,
+    ) -> MayFail<Formula> {
+        let error = |problem: &str| format!("[{}] {key:?}: {problem}", self.champion_id());
+
+        let group = match targets {
+            "monsters" => TargetGroup::Monsters,
+            "minions" => TargetGroup::Minions,
+            "epic monsters" => TargetGroup::EpicMonsters,
+            "non-epic monsters" => TargetGroup::NonEpicMonsters,
+            "non-champions" | "minions and monsters" => TargetGroup::NonChampions,
+            "minions and non-epic monsters" => TargetGroup::MinionsAndNonEpics,
+            _ => return Err(error(&format!("unknown targets {targets:?}")).into()),
+        };
+
+        let mut values = Vec::new();
+
+        for text in self
+            .model
+            .abilities
+            .get(&key)
+            .into_iter()
+            .flatten()
+            .flat_map(|page| page.descriptions.values())
+        {
+            let text = text.replace("<br>", "\n").to_lowercase();
+
+            for sentence in regex!(r"\.\s+|\n").split(&text) {
+                if sentence.contains("damage")
+                    && let Some(value) = read(sentence.trim())?
+                    && !values.contains(&value)
+                {
+                    values.push(value);
+                }
+            }
+        }
+
+        match values[..] {
+            [value] => Ok(Formula::Const(value).against(group, other)),
+            _ => Err(error(&format!(
+                "expected one value against {targets}, found {values:?}"
+            ))
             .into()),
         }
     }

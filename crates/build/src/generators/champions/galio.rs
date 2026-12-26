@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Galio {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.ratio_against(Key::E, "non-champions")?;
+
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "Colossal Smash empowered basic attack")
             .take("Magic Damage", Q(Void))?
@@ -9,6 +11,7 @@ impl Generator for Galio {
             .take("Maximum Magic Damage", W(Max))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            .edit(E(Void), |e| f![e * non_champions])
             .combos([
                 &[
                     Attack,

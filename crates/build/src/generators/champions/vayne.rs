@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Vayne {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.value("Monster Damage", Key::W)?;
+
         // W's damage never goes below its minimum
         let w_minimum = self.value("Minimum Bonus Damage", Key::W)?;
 
@@ -13,6 +15,7 @@ impl Generator for Vayne {
             .take("Bonus Physical Damage", E(Void))?
             .take("Physical Damage", E(Min))?
             .take("Total Physical Damage", E(Max))?
+            .edit(W(Void), |w| monsters.clone().against(Monsters, w))
             .combos([
                 &[
                     Ability(E(Void)),

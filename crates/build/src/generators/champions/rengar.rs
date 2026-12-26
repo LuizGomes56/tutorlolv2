@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Rengar {
     fn generate(&mut self) -> MayFail {
+        let monsters = self
+            .value("Active", Key::W)?
+            .against(Monsters, Formula::Const(0.0));
+
         self.take("Additional Physical Damage", Q(Void))?
             .map_change(Q(Void), "Base damage")?
             .map_change(Q(Void), "AD ratio")?
@@ -11,6 +15,7 @@ impl Generator for Rengar {
             .map_change(W(Void), "AP ratio")?
             .take("Physical Damage", E(Void))?
             .map_change(E(Void), "Bonus AD ratio")?
+            .edit(W(Void), |w| f![w + monsters])
             .combos([
                 &[
                     Ability(Q(Void)),

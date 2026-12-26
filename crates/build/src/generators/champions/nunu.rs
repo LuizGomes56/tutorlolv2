@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Nunu {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.value("Non-Champion True Damage", Key::Q)?;
+
         self.take("Champion Magic Damage", Q(Void))?
             .take("Minimum Magic Damage", W(Min))?
             .take("Maximum Magic Damage", W(Max))?
@@ -11,6 +13,10 @@ impl Generator for Nunu {
             .take("Maximum Total Magic Damage", E(Max))?
             .take("Maximum Magic Damage", R(Void))?
             .damage_type(Q(Void), Magic)
+            // True damage to the others, so without the magic resistance that applies to Q
+            .edit(Q(Void), |q| {
+                f![non_champions * TrueMultiplier / MagicMultiplier].against(NonChampions, q)
+            })
             .combos([
                 &[
                     Ability(W(Min)),

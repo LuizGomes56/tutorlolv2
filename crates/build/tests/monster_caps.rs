@@ -3,7 +3,7 @@ use build::generators::parser::monster_caps::{
     CapBound, CapMonsters, CapPart, CapSource, MonsterCap,
 };
 use std::collections::BTreeMap;
-use types::{CapTargets, CtxVar, DamageType, Key};
+use types::{CtxVar, DamageType, Key, TargetGroup};
 use wiki::{
     items::item_parser::{ItemEffect, ItemEffects},
     wikitext::{AbilityModel, ChampionModel, EffectModel, Formula, Sample},
@@ -281,6 +281,9 @@ fn a_cap_knows_whether_it_covers_minions() {
     assert!(covers_minions(
         "Deals damage, with a maximum of 100 against minions and monsters."
     ));
+    assert!(covers_minions(
+        "Against minions and monsters, the damage is capped at 100."
+    ));
     assert!(!covers_minions(
         "Deals damage, capped at 100 against monsters."
     ));
@@ -300,7 +303,7 @@ fn a_cap_limits_the_damage_against_its_targets() {
             .unwrap(),
         damage
             .clone()
-            .capped(CapTargets::NonChampions, Formula::Const(100.0))
+            .capped(TargetGroup::NonChampions, Formula::Const(100.0))
     );
     assert_eq!(
         cap("Damage capped at 100 against monsters.")
@@ -308,16 +311,28 @@ fn a_cap_limits_the_damage_against_its_targets() {
             .unwrap(),
         damage
             .clone()
-            .capped(CapTargets::Monsters, Formula::Const(100.0))
+            .capped(TargetGroup::Monsters, Formula::Const(100.0))
     );
 
-    // Not supported yet, so a generator can't apply them as something else
-    for text in [
-        "Damage capped at 100 against epic monsters.",
-        "Deals a minimum of 100 against monsters.",
+    for (text, targets) in [
+        (
+            "Damage capped at 100 against epic monsters.",
+            TargetGroup::EpicMonsters,
+        ),
+        (
+            "Damage capped at 100 against non-epic monsters.",
+            TargetGroup::NonEpicMonsters,
+        ),
     ] {
-        assert!(cap(text).limit(damage.clone()).is_err(), "{text}");
+        assert_eq!(
+            cap(text).limit(damage.clone()).unwrap(),
+            damage.clone().capped(targets, Formula::Const(100.0))
+        );
     }
+
+    // Not supported yet, so a generator can't apply them as something else
+    let minimum = cap("Deals a minimum of 100 against monsters.");
+    assert!(minimum.limit(damage.clone()).is_err());
 }
 
 #[test]

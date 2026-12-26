@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Briar {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.ratio_against(Key::W, "minions and monsters")?;
+
         self.take_nth("Innate", 1, P(Void))?
             .comment(P(Void), "Crimson Curse bleed")
             .take("Physical Damage", Q(Void))?
@@ -15,6 +17,8 @@ impl Generator for Briar {
             .take("Total Magic Damage", E(_2))?
             .take("Magic Damage", R(Void))?
             .role(Q(Void), AttackRole::AppliesOnhit)
+            .edit(W(Void), |w| f![w * non_champions])
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(R(Void)),

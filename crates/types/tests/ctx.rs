@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 use types::{
-    AdaptiveType, CapTargets, Ctx, CtxAttacker, CtxFlags, CtxTarget, CtxVar, GameMap, MapMode,
-    ResistValue, TargetKind,
+    AdaptiveType, Ctx, CtxAttacker, CtxFlags, CtxTarget, CtxVar, GameMap, MapMode, ResistValue,
+    TargetGroup, TargetKind,
 };
 
 #[test]
@@ -190,10 +190,42 @@ fn caps_only_limit_their_targets() {
 }
 
 #[test]
-fn cap_targets_are_named_after_the_methods_of_the_context() {
-    for targets in CapTargets::iter() {
-        assert_eq!(CapTargets::from_method(targets.method()), Some(targets));
+fn target_groups_are_named_after_the_methods_of_the_context() {
+    for targets in TargetGroup::iter() {
+        assert_eq!(TargetGroup::from_cap(targets.cap_method()), Some(targets));
+        assert_eq!(
+            TargetGroup::from_against(targets.against_method()),
+            Some(targets)
+        );
     }
 
-    assert_eq!(CapTargets::from_method("level"), None);
+    assert_eq!(TargetGroup::from_cap("level"), None);
+    assert_eq!(TargetGroup::from_against("monster_cap"), None);
+}
+
+#[test]
+fn values_against_a_group_replace_the_other_one() {
+    let values = |target_kind| {
+        let ctx = Ctx {
+            flags: CtxFlags::target(false, false, false, target_kind),
+            ..Default::default()
+        };
+
+        [
+            ctx.against_non_champions(1.0, 0.0),
+            ctx.against_minions(1.0, 0.0),
+            ctx.against_monsters(1.0, 0.0),
+            ctx.against_non_epic_monsters(1.0, 0.0),
+            ctx.against_epic_monsters(1.0, 0.0),
+            ctx.against_minions_and_non_epics(1.0, 0.0),
+        ]
+    };
+
+    assert_eq!(values(TargetKind::Champion), [0.0; 6]);
+    assert_eq!(values(TargetKind::Minion), [1.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    assert_eq!(values(TargetKind::Monster), [1.0, 0.0, 1.0, 1.0, 0.0, 1.0]);
+    assert_eq!(
+        values(TargetKind::EpicMonster),
+        [1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
+    );
 }

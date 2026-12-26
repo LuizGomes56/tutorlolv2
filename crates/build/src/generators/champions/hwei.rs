@@ -2,6 +2,14 @@ use super::*;
 
 impl Generator for Hwei {
     fn generate(&mut self) -> MayFail {
+        let [minions, monsters] = self.description(Key::E, "Active - QE")?.capture(regex!(
+            r"reduced to (\d+)% against minions and increased to (\d+)% against monsters"
+        ))?;
+        let fissure = f![minions / 100].against(Minions, Formula::Const(1.0))
+            * f![monsters / 100].against(Monsters, Formula::Const(1.0));
+
+        let bolt = self.ratio_against(Key::W, "minions and non-epic monsters")?;
+
         self.take_in("Devastating Fire", "Magic Damage", Q(_1))?
             .take_in("Grim Visage", "Magic Damage", Q(_2))?
             .take_in("Gaze of the Abyss", "Magic Damage", W(_1))?
@@ -20,7 +28,16 @@ impl Generator for Hwei {
             .comment(E(_1), "Molten Fissure (QE)")
             .comment(E(_2), "Stirring Lights (WE)")
             .comment(E(_3), "Crushing Maw (EE)")
-            .limit(Q(_1), Limit::health(CapPart::HealthRatio))?
+            .limit(Q(_1), Limit::health(CapPart::HealthRatio))?;
+
+        let base = self.damage(W(Min))?;
+
+        self.edit(E(_1), |e| f![e * fissure])
+            .edit(W(Min), |w| f![w * bolt])
+            // Only the increase against low health targets is capped
+            .edit(W(Max), |w| f![(w - base) * bolt])
+            .limit(W(Max), Limit::damage(CapPart::Bonus))?
+            .edit(W(Max), |w| f![base * bolt + w])
             .combos([
                 &[
                     Ability(E(_1)),

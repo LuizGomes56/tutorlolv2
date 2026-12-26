@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Shyvana {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.bonus_against(Key::Q, "monsters")?;
+
         self.take("Area Physical Damage", Q(Void))?
             .take("True Damage", Q(_1))?
             .take("Magic Damage", W(Void))?
@@ -11,6 +13,7 @@ impl Generator for Shyvana {
             .take("Magic Damage", R(Void))?
             .damage_type(Q(Void), Physical)
             .damage_type(Q(_1), True)
+            .edit(Q(Void), |q| f![q + monsters])
             .combos([
                 &[
                     Ability(R(Void)),

@@ -585,40 +585,97 @@ impl TargetKind {
     }
 }
 
-/// Targets a damage cap applies to, as "capped at 100 against minions and
-/// monsters". Formulas write each one as a method of [`Ctx`]
-#[derive(Clone, Copy, Debug, Eq, PartialEq, strum::EnumIter, strum::FromRepr)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
-#[repr(u8)]
-pub enum CapTargets {
-    /// Minions and monsters
-    NonChampions,
-    /// Monsters, epic or not
-    Monsters,
-}
+/// Declares [`TargetGroup`], and for each group its two methods of [`Ctx`]
+macro_rules! decl_target_groups {
+    ($($(#[$doc:meta])* $Group:ident, $cap:ident, $against:ident, $($kind:ident)|+;)*) => {
+        /// Targets that a damage cap or a bonus applies to, as "capped at 100 against
+        /// minions and monsters". Formulas write each one as methods of [`Ctx`]
+        #[derive(Clone, Copy, Debug, Eq, PartialEq, strum::EnumIter, strum::FromRepr)]
+        #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+        #[repr(u8)]
+        pub enum TargetGroup {
+            $($(#[$doc])* $Group,)*
+        }
 
-impl CapTargets {
-    pub const fn contains(self, target_kind: TargetKind) -> bool {
-        match self {
-            Self::NonChampions => !matches!(target_kind, TargetKind::Champion),
-            Self::Monsters => {
-                matches!(target_kind, TargetKind::Monster | TargetKind::EpicMonster)
+        impl TargetGroup {
+            /// The targets of the group
+            pub const fn kinds(self) -> &'static [TargetKind] {
+                match self {
+                    $(Self::$Group => &[$(TargetKind::$kind),+],)*
+                }
+            }
+
+            pub const fn contains(self, target_kind: TargetKind) -> bool {
+                match self {
+                    $(Self::$Group => matches!(target_kind, $(TargetKind::$kind)|+),)*
+                }
+            }
+
+            /// Method of [`Ctx`] that gives a cap against these targets
+            pub const fn cap_method(self) -> &'static str {
+                match self {
+                    $(Self::$Group => stringify!($cap),)*
+                }
+            }
+
+            /// Method of [`Ctx`] that gives a value against these targets, and another
+            /// one against the rest
+            pub const fn against_method(self) -> &'static str {
+                match self {
+                    $(Self::$Group => stringify!($against),)*
+                }
+            }
+
+            /// The group of a method of [`Ctx`], see [`Self::cap_method`]
+            pub fn from_cap(method: &str) -> Option<Self> {
+                <Self as strum::IntoEnumIterator>::iter()
+                    .find(|targets| targets.cap_method() == method)
+            }
+
+            /// The group of a method of [`Ctx`], see [`Self::against_method`]
+            pub fn from_against(method: &str) -> Option<Self> {
+                <Self as strum::IntoEnumIterator>::iter()
+                    .find(|targets| targets.against_method() == method)
             }
         }
-    }
 
-    /// Method of [`Ctx`] that gives the cap against these targets
-    pub const fn method(self) -> &'static str {
-        match self {
-            Self::NonChampions => "non_champion_cap",
-            Self::Monsters => "monster_cap",
+        impl Ctx {
+            $(
+                #[doc = concat!(
+                    "`cap` against [`TargetGroup::", stringify!($Group), "`] and no limit \
+                     against the others, as `(damage).min(ctx.", stringify!($cap), "(100.0))`"
+                )]
+                pub const fn $cap(&self, cap: f32) -> f32 {
+                    self.$against(cap, f32::INFINITY)
+                }
+
+                #[doc = concat!(
+                    "`value` against [`TargetGroup::", stringify!($Group), "`] and `other` \
+                     against the others: `* ctx.", stringify!($against), "(1.5, 1.0)` is a \
+                     multiplier, and `+ ctx.", stringify!($against), "(50.0, 0.0)` a flat bonus"
+                )]
+                pub const fn $against(&self, value: f32, other: f32) -> f32 {
+                    match TargetGroup::$Group.contains(self.flags.target_kind()) {
+                        true => value,
+                        false => other,
+                    }
+                }
+            )*
         }
-    }
+    };
+}
 
-    /// The targets of a method of [`Ctx`], see [`Self::method`]
-    pub fn from_method(method: &str) -> Option<Self> {
-        <Self as strum::IntoEnumIterator>::iter().find(|targets| targets.method() == method)
-    }
+decl_target_groups! {
+    /// Minions and monsters
+    NonChampions, non_champion_cap, against_non_champions, Minion | Monster | EpicMonster;
+    /// Monsters, epic or not
+    Monsters, monster_cap, against_monsters, Monster | EpicMonster;
+    Minions, minion_cap, against_minions, Minion;
+    EpicMonsters, epic_monster_cap, against_epic_monsters, EpicMonster;
+    /// Monsters that are not epic
+    NonEpicMonsters, non_epic_monster_cap, against_non_epic_monsters, Monster;
+    /// Every target but champions and epic monsters
+    MinionsAndNonEpics, minion_and_non_epic_cap, against_minions_and_non_epics, Minion | Monster;
 }
 
 /// Resist left after penetration and the damage multiplier it grants
@@ -694,25 +751,6 @@ impl Ctx {
     /// whose critical strikes it increases, as Garen's E
     pub const fn infinity_edge(&self) -> f32 {
         self.flags.contains(CtxFlags::INFINITY_EDGE) as u8 as f32
-    }
-
-    /// `cap` against minions and monsters and no limit against champions, for the
-    /// formulas capped at a value, as `(damage).min(ctx.non_champion_cap(100.0))`
-    pub const fn non_champion_cap(&self, cap: f32) -> f32 {
-        self.cap(CapTargets::NonChampions, cap)
-    }
-
-    /// `cap` against monsters and no limit against champions and minions, see
-    /// [`Self::non_champion_cap`]
-    pub const fn monster_cap(&self, cap: f32) -> f32 {
-        self.cap(CapTargets::Monsters, cap)
-    }
-
-    const fn cap(&self, targets: CapTargets, cap: f32) -> f32 {
-        match targets.contains(self.flags.target_kind()) {
-            true => cap,
-            false => f32::INFINITY,
-        }
     }
 
     const fn select(&self, flag: u8, value: f32) -> f32 {

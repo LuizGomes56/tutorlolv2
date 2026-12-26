@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Fiddlesticks {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::W, "minions")?;
+        let monsters = self.ratio_against(Key::W, "monsters")?;
+        let changed = |w| f![w * minions * monsters];
+
         self.take("Magic Damage", Q(Min))?
             .take("Increased Magic Damage", Q(Max))?
             .comment(Q(Max), "Against feared or recently feared enemies")
@@ -11,6 +15,14 @@ impl Generator for Fiddlesticks {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .edit(W(Min), changed)
+            .edit(W(Max), changed)
+            .edit(W(_1), changed)
+            .limit(Q(Min), Limit::damage(CapPart::Damage))?
+            .limit(Q(Max), Limit::damage(CapPart::Damage))?
+            // The final tick
+            .limit(W(Max), Limit::health(CapPart::Damage))?
+            .limit(W(_1), Limit::health(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Max)),

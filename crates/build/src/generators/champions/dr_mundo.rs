@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for DrMundo {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::E, "minions")?;
+        let monsters = self.ratio_against(Key::E, "monsters")?;
+
         self.take("Minimum Damage", Q(Min))?
             .take("Magic Damage", Q(Max))?
             .take("Magic Damage per Tick", W(_1))?
@@ -12,6 +15,8 @@ impl Generator for DrMundo {
             .damage_type(E(Min), Physical)
             .damage_type(E(Max), Physical)
             .limit(Q(Max), Limit::damage(CapPart::Damage))?
+            .edit(E(Min), |e| f![e * minions * monsters])
+            .edit(E(Max), |e| f![e * minions * monsters])
             .end()
     }
 }

@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Pantheon {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+        let monsters = self.ratio_against(Key::Q, "monsters")?;
+        let changed = |q| f![q * minions * monsters];
+
         let grand_starfall_armor_penetration = self
             .value("Armor Penetration", Key::R)?
             .default_values()
@@ -60,6 +64,12 @@ impl Generator for Pantheon {
             .damage_type(R(_1), Physical)
             .damage_type(R(Min), Magic)
             .damage_type(R(Max), Magic)
+            .edit(Q(_1Min), changed)
+            .edit(Q(_1Max), changed)
+            .edit(Q(_2Min), changed)
+            .edit(Q(_2Max), changed)
+            .edit(Q(_3Min), changed)
+            .edit(Q(_3Max), changed)
             .combos([
                 &[
                     Ability(R(Max)),

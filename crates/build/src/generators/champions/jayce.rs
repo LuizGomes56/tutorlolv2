@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Jayce {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.bonus_against(Key::Q, "monsters")?;
+
         self.take_in("To the Skies!", "Physical Damage", Q(_1))?
             .take_in("Shock Blast", "Physical Damage", Q(Min))?
             .take("Increased Damage", Q(Max))?
@@ -19,6 +21,9 @@ impl Generator for Jayce {
             .damage_type(W(_1Min), Physical)
             .damage_type(W(_1Max), Physical)
             .limit(E(Void), Limit::damage(CapPart::Damage))?
+            .edit(Q(_1), |q| f![q + monsters])
+            .edit(Q(Min), |q| f![q + monsters])
+            .edit(Q(Max), |q| f![q + monsters])
             .combos([
                 &[Ability(W(Max)), Attack, Attack, Ability(E(Void)), Attack],
                 &[Ability(Q(Max)), Attack, Ability(E(Void))],
