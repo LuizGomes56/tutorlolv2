@@ -205,7 +205,7 @@ impl ItemId {
     /// Items of the current player that need stacks, or a condition to be met, see
     /// [`ValueException`](crate::model::ValueException)
     #[cfg(feature = "client-data")]
-    pub const ALLY_EXCEPTIONS: [Self; 16] = [
+    pub const ALLY_EXCEPTIONS: [Self; 18] = [
         Self::AbyssalMask,
         Self::Bloodsong,
         Self::HauntingGuise,
@@ -213,6 +213,8 @@ impl ItemId {
         Self::ImmortalPath,
         Self::ImperialMandate,
         Self::LiandrysTorment,
+        Self::Riftmaker,
+        Self::SpearOfShojin,
         Self::Terminus,
         Self::DarkSeal,
         Self::Dragonheart,

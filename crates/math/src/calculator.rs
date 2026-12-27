@@ -65,7 +65,7 @@ impl InferStats<'_> {
         let mut adaptive_force = 0.0;
         let mut stat_modifiers = const { Modifiers::default() };
 
-        bonus_stats.get_item_bonus_stats(items, &mut stat_modifiers, &mut adaptive_force, game_map);
+        bonus_stats.get_item_bonus_stats(items, &mut adaptive_force, game_map);
 
         // Warmog's Vitality only scales the health granted by items, which also
         // includes the health that Awe converts from mana in the loop below
@@ -348,7 +348,7 @@ impl InferStats<'_> {
         stats.magic_resist *= earth;
         stats.armor *= earth;
         stats.crit_chance = stats.crit_chance.clamp(0.0, 100.0);
-        modifiers.apply_loadout(items, runes, &stats);
+        modifiers.apply_runes(runes, &stats);
         stats
     }
 }
@@ -361,7 +361,6 @@ impl PlayerStats {
     pub const fn get_item_bonus_stats(
         &mut self,
         items: &[ItemId],
-        modifiers: &mut Modifiers,
         adaptive_force: &mut f32,
         game_map: GameMap,
     ) {
@@ -408,8 +407,6 @@ impl PlayerStats {
                 core::hint::cold_path();
                 self.max_health += items::elixir_of_iron::BONUS_HEALTH;
             }
-
-            modifiers.apply_item(item_id);
 
             i += 1;
         }
@@ -758,7 +755,7 @@ pub fn calculator_with_combo(
 
     let champion_stats = match champion_raw_stats {
         Some(stats) => {
-            modifiers.apply_loadout(current_player_raw_items, current_player_raw_runes, &stats);
+            modifiers.apply_runes(current_player_raw_runes, &stats);
             stats
         }
         None => InferStats {
@@ -852,6 +849,7 @@ pub fn calculator_with_combo(
         owned_runes: current_player_raw_runes,
         attack_type,
         level,
+        focused_will: ValueException::stacks_of(item_exceptions, ItemId::SpearOfShojin),
     };
 
     let combo = combo_source.expand(combo)?;
@@ -1045,11 +1043,6 @@ impl DamageTable {
                 let ctx = full_state.ctx(self_state, game_map);
                 let map_mod = champion_id.map_damage_modifier(&e_champion_id, game_map);
                 let shadowflame = full_state.shadowflame_modifier(items);
-                let mut modifiers = modifiers;
-
-                modifiers
-                    .damages
-                    .amplify(full_state.giant_slayer_modifier(items));
 
                 let modifiers = Modifiers {
                     damages: DamageModifiers {
@@ -1067,6 +1060,7 @@ impl DamageTable {
                         global_mod: modifiers.damages.global_mod
                             * full_state.modifiers.global_mod
                             * full_state.rune_damage_modifier(runes)
+                            * full_state.giant_slayer_modifier(items)
                             * map_mod,
                     },
                     ..modifiers

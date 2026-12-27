@@ -96,6 +96,8 @@ pub struct ComboSource<'a> {
     pub owned_runes: &'a [RuneId],
     pub attack_type: AttackType,
     pub level: core::num::NonZeroU8,
+    /// Stacks of Spear of Shojin before the combo, which the row's modifiers hold
+    pub focused_will: u32,
 }
 
 /// The target of one row, as the table evaluated it
@@ -786,7 +788,7 @@ impl ComboSource<'_> {
         modifiers: &Modifiers,
         extras: Extras,
     ) -> (f32, bool, bool, bool) {
-        let attack = || (self.data.basic_attack)(ctx);
+        let attack = || (self.data.basic_attack)(ctx) * modifiers.damages.global_mod;
 
         match step {
             // When crit chance is near 100%, it is sound to consider that this arm
@@ -1009,12 +1011,12 @@ impl ComboSource<'_> {
             damages.true_mod *= shadowflame;
             damages.physical_mod *= armor_ratio;
 
-            // The row's modifiers hold it fully stacked. An ability doesn't increase
-            // its own damage
+            // An ability doesn't increase its own damage
             if shojin {
-                modifiers
-                    .abilities
-                    .amplify(formulas::get_focused_will(casts) / formulas::SHOJIN_BONUS_DAMAGE);
+                modifiers.abilities.amplify(
+                    formulas::get_focused_will(self.focused_will + casts)
+                        / formulas::get_focused_will(self.focused_will),
+                );
             }
 
             // Parts of mixed values read them from the context

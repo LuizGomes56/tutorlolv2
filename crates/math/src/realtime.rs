@@ -333,7 +333,7 @@ fn eval<'a>(
     let current_player_runes = get_damaging_runes(&owned_runes);
     let mut base_modifiers = const { Modifiers::default() };
 
-    base_modifiers.apply_loadout(&owned_items, &owned_runes, &current_player_stats);
+    base_modifiers.apply_runes(&owned_runes, &current_player_stats);
 
     let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
     let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
@@ -370,11 +370,7 @@ fn eval<'a>(
             let shred = ResistShred::new(&state.current_stats);
             let mut buffs = Modifiers::default();
 
-            buffs.apply_loadout(owned, &owned_runes, &state.current_stats);
-
-            if !owned.contains(&candidate) {
-                buffs.apply_item(candidate);
-            }
+            buffs.apply_runes(&owned_runes, &state.current_stats);
 
             let extra_item = if candidate.deals_damage()
                 && !current_player_items.contains_const(candidate as _)
@@ -455,6 +451,7 @@ fn eval<'a>(
         owned_runes: &owned_runes,
         attack_type: current_player_cache_attack_type,
         level,
+        focused_will: 0,
     };
 
     let combo = combo_source.expand(combo).map_err(RealtimeError::Combo)?;
@@ -520,16 +517,14 @@ fn eval<'a>(
             {
                 let mut modifiers = base_modifiers;
 
-                modifiers.damages.global_mod *=
-                    map_mod * full_state.rune_damage_modifier(&owned_runes);
+                modifiers.damages.global_mod *= map_mod
+                    * full_state.rune_damage_modifier(&owned_runes)
+                    * full_state.giant_slayer_modifier(&owned_items);
 
                 let shadowflame = full_state.shadowflame_modifier(&owned_items);
 
                 modifiers.damages.magic_mod *= shadowflame;
                 modifiers.damages.true_mod *= shadowflame;
-                modifiers
-                    .damages
-                    .amplify(full_state.giant_slayer_modifier(&owned_items));
 
                 let modifiers = modifiers.against(&full_state, adaptive_type);
                 let ctx = self_state.ctx(&full_state, game_map);
@@ -589,9 +584,7 @@ fn eval<'a>(
                     _ => owned,
                 };
 
-                buffs
-                    .damages
-                    .amplify(target.giant_slayer_modifier(giant_slayer_items));
+                buffs.damages.global_mod *= target.giant_slayer_modifier(giant_slayer_items);
 
                 let modifiers = buffs.against(&target, state.adaptive_type);
                 let ctx = ctx.with_multipliers(modifiers.damages.multipliers());

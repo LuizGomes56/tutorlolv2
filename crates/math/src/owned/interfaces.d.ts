@@ -1805,6 +1805,14 @@ export type TypeMetadata<T> = { kind: T, damage_type: DamageType, attributes: At
  * identify the enum type of the current value, which is either [`ItemId`] or [`RuneId`],
  * and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held.
  *
+ * Some items increase damage by stacks that the calculator can't know, so they count as
+ * none until given:
+ *
+ * | Exception | Each stack |
+ * |---|---|
+ * | [`ItemId::Riftmaker`] | A second in combat: 2% more damage, up to 8% |
+ * | [`ItemId::SpearOfShojin`] | 3% more ability damage, up to 12%. A combo adds its own |
+ *
  * Effects that depend on a condition read the stacks as a boolean: any value but zero
  * means that it is active, since the start of the combo if there is one.
  *

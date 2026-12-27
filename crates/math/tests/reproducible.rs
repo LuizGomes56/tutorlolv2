@@ -85,6 +85,10 @@ fn calculator_damages_are_their_formulas_times_the_modifiers() {
                     ItemId::LudensEcho,
                     ItemId::SpearOfShojin,
                 ],
+                item_exceptions: &[
+                    ValueException::pack_item_id(ItemId::Riftmaker, 4),
+                    ValueException::pack_item_id(ItemId::SpearOfShojin, 4),
+                ],
                 level: NonZeroU8::new(16).unwrap(),
                 ..Default::default()
             },

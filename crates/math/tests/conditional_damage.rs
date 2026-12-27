@@ -5,7 +5,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    AbilityId, AbilityName, ChampionId, Ctx, GameMap, ItemId, L_MSTR, RuneId,
+    AbilityId, AbilityName, ChampionId, GameMap, ItemId, L_MSTR, RuneId,
     calculator::{calculator, calculator_with_combo},
     model::*,
     realtime::RealtimeBuilder,
@@ -55,11 +55,14 @@ fn game<'a>(
 }
 
 /// How much more physical, magic and true damage a row takes than its resists alone
-fn increase(ctx: Ctx) -> [f32; 3] {
+fn increase(table: &DamageTable, r: usize) -> [f32; 3] {
+    let ctx = table.ctx(r);
+    let damages = table.modifiers(r).damages;
+
     [
-        ctx.physical_multiplier() / ctx.physical_resist(),
-        ctx.magic_multiplier() / ctx.magic_resist(),
-        ctx.true_multiplier(),
+        damages.global_mod * damages.physical_mod / ctx.physical_resist(),
+        damages.global_mod * damages.magic_mod / ctx.magic_resist(),
+        damages.global_mod * damages.true_mod,
     ]
 }
 
@@ -98,9 +101,9 @@ fn active_conditions_of_items_increase_damage() {
             let output = calculator(input);
             let context = format!("{item:?} {champion:?} {}", stats.is_some());
 
-            close(increase(output.damages.ctx(0)), champions, &context);
+            close(increase(&output.damages, 0), champions, &context);
             for r in 1..=L_MSTR {
-                close(increase(output.damages.ctx(r)), monsters, &context);
+                close(increase(&output.damages, r), monsters, &context);
             }
         }
     }
@@ -111,8 +114,8 @@ fn press_the_attack_increases_damage_against_champions() {
     let active = [ValueException::pack_rune_id(RuneId::PressTheAttack, 1)];
     let output = calculator(game(MELEE, &[], &active));
 
-    close(increase(output.damages.ctx(0)), [1.08; 3], "champion");
-    close(increase(output.damages.ctx(1)), [1.0; 3], "monster");
+    close(increase(&output.damages, 0), [1.08; 3], "champion");
+    close(increase(&output.damages, 1), [1.0; 3], "monster");
 }
 
 #[test]
@@ -121,7 +124,7 @@ fn stacks_of_a_condition_are_a_boolean() {
         let exceptions = [ValueException::pack_item_id(ItemId::HorizonFocus, stacks)];
         let output = calculator(game(MELEE, &exceptions, &[]));
 
-        close(increase(output.damages.ctx(0)), [expected; 3], "stacks");
+        close(increase(&output.damages, 0), [expected; 3], "stacks");
     }
 }
 
@@ -133,11 +136,7 @@ fn different_conditions_multiply() {
     ];
     let output = calculator(game(MELEE, &active, &[]));
 
-    close(
-        increase(output.damages.ctx(0)),
-        [1.1, 1.1 * 1.12, 1.1],
-        "both",
-    );
+    close(increase(&output.damages, 0), [1.1, 1.1 * 1.12, 1.1], "both");
 }
 
 /// Attacks, abilities and combos all take the increase, once
@@ -213,6 +212,8 @@ fn conditions_are_listed_as_exceptions() {
     }
 
     assert!(ItemId::exceptions(true).contains_const(ItemId::Terminus as _));
+    assert!(ItemId::exceptions(true).contains_const(ItemId::SpearOfShojin as _));
+    assert!(ItemId::exceptions(true).contains_const(ItemId::Riftmaker as _));
     assert!(RuneId::exceptions().contains_const(RuneId::PressTheAttack as _));
 }
 
@@ -242,13 +243,19 @@ fn lord_dominiks_regards_grows_with_the_health_of_champions() {
         let expected = giant_slayer(output.enemies[0].bonus_stats.max_health);
 
         assert_eq!(items.is_empty(), expected == 1.0);
-        close(increase(output.damages.ctx(0)), [expected; 3], "champion");
-        close(increase(output.damages.ctx(1)), [1.0; 3], "monster");
+        close(increase(&output.damages, 0), [expected; 3], "champion");
+        close(increase(&output.damages, 1), [1.0; 3], "monster");
     }
 }
 
-#[test]
-fn lord_dominiks_regards_applies_in_live_games() {
+/// A live game of `champion` with `items` and `runes` against a Garen of 1000 bonus
+/// health from an item
+fn live_game(
+    champion: &'static str,
+    items: &[ItemId],
+    runes: &[RuneId],
+    current_health: f32,
+) -> RiotRealtime<'static> {
     let player = |name, id, team, items: &[ItemId]| {
         let mut player = RiotAllPlayers::new(name, id, team, LEVEL);
         player.position = "TOP";
@@ -259,33 +266,47 @@ fn lord_dominiks_regards_applies_in_live_games() {
         player
     };
 
-    for owned in [true, false] {
-        let mut stats = RiotChampionStats::default();
-        stats.attack_damage = 200.0;
-        stats.max_health = 2000.0;
-        stats.current_health = 2000.0;
-        stats.armor_penetration_percent = 1.0;
-        stats.magic_penetration_percent = 1.0;
+    let mut stats = RiotChampionStats::default();
+    stats.attack_damage = 1000.0;
+    stats.max_health = 2000.0;
+    stats.current_health = current_health;
+    stats.crit_damage = 175.0;
+    stats.armor_penetration_percent = 1.0;
+    stats.magic_penetration_percent = 1.0;
 
-        let items: &[ItemId] = match owned {
-            true => &[ItemId::LordDominiksRegards],
-            false => &[],
-        };
-        let input = RiotRealtime::new(
-            RiotActivePlayer::new(
-                "self",
-                LEVEL,
-                RiotAbilities::from_levels(AbilityLevels::default()),
-                stats,
-            ),
-            Box::new([
-                player("Garen", "self", "ORDER", items),
-                player("Garen", "enemy", "CHAOS", &[ItemId::WarmogsArmor]),
-            ]),
-            RiotRealtimeGameData::new(1800.0, 11),
-        );
+    let abilities = RiotAbilities::from_levels(AbilityLevels {
+        q: 5,
+        w: 5,
+        e: 5,
+        r: 3,
+    });
+    let mut active = RiotActivePlayer::new("self", LEVEL, abilities, stats);
+
+    active.full_runes.general_runes = Some(
+        runes
+            .iter()
+            .map(|rune| RiotRune::new(rune.riot_id()))
+            .collect(),
+    );
+
+    RiotRealtime::new(
+        active,
+        Box::new([
+            player(champion, "self", "ORDER", items),
+            player("Garen", "enemy", "CHAOS", &[ItemId::WarmogsArmor]),
+        ]),
+        RiotRealtimeGameData::new(1800.0, 11),
+    )
+}
+
+#[test]
+fn lord_dominiks_regards_applies_in_live_games() {
+    const CANDIDATES: &[ItemId] = &[ItemId::LordDominiksRegards, ItemId::LongSword];
+
+    for (items, owned) in [(&CANDIDATES[..1], true), (&[], false)] {
+        let input = live_game("Garen", items, &[], 2000.0);
         let output = RealtimeBuilder::new(&input)
-            .with_candidates(&[ItemId::LordDominiksRegards, ItemId::LongSword])
+            .with_candidates(CANDIDATES)
             .eval()
             .unwrap();
         let expected = giant_slayer(output.enemies[0].bonus_stats.max_health);
@@ -294,20 +315,165 @@ fn lord_dominiks_regards_applies_in_live_games() {
             false => 1.0,
         };
 
-        close(increase(output.enemy_damages(0).ctx), [own; 3], "own row");
+        close(increase(&output.damages, 0), [own; 3], "own row");
 
         // The purchase counts on its own row, once
-        for (i, item) in output.siml_items.iter().enumerate() {
-            let expected = match item {
-                ItemId::LordDominiksRegards => expected,
-                _ => own,
-            };
-            let [physical, _, _] = increase(output.siml_damages(0, i).ctx);
-            assert!((physical - expected).abs() < 1e-3, "{item:?} {physical}");
+        for (i, expected) in [expected, own].into_iter().enumerate() {
+            let [physical, _, _] = increase(&output.damages, 1 + i);
+            assert!((physical - expected).abs() < 1e-3, "{i} {physical}");
         }
-
-        assert_eq!(output.siml_items.len(), 2);
     }
+}
+
+/// A live game doesn't say how long the fight has been, nor how many abilities were
+/// cast, so counting these items as stacked would overestimate the damage
+#[test]
+fn live_games_never_assume_that_an_item_is_stacked() {
+    const STACKED: &[ItemId] = &[ItemId::Riftmaker, ItemId::SpearOfShojin];
+
+    for items in [STACKED, &[]] {
+        let input = live_game("Riven", items, &[], 2000.0);
+        let output = RealtimeBuilder::new(&input)
+            .with_candidates(STACKED)
+            .eval()
+            .unwrap();
+
+        for r in 0..output.damages.rows() {
+            let modifiers = output.damages.modifiers(r);
+
+            assert_eq!(modifiers.damages.global_mod, 1.0, "row {r}");
+            assert_eq!(modifiers.abilities, AbilityModifiers::default(), "row {r}");
+        }
+    }
+}
+
+#[test]
+fn combos_of_live_games_count_the_stacks_of_spear_of_shojin() {
+    let w = ComboStep::Ability(AbilityId::W(AbilityName::Void));
+    let steps = |items| {
+        let input = live_game("Riven", items, &[], 2000.0);
+        let output = RealtimeBuilder::new(&input)
+            .with_purchases(false)
+            .with_combo(&[w; 6])
+            .eval()
+            .unwrap();
+
+        output.damages.combo(0).unwrap().steps.to_vec()
+    };
+    let steps = steps(&[])
+        .into_iter()
+        .zip(steps(&[ItemId::SpearOfShojin]))
+        .collect::<Vec<_>>();
+
+    stacked(&steps, &[0, 1, 2, 3, 4, 4]);
+}
+
+/// Damages of an attack, a critical strike and both on-hit columns, and of the steps of
+/// `[Attack, Crit]`
+fn attacks(table: &DamageTable, r: usize) -> Vec<i32> {
+    let attacks = table.row(r).attacks;
+    let mut damages = vec![
+        attacks.basic_attack,
+        attacks.critical_strike,
+        attacks.onhit_damage.minimum_damage,
+        attacks.onhit_damage.maximum_damage,
+    ];
+
+    damages.extend(table.combo(r).unwrap().steps);
+    damages
+}
+
+#[track_caller]
+fn increased(before: &[i32], after: &[i32], ratio: f32) {
+    assert_eq!(before.len(), after.len());
+
+    for (&a, &b) in before.iter().zip(after) {
+        let expected = a as f32 * ratio;
+        assert!(
+            (b as f32 - expected).abs() <= 1.5,
+            "{a} -> {b}, not {expected}"
+        );
+    }
+}
+
+const ATTACKS: &[ComboStep] = &[ComboStep::Attack, ComboStep::Crit];
+
+/// Last Stand deals 11% more damage below 30% health, and Cut Down 8% more to
+/// champions above 60%
+#[test]
+fn runes_increase_attacks_in_live_games() {
+    let damages = |runes| {
+        let input = live_game("Garen", &[], runes, 200.0);
+        let output = RealtimeBuilder::new(&input)
+            .with_purchases(false)
+            .with_combo(ATTACKS)
+            .eval()
+            .unwrap();
+
+        attacks(&output.damages, 0)
+    };
+    let plain = damages(&[]);
+
+    increased(&plain, &damages(&[RuneId::LastStand]), 1.11);
+
+    // The critical strike of the combo finds the enemy below the threshold
+    let cut_down = damages(&[RuneId::CutDown]);
+    increased(&plain[..5], &cut_down[..5], 1.08);
+}
+
+#[test]
+fn runes_and_maps_increase_attacks_in_the_calculator() {
+    let damages = |runes, game_map| {
+        let mut input = game(MELEE, &[], &[]);
+        input.active_player.runes = runes;
+        input.game_map = game_map;
+        input.active_player.data.stats = Some(PlayerStats {
+            attack_damage: 1000.0,
+            max_health: 2000.0,
+            current_health: 200.0,
+            crit_damage: 175.0,
+            ..PlayerStats::default()
+        });
+
+        let output = calculator_with_combo(input, ATTACKS).unwrap();
+        (attacks(&output.damages, 0), attacks(&output.damages, 1))
+    };
+    let rift = GameMap::SummonersRift;
+    let (champion, monster) = damages(&[], rift);
+    let (with_rune, monster_with_rune) = damages(&[RuneId::LastStand], rift);
+
+    increased(&champion, &with_rune, 1.11);
+    increased(&monster, &monster_with_rune, 1.11);
+
+    // A map changes the damage each champion deals and takes
+    let mut input = game(MELEE, &[], &[]);
+    input.game_map = GameMap::Aram;
+    let output = calculator(input);
+    let row = output.damages.row(0);
+    let modifier = output.damages.modifiers(0).damages.global_mod;
+    let expected = row.ctx.attack_damage * row.ctx.physical_resist() * modifier;
+
+    assert_ne!(modifier, 1.0);
+    assert!((row.attacks.basic_attack as f32 - expected).abs() <= 1.0);
+}
+
+/// Coup de Grace and Cut Down only increase the damage to champions, whatever the
+/// health of the monster during the combo
+#[test]
+fn runes_that_need_a_champion_ignore_monsters_in_combos() {
+    let steps = |runes| {
+        let mut input = game(MELEE, &[], &[]);
+        input.active_player.runes = runes;
+        let output = calculator_with_combo(input, &[ComboStep::Attack; 60]).unwrap();
+
+        (1..=L_MSTR)
+            .flat_map(|r| output.damages.combo(r).unwrap().steps.to_vec())
+            .collect::<Vec<_>>()
+    };
+    let plain = steps(&[]);
+
+    assert_eq!(plain, steps(&[RuneId::CoupDeGrace]));
+    assert_eq!(plain, steps(&[RuneId::CutDown]));
 }
 
 /// Damage of each step of `combo` with and without Focused Will, on a champion who
@@ -386,21 +552,54 @@ fn empowered_attacks_stack_spear_of_shojin() {
     stacked(&steps[..3], &[0, 0, 1]);
 }
 
-/// Outside of combos nothing says how many abilities were cast
+/// The exception holds the stacks before the combo, which adds its own up to 4
 #[test]
-fn spear_of_shojin_is_fully_stacked_in_the_rows() {
-    let w = ChampionId::Riven
-        .index_of_ability(AbilityId::W(AbilityName::Void))
-        .unwrap();
-    let damage = |items| {
-        let mut input = game(ChampionId::Riven, &[], &[]);
+fn the_exception_of_spear_of_shojin_holds_its_stacks() {
+    let w = AbilityId::W(AbilityName::Void);
+    let index = ChampionId::Riven.index_of_ability(w).unwrap();
+    let damages = |items, exceptions: &[ValueException]| {
+        let mut input = game(ChampionId::Riven, exceptions, &[]);
         input.active_player.data.items = items;
         input.active_player.data.stats = Some(PlayerStats {
             attack_damage: 1000.0,
             ..PlayerStats::default()
         });
-        calculator(input).damages.row(0).abilities[w]
-    };
 
-    stacked(&[(damage(&[]), damage(&[ItemId::SpearOfShojin]))], &[4]);
+        let output = calculator_with_combo(input, &[ComboStep::Ability(w); 3]).unwrap();
+        let mut damages = vec![output.damages.row(0).abilities[index]];
+        damages.extend(output.damages.combo(0).unwrap().steps);
+        damages
+    };
+    let compare = |exceptions: &[ValueException]| {
+        damages(&[], &[])
+            .into_iter()
+            .zip(damages(&[ItemId::SpearOfShojin], exceptions))
+            .collect::<Vec<_>>()
+    };
+    let stacks = |stacks| compare(&[ValueException::pack_item_id(ItemId::SpearOfShojin, stacks)]);
+
+    // The row, then each step
+    stacked(&compare(&[]), &[0, 0, 1, 2]);
+    stacked(&stacks(0), &[0, 0, 1, 2]);
+    stacked(&stacks(2), &[2, 2, 3, 4]);
+    stacked(&stacks(4), &[4, 4, 4, 4]);
+    stacked(&stacks(100), &[4, 4, 4, 4]);
+}
+
+/// 2% for each second in combat, up to 8%
+#[test]
+fn the_exception_of_riftmaker_holds_its_seconds_in_combat() {
+    for (seconds, expected) in [(0, 1.0), (1, 1.02), (3, 1.06), (4, 1.08), (60, 1.08)] {
+        let exceptions = [ValueException::pack_item_id(ItemId::Riftmaker, seconds)];
+        let output = calculator(game(MELEE, &exceptions, &[]));
+
+        for r in [0, 1] {
+            close(increase(&output.damages, r), [expected; 3], "seconds");
+        }
+    }
+
+    // Owning it is not enough
+    let mut input = game(MELEE, &[], &[]);
+    input.active_player.data.items = &[ItemId::Riftmaker];
+    close(increase(&calculator(input).damages, 0), [1.0; 3], "owned");
 }

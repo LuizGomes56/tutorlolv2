@@ -43,15 +43,6 @@ pub(crate) const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId
 }
 
 impl Modifiers {
-    pub(crate) const fn apply_item(&mut self, item: ItemId) {
-        match item {
-            ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
-            // Fully stacked, but a combo counts its stacks, see `ComboSource::eval`
-            ItemId::SpearOfShojin => self.abilities.amplify(formulas::SHOJIN_BONUS_DAMAGE),
-            _ => {}
-        }
-    }
-
     pub(crate) const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
         match rune {
             RuneId::AxiomArcanist => self.abilities.r *= formulas::AXIOM_ARCANIST_BONUS_DAMAGE,
@@ -62,15 +53,10 @@ impl Modifiers {
         }
     }
 
-    pub const fn apply_loadout(&mut self, items: &[ItemId], runes: &[RuneId], stats: &PlayerStats) {
+    /// Runes that increase the damage to every target. Items that need stacks or a
+    /// condition are never assumed active, see [`Self::apply_conditions`]
+    pub const fn apply_runes(&mut self, runes: &[RuneId], stats: &PlayerStats) {
         let mut i = 0;
-
-        while i < items.len() {
-            self.apply_item(items[i]);
-            i += 1;
-        }
-
-        i = 0;
 
         while i < runes.len() {
             self.apply_rune(runes[i], stats);
@@ -78,8 +64,8 @@ impl Modifiers {
         }
     }
 
-    /// Conditional effects that the user marks as active and that increase the
-    /// damage to every target, see [`ValueException`]
+    /// Conditional effects that the user marks as active, or gives the stacks of, and
+    /// that increase the damage to every target, see [`ValueException`]
     pub(crate) const fn apply_conditions(&mut self, item_exceptions: &[ValueException]) {
         let mut i = 0;
 
@@ -92,13 +78,22 @@ impl Modifiers {
             }
 
             let bonus_damage = match exception.get_item_id() {
+                Some(ItemId::SpearOfShojin) => {
+                    self.abilities
+                        .amplify(formulas::get_focused_will(exception.stacks()));
+                    continue;
+                }
+                Some(ItemId::Riftmaker) => {
+                    self.damages.global_mod *= formulas::get_void_corruption(exception.stacks());
+                    continue;
+                }
                 Some(ItemId::LiandrysTorment) => items::liandrys_torment::SUFFERING_MAX_DAMAGE,
                 Some(ItemId::HauntingGuise) => items::haunting_guise::MADNESS_MAX_DAMAGE,
                 Some(ItemId::ImmortalPath) => items::immortal_path::NOW_AND_FOREVER_BONUS_DAMAGE,
                 _ => continue,
             };
 
-            self.damages.amplify(1.0 + bonus_damage);
+            self.damages.global_mod *= 1.0 + bonus_damage;
         }
     }
 
@@ -134,7 +129,7 @@ impl Modifiers {
                 _ => continue,
             };
 
-            self.damages.amplify(1.0 + bonus_damage);
+            self.damages.global_mod *= 1.0 + bonus_damage;
         }
 
         i = 0;
@@ -146,8 +141,7 @@ impl Modifiers {
             if exception.stacks() != 0
                 && let Some(RuneId::PressTheAttack) = exception.get_rune_id()
             {
-                self.damages
-                    .amplify(1.0 + crate::runes::press_the_attack::BONUS_DAMAGE);
+                self.damages.global_mod *= 1.0 + crate::runes::press_the_attack::BONUS_DAMAGE;
             }
         }
     }
@@ -669,7 +663,7 @@ impl PlayerStats {
         let mut added = PlayerStats::default();
 
         // A simulated purchase keeps the observed movement speed
-        added.get_item_bonus_stats(&[item], &mut Modifiers::default(), &mut 0.0, game_map);
+        added.get_item_bonus_stats(&[item], &mut 0.0, game_map);
 
         let this = match consumed.len() {
             0 => *self,
@@ -693,7 +687,7 @@ impl PlayerStats {
     ) -> Self {
         let mut removed = PlayerStats::default();
 
-        removed.get_item_bonus_stats(items, &mut Modifiers::default(), &mut 0.0, game_map);
+        removed.get_item_bonus_stats(items, &mut 0.0, game_map);
 
         Self {
             ability_power: self.ability_power - removed.ability_power * fire,
@@ -1505,6 +1499,10 @@ impl EnemyFullState {
     pub const fn rune_damage_modifier(&self, owned_runes: &[RuneId]) -> f32 {
         use crate::libgen::runes::{coup_de_grace, cut_down};
 
+        if !matches!(self.target_kind, crate::TargetKind::Champion) {
+            return 1.0;
+        }
+
         let health_ratio = self.health_ratio();
         let mut modifier = 1.0;
         let mut i = 0;
@@ -1631,9 +1629,15 @@ impl Modifiers {
 impl Attacks {
     /// Evaluates the damage of basic attacks, onhit damages and critical strikes.
     /// `basic_attack` is the champion's, see [`Champion::basic_attack`], and reads
-    /// the multipliers of `ctx`. A critical strike multiplies the whole attack
-    pub fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, basic_attack: Closure) -> Self {
-        let basic_attack = basic_attack(ctx);
+    /// the multipliers of `ctx`, which don't include `global_mod`, see
+    /// [`DamageModifiers`]. A critical strike multiplies the whole attack
+    pub fn new(
+        ctx: &Ctx,
+        mut onhit_damage: RangeDamage,
+        basic_attack: Closure,
+        global_mod: f32,
+    ) -> Self {
+        let basic_attack = basic_attack(ctx) * global_mod;
 
         // The target's items reduce each hit as a whole, after the crit multiplier
         let critical_strike =
@@ -1747,7 +1751,7 @@ impl DamageTable {
             |rune_id| data.rune_stacks.get(rune_id),
         );
 
-        let a = Attacks::new(&ctx, onhit, data.basic_attack);
+        let a = Attacks::new(&ctx, onhit, data.basic_attack, modifiers.damages.global_mod);
 
         *row.attacks = [
             a.basic_attack,

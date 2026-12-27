@@ -848,6 +848,14 @@ impl Damages<'_> {
 /// identify the enum type of the current value, which is either [`ItemId`] or [`RuneId`],
 /// and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held.
 ///
+/// Some items increase damage by stacks that the calculator can't know, so they count as
+/// none until given:
+///
+/// | Exception | Each stack |
+/// |---|---|
+/// | [`ItemId::Riftmaker`] | A second in combat: 2% more damage, up to 8% |
+/// | [`ItemId::SpearOfShojin`] | 3% more ability damage, up to 12%. A combo adds its own |
+///
 /// Effects that depend on a condition read the stacks as a boolean: any value but zero
 /// means that it is active, since the start of the combo if there is one.
 ///
@@ -901,6 +909,24 @@ impl ValueException {
     /// Returns if the current value is an [`ItemId`]
     pub const fn get_item_id(&self) -> Option<ItemId> {
         ItemId::from_repr(self.enum_id() as _)
+    }
+
+    /// Stacks that `exceptions` hold for `item_id`, zero if it isn't there
+    #[cfg(feature = "engine")]
+    pub(crate) const fn stacks_of(exceptions: &[Self], item_id: ItemId) -> u32 {
+        let mut i = 0;
+
+        while i < exceptions.len() {
+            let exception = exceptions[i];
+
+            if exception.enum_id() == item_id as u16 {
+                return exception.stacks();
+            }
+
+            i += 1;
+        }
+
+        0
     }
 
     /// Multiplier of the total stats from [`ItemId::Dragonheart`] and
@@ -1060,14 +1086,6 @@ pub struct DamageModifiers {
 }
 
 impl DamageModifiers {
-    /// Increases the damage of every type, by a ratio such as `1.08`. The multipliers
-    /// of each type also reach basic attacks, unlike [`Self::global_mod`]
-    pub(crate) const fn amplify(&mut self, ratio: f32) {
-        self.physical_mod *= ratio;
-        self.magic_mod *= ratio;
-        self.true_mod *= ratio;
-    }
-
     /// Per-type multipliers that [`Ctx`] carries, see [`DamageMultipliers`]
     pub const fn multipliers(&self) -> DamageMultipliers {
         DamageMultipliers {

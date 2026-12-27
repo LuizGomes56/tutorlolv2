@@ -508,8 +508,9 @@ fn level_255_with_waterwalking_does_not_overflow() {
     assert!(out.current_player.current_stats.attack_damage.is_finite());
 }
 
+/// The purchase counts with its stats, but its stacks are unknown in a live game
 #[test]
-fn simulated_purchase_applies_ability_modifiers() {
+fn simulated_purchase_does_not_assume_stacks() {
     let input = live_game();
     let out = simulate(&input);
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin));
@@ -526,12 +527,8 @@ fn simulated_purchase_applies_ability_modifiers() {
         &mut without_buff,
     );
 
-    assert!(
-        sim.abilities
-            .iter()
-            .zip(&without_buff)
-            .any(|(actual, plain)| actual > plain)
-    );
+    assert!(without_buff.iter().any(|&damage| damage > 0));
+    assert_eq!(*sim.abilities, *without_buff);
 }
 
 #[test]
@@ -830,8 +827,7 @@ fn shadowflame_only_applies_below_its_health_threshold() {
 #[test]
 fn health_dependent_runes_no_longer_buff_every_target() {
     let mut modifiers = Modifiers::default();
-    modifiers.apply_loadout(
-        &[],
+    modifiers.apply_runes(
         &[RuneId::CoupDeGrace, RuneId::CutDown],
         &PlayerStats::default(),
     );
