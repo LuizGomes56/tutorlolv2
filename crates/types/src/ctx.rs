@@ -667,15 +667,33 @@ macro_rules! decl_target_groups {
 
 decl_target_groups! {
     /// Minions and monsters
-    NonChampions, non_champion_cap, against_non_champions, Minion | Monster | EpicMonster;
+    NonChampions,
+        non_champion_cap,
+        against_non_champions,
+        Minion | Monster | EpicMonster;
     /// Monsters, epic or not
-    Monsters, monster_cap, against_monsters, Monster | EpicMonster;
-    Minions, minion_cap, against_minions, Minion;
-    EpicMonsters, epic_monster_cap, against_epic_monsters, EpicMonster;
+    Monsters,
+        monster_cap,
+        against_monsters,
+        Monster | EpicMonster;
+    Minions,
+        minion_cap,
+        against_minions,
+        Minion;
+    EpicMonsters,
+        epic_monster_cap,
+        against_epic_monsters,
+        EpicMonster;
     /// Monsters that are not epic
-    NonEpicMonsters, non_epic_monster_cap, against_non_epic_monsters, Monster;
+    NonEpicMonsters,
+        non_epic_monster_cap,
+        against_non_epic_monsters,
+        Monster;
     /// Every target but champions and epic monsters
-    MinionsAndNonEpics, minion_and_non_epic_cap, against_minions_and_non_epics, Minion | Monster;
+    MinionsAndNonEpics,
+        minion_and_non_epic_cap,
+        against_minions_and_non_epics,
+        Minion | Monster;
 }
 
 /// Resist left after penetration and the damage multiplier it grants

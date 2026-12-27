@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Sivir {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::W, "minions")?;
+
         self.take("Physical Damage", Q(Void))?
             .take("Minimum Damage", Q(Min))?
             .take("Total Maximum Champion Damage", Q(Max))?
@@ -33,6 +35,8 @@ impl Generator for Sivir {
             &[Attack, Ability(W(Max)), Ability(Q(Void))],
             &[Attack, Ability(Q(Void)), Attack],
         ])?
+        .edit(W(Min), |w| f![w * minions])
+        .edit(W(Max), |w| f![w * minions])
         .end()
     }
 }

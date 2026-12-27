@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Fiddlesticks {
     fn generate(&mut self) -> MayFail {
+        let minimum = self.value("Minimum Damage", Key::Q)?;
+        let increased_minimum = self.value("Increased Minimum Damage", Key::Q)?;
+
         let minions = self.ratio_against(Key::W, "minions")?;
         let monsters = self.ratio_against(Key::W, "monsters")?;
         let changed = |w| f![w * minions * monsters];
@@ -18,6 +21,8 @@ impl Generator for Fiddlesticks {
             .edit(W(Min), changed)
             .edit(W(Max), changed)
             .edit(W(_1), changed)
+            .edit(Q(Min), |q| q.max(minimum.clone()))
+            .edit(Q(Max), |q| q.max(increased_minimum.clone()))
             .limit(Q(Min), Limit::damage(CapPart::Damage))?
             .limit(Q(Max), Limit::damage(CapPart::Damage))?
             // The final tick

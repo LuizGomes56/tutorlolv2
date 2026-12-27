@@ -10,7 +10,9 @@ impl Generator for Hwei {
 
         let bolt = self.ratio_against(Key::W, "minions and non-epic monsters")?;
 
-        self.take_in("Devastating Fire", "Magic Damage", Q(_1))?
+        self.take("Innate", P(Void))?
+            .comment(P(Void), "Explosion of the mark, on the second ability that hits")
+            .take_in("Devastating Fire", "Magic Damage", Q(_1))?
             .take_in("Grim Visage", "Magic Damage", Q(_2))?
             .take_in("Gaze of the Abyss", "Magic Damage", W(_1))?
             .take_in("Severing Bolt", "Magic Damage", W(Min))?
@@ -42,53 +44,70 @@ impl Generator for Hwei {
                 &[
                     Ability(E(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(R(Max)),
                     Ability(W(Max)),
+                    Ability(P(Void)),
                     Ability(E(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                     Attack,
                 ],
                 &[
                     Ability(W(Max)),
                     Ability(E(_1)),
+                    Ability(P(Void)),
                     Ability(E(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(R(Max)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                 ],
                 &[
                     Ability(W(Max)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(R(Max)),
                     Ability(E(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                 ],
                 &[
                     Ability(E(_1)),
                     Ability(W(Min)),
+                    Ability(P(Void)),
                     Ability(W(Min)),
                     Ability(E(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                     Ability(W(Min)),
+                    Ability(P(Void)),
                     Ability(R(Max)),
                 ],
                 &[
                     Ability(W(Max)),
                     Ability(E(_1)),
+                    Ability(P(Void)),
                     Ability(E(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(Q(_1)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                 ],
                 &[
                     Ability(R(Max)),
                     Ability(Q(_1)),
+                    Ability(P(Void)),
                     Ability(E(_1)),
                     Ability(E(_1)),
+                    Ability(P(Void)),
                     Ability(E(_1)),
                 ],
             ])?

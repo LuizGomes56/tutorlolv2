@@ -13,6 +13,8 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
     let mut stats = RiotChampionStats::default();
     stats.attack_damage = 200.0;
     stats.ability_power = 100.0;
+    stats.armor = 120.0;
+    stats.magic_resist = 80.0;
     stats.max_health = 2000.0;
     stats.current_health = 2000.0;
     stats.attack_speed = 1.0;
@@ -1183,4 +1185,91 @@ fn infinity_edge_raises_zeri_critical_strikes() {
         (q_ie - 2.3).abs() < 0.03 && (w_ie - 1.65).abs() < 0.03,
         "{q_ie} {w_ie}"
     );
+}
+
+/// Parallel Convergence's passive needs a target under 30% of its maximum health, which
+/// the combo itself takes it to
+#[test]
+fn ekko_attacks_deal_more_once_the_target_is_low() {
+    use AbilityName::Void;
+    use ComboStep::Attack;
+    let input = game("Ekko", &[]);
+    let out = with_combo(&input, &[Attack; 40]).unwrap();
+    let combo = combo_of(&out);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let multiplier = 100.0 / (100.0 + out.enemies[0].real_magic_resist as f32);
+    let max_health = combo.total + combo.final_health;
+    let mut health = max_health;
+    let mut low = 0;
+
+    // Nothing at full health
+    assert_eq!(
+        ability_damage(&out, ChampionId::Ekko, AbilityId::W(Void)),
+        0
+    );
+
+    for &step in combo.steps {
+        if health <= 0 {
+            break;
+        }
+
+        let threshold = 3 * max_health / 10;
+        // 3% (+ 3% per 100 AP) of the missing health
+        let bonus = 0.06 * (max_health - health) as f32 * multiplier;
+
+        // Each step is truncated, so the health here is some points away from its own
+        if health < threshold - combo.steps.len() as i32 {
+            close_damage(step, basic + bonus as i32, 4);
+            low += 1;
+        } else if health > threshold + combo.steps.len() as i32 {
+            close_damage(step, basic, 1);
+        }
+
+        health -= step;
+    }
+
+    assert!(low > 1, "{low} attacks under 30%");
+}
+
+#[test]
+fn passives_of_the_descriptions_apply_on_every_attack() {
+    use AbilityName::{_2, Void};
+    use ComboStep::Attack;
+    for (champion, name, passive) in [
+        (ChampionId::Shyvana, "Shyvana", AbilityId::Q(_2)),
+        (ChampionId::Rell, "Rell", AbilityId::P(Void)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Attack, Attack]).unwrap();
+        let passive = ability_damage(&out, champion, passive);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+
+        assert!(passive > 0, "{champion:?}");
+        for &step in combo_of(&out).steps {
+            close_damage(step, basic + passive, 2);
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "combos")]
+fn the_combos_of_every_champion_are_evaluated() {
+    use strum::VariantArray;
+
+    for champion_id in <ChampionId as VariantArray>::VARIANTS {
+        let input = game(champion_id.name(), &[]);
+
+        for combo in champion_id.combos() {
+            let steps = combo
+                .iter()
+                .map(|&step| ComboStep::from(step))
+                .collect::<Vec<_>>();
+            let out = match with_combo(&input, &steps) {
+                Ok(out) => out,
+                Err(error) => panic!("{champion_id:?} {combo:?}: {error:?}"),
+            };
+
+            assert!(combo_of(&out).total > 0, "{champion_id:?} {combo:?}");
+        }
+    }
 }

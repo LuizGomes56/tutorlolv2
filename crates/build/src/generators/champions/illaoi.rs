@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Illaoi {
     fn generate(&mut self) -> MayFail {
+        let minimum = self.value("Minimum Physical Damage", Key::W)?;
+
         let increase = self.value("Damage Increase", Key::Q)?;
 
         self.take_nth("Innate", 0, P(Void))?
@@ -11,6 +13,7 @@ impl Generator for Illaoi {
             .take("Additional Physical Damage", W(Max))?
             .take("Minimum Physical Damage", W(Min))?
             .take("Physical Damage", R(Void))?
+            .edit(W(Max), |w| w.max(minimum.clone()))
             .limit(W(Max), Limit::damage(CapPart::Damage))?
             .combos([
                 &[

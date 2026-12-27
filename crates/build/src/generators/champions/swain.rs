@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Swain {
     fn generate(&mut self) -> MayFail {
+        let minions = self.value("Minion Damage", Key::W)?;
+
         let [fragment_health] = self
             .description(Key::P, "Innate")?
             .capture(regex!(r"Swain gains (\d+) bonus health"))?;
@@ -23,6 +25,7 @@ impl Generator for Swain {
 
         self.map_base(R(Void), mode, per_second.times(every))?
             .take("Magic Damage", R(_1))?
+            .edit(W(Void), |w| minions.clone().against(Minions, w))
             .combos([
                 &[
                     Ability(Q(Void)),

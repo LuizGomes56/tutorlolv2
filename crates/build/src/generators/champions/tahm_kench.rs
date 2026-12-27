@@ -3,7 +3,10 @@ use super::*;
 impl Generator for TahmKench {
     fn generate(&mut self) -> MayFail {
         self.take_nth("Innate", 0, P(Void))?
+            .edit(P(Void), Formula::stop_at_last_level)
+            .trigger(P(Void), Trigger::EveryHit)
             .take("Magic Damage", Q(Min))?
+            .edit(Q(Min), Formula::stop_at_last_level)
             // The model already includes An Acquired Taste in Q.
             .derive(Q(Max), Q(Min), |q| q)?
             .take("Magic Damage", W(Void))?

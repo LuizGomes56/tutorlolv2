@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Rumble {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+        let reduced = |q| f![q * minions];
+
         self.take_nth("Overheated", 1, P(Void))?
             .comment(P(Void), "Overheated bonus magic damage on-hit")
             .take("Minimum Magic Damage", Q(Min))?
@@ -22,6 +25,10 @@ impl Generator for Rumble {
             .limit(Q(Max), Limit::health(CapPart::HealthRatio))?
             .limit(Q(_1Min), Limit::health(CapPart::HealthRatio))?
             .limit(Q(_1Max), Limit::health(CapPart::HealthRatio))?
+            .edit(Q(Min), reduced)
+            .edit(Q(Max), reduced)
+            .edit(Q(_1Min), reduced)
+            .edit(Q(_1Max), reduced)
             .combos([
                 &[
                     Ability(R(Max)),

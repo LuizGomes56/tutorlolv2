@@ -14,11 +14,25 @@ impl Generator for Rengar {
             .map_change(W(Void), "Base damage")?
             .map_change(W(Void), "AP ratio")?
             .take("Physical Damage", E(Void))?
+            .take_nth("Ferocity Bonus", 0, Q(_1))?
+            .map_change(Q(_1), "Empowered AD ratio")?
+            .take("Ferocity Bonus", W(_1))?
+            .map_change(W(_1), "Empowered AP ratio")?
+            .take("Ferocity Bonus", E(_1))?
+            .comment(Q(_1), "Bonus Physical Damage with 4 Ferocity")
+            .comment(W(_1), "Magic Damage with 4 Ferocity")
+            .comment(E(_1), "Physical Damage with 4 Ferocity")
+            .take("Active", R(Void))?
+            .damage_type(R(Void), Physical)
+            .role(R(Void), AttackRole::EmpowersAttack)
+            .comment(R(Void), "Additional damage of the leap")
+            .edit(W(_1), |w| f![w + monsters])
             .map_change(E(Void), "Bonus AD ratio")?
             .edit(W(Void), |w| f![w + monsters])
             .combos([
                 &[
                     Ability(Q(Void)),
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
@@ -28,6 +42,7 @@ impl Generator for Rengar {
                     Attack,
                 ],
                 &[
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
@@ -49,6 +64,7 @@ impl Generator for Rengar {
                     Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(W(Void)),
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                     Attack,

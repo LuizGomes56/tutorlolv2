@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Lucian {
     fn generate(&mut self) -> MayFail {
+        let p_minions = self.value_nth("Innate", 1, Key::P)?;
+        let r_minions = self.value("Minion Damage Per Shot", Key::R)?;
         let shots = self.value("Active", Key::R)?;
 
         self.take_nth("Innate", 0, P(Void))?
@@ -10,8 +12,10 @@ impl Generator for Lucian {
             .take("Physical Damage", Q(Void))?
             .take("Magic Damage", W(Void))?
             .take("Physical Damage Per Shot", R(Min))?
+            .edit(R(Min), |r| r_minions.clone().against(Minions, r))
             .derive(R(Max), R(Min), |dmg| dmg * shots)?
             .comment(R(Max), "Maximum Damage")
+            .edit(P(Void), |p| p_minions.clone().against(Minions, p))
             .combos([
                 &[
                     Ability(W(Void)),

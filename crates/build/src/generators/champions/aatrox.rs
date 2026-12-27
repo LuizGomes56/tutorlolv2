@@ -2,6 +2,13 @@ use super::*;
 
 impl Generator for Aatrox {
     fn generate(&mut self) -> MayFail {
+        let w_minions = self.value("Minion Damage", Key::W)?;
+        // A percentage by level, of every cast
+        let q_minions = self
+            .value("Third Cast", Key::Q)?
+            .times(0.01)
+            .against(Minions, Formula::Const(1.0));
+
         // The bonus magic damage, then its cap against monsters
         self.take_nth("Innate", 0, P(Void))?
             .take("First Cast Damage", Q(_1Min))?
@@ -15,6 +22,7 @@ impl Generator for Aatrox {
             .take("Maximum Non-Minion Sweetspot Damage", Q(Max))?
             .take("Physical Damage", W(Min))?
             .take("Total Damage", W(Max))?
+            .edit(W(Min), |w| w_minions.clone().against(Minions, w))
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?;
 
         // The bonus of the first cast is increased by the next ones and by the Sweetspot,
@@ -38,7 +46,7 @@ impl Generator for Aatrox {
             Q(Max),
         ] {
             let increase = base(self.damage(id)?)? / first;
-            self.edit(id, |q| f![q + increase * monsters]);
+            self.edit(id, |q| f![q * q_minions + increase * monsters]);
         }
 
         self

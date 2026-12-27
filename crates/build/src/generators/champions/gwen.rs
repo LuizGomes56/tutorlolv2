@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Gwen {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+
         // The center of a snip converts a share of its damage to true damage
         let [share] = self
             .description(Key::Q, "Active")?
@@ -9,6 +11,12 @@ impl Generator for Gwen {
 
         let share = share / 100.0;
         let center = |q| f![(q) * (1 - share) * MagicMultiplier + (q) * share * TrueMultiplier];
+
+        let [slash, slash_ratio] = self
+            .description(Key::E, "Active")?
+            .capture(regex!(
+                r"to deal (\d+) \(\+ (\d+)% AP\) bonus magic damage on-hit"
+            ))?;
 
         // Her passive in the damage of her abilities, by its number of hits
         let passive = Limit::health(CapPart::Damage).of(Key::P);
@@ -39,6 +47,18 @@ impl Generator for Gwen {
             .damage_type(Q(_4), Magic)
             .damage_type(Q(_5Min), Magic)
             .damage_type(Q(_5Max), Magic)
+            .insert(
+                E(Void),
+                Damage {
+                    name: "Skip 'n Slash".into(),
+                    damage_type: Magic,
+                    attributes: Attrs::NONE,
+                    comment: "Bonus magic damage on-hit".into(),
+                    formula: f![slash + slash_ratio / 100 * AbilityPower],
+                },
+            )?
+            // It lasts a while
+            .trigger(E(Void), Trigger::WhileActive)
             .take("Damage with A Thousand Cuts", R(Min))?
             .take("Maximum Total Damage", R(Max))?
             .take("Second Cast Total Damage", R(_1))?
@@ -48,10 +68,26 @@ impl Generator for Gwen {
             .limit(R(_1), passive.times(3.0))?
             .limit(R(_2), passive.times(5.0))?
             .limit(R(Max), passive.times(9.0))?
-            .limit(P(Void), Limit::damage(CapPart::Damage))?
+            .limit(P(Void), Limit::damage(CapPart::Damage))?;
+
+        for id in [
+            Q(Min),
+            Q(Max),
+            Q(_1),
+            Q(_2),
+            Q(_3),
+            Q(_4),
+            Q(_5Min),
+            Q(_5Max),
+        ] {
+            self.edit(id, |q| f![q * minions]);
+        }
+
+        self
             .combos([
                 &[
                     Ability(R(Min)),
+                    Ability(E(Void)),
                     Attack,
                     Attack,
                     Ability(R(_1)),
@@ -59,9 +95,18 @@ impl Generator for Gwen {
                     Attack,
                     Ability(R(_2)),
                 ],
-                &[Attack, Attack, Attack, Attack, Ability(Q(Max)), Attack],
+                &[
+                    Attack,
+                    Ability(E(Void)),
+                    Attack,
+                    Attack,
+                    Attack,
+                    Ability(Q(Max)),
+                    Attack,
+                ],
                 &[
                     Ability(R(Min)),
+                    Ability(E(Void)),
                     Attack,
                     Ability(R(_1)),
                     Attack,
@@ -69,6 +114,7 @@ impl Generator for Gwen {
                 ],
                 &[
                     Ability(R(Min)),
+                    Ability(E(Void)),
                     Attack,
                     Attack,
                     Ability(R(_1)),
@@ -78,7 +124,7 @@ impl Generator for Gwen {
                     Ability(Q(Max)),
                     Attack,
                 ],
-                &[Attack, Attack, Ability(Q(Max)), Attack],
+                &[Attack, Ability(E(Void)), Attack, Ability(Q(Max)), Attack],
             ])?
             .end()
     }

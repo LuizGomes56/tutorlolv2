@@ -9,7 +9,7 @@ use math::{AbilityId, AbilityName, ChampionId, Ctx};
 use std::collections::BTreeSet;
 use types::{
     CtxFields, MapMode,
-    TargetGroup::{self, Monsters, NonChampions},
+    TargetGroup::{self, Minions, Monsters, NonChampions},
     TargetKind,
 };
 
@@ -90,15 +90,6 @@ const CAPS: &[Cap] = &[
     (ChampionId::Gnar, W(Void), Damage, Monsters, |_| 300.0),
     (ChampionId::Gragas, W(Void), Health, Monsters, |_| 300.0),
     (ChampionId::Gwen, P(Void), Damage, Monsters, thousand_cuts),
-    // The center of each snip applies her passive
-    (ChampionId::Gwen, Q(_1), Health, Monsters, thousand_cuts),
-    (ChampionId::Gwen, Q(_2), Health, Monsters, thousand_cuts),
-    (ChampionId::Gwen, Q(Min), Health, Monsters, |c| {
-        2.0 * thousand_cuts(c)
-    }),
-    (ChampionId::Gwen, Q(Max), Health, Monsters, |c| {
-        6.0 * thousand_cuts(c)
-    }),
     // Each needle applies her passive
     (ChampionId::Gwen, R(Min), Health, Monsters, thousand_cuts),
     (ChampionId::Gwen, R(_1), Health, Monsters, |c| {
@@ -123,9 +114,6 @@ const CAPS: &[Cap] = &[
     (ChampionId::Jinx, R(Max), Health, Monsters, |_| 1200.0),
     (ChampionId::Jinx, R(_1Min), Health, Monsters, |_| 1200.0),
     (ChampionId::Jinx, R(_1Max), Health, Monsters, |_| 1200.0),
-    (ChampionId::KSante, P(Void), Health, Monsters, |c| {
-        15.0 + 5.0 * c.level
-    }),
     (ChampionId::KSante, W(Min), Damage, Monsters, |c| {
         by_rank(c.w_level(), 180.0, 80.0)
     }),
@@ -164,12 +152,6 @@ const CAPS: &[Cap] = &[
     (ChampionId::Ornn, P(Void), Damage, Monsters, |c| {
         200.0 + 60.0 * c.w_level()
     }),
-    (ChampionId::Ornn, W(Min), Damage, Monsters, |c| {
-        by_rank(c.w_level(), 52.0, 12.0)
-    }),
-    (ChampionId::Ornn, W(Max), Damage, Monsters, |c| {
-        by_rank(c.w_level(), 260.0, 60.0)
-    }),
     // Hits twice
     (ChampionId::Poppy, Q(Min), Health, NonChampions, |c| {
         by_rank(c.q_level(), 70.0, 35.0)
@@ -186,11 +168,6 @@ const CAPS: &[Cap] = &[
     (ChampionId::Rumble, P(Void), Health, Monsters, |c| {
         by_level_growth(c, 90.0, 175.0)
     }),
-    // The total of a cast
-    (ChampionId::Rumble, Q(Min), Health, Monsters, flamespitter),
-    (ChampionId::Rumble, Q(Max), Health, Monsters, flamespitter),
-    (ChampionId::Rumble, Q(_1Min), Health, Monsters, flamespitter),
-    (ChampionId::Rumble, Q(_1Max), Health, Monsters, flamespitter),
     // Each of two attacks
     (ChampionId::Sett, Q(Min), Damage, Monsters, |_| 400.0),
     (ChampionId::Sett, Q(Max), Damage, Monsters, |_| 800.0),
@@ -202,6 +179,13 @@ const CAPS: &[Cap] = &[
     }),
     (ChampionId::Skarner, Q(Void), Health, Monsters, |c| {
         by_rank(c.q_level(), 150.0, 50.0)
+    }),
+    // Each of two attacks
+    (ChampionId::Udyr, Q(Min), Damage, Monsters, |c| {
+        15.0 + c.bonus_ad() + 0.5 * c.ability_power
+    }),
+    (ChampionId::Udyr, Q(Max), Damage, Monsters, |c| {
+        2.0 * (15.0 + c.bonus_ad() + 0.5 * c.ability_power)
     }),
     (ChampionId::Urgot, P(Void), Damage, Monsters, |c| {
         by_level(c, 100.0, 360.0)
@@ -222,9 +206,6 @@ const CAPS: &[Cap] = &[
     }),
     (ChampionId::XinZhao, R(Void), Damage, NonChampions, |_| {
         600.0
-    }),
-    (ChampionId::Yorick, E(Void), Damage, Monsters, |c| {
-        by_rank(c.e_level(), 50.0, 25.0) + c.ability_power
     }),
     (ChampionId::Zaahen, E(Void), Damage, Monsters, |_| 400.0),
     (ChampionId::Zac, W(Void), Health, NonChampions, |_| 200.0),
@@ -330,6 +311,7 @@ fn no_other_damage_of_these_champions_scales_with_the_health_of_monsters() {
     let known = [
         // Only champions receive these
         (ChampionId::Camille, R(Void)),
+        (ChampionId::Kayn, R(_1)),
         (ChampionId::Kled, R(Min)),
         (ChampionId::Kled, R(Max)),
         (ChampionId::Viego, R(Max)),
@@ -338,6 +320,8 @@ fn no_other_damage_of_these_champions_scales_with_the_health_of_monsters() {
         // Capped at 9999
         (ChampionId::Maokai, Q(Void)),
         // The wiki has no cap for them
+        (ChampionId::KSante, P(_1)),
+        (ChampionId::Udyr, Q(_1)),
         (ChampionId::Shyvana, E(Void)),
         (ChampionId::Shyvana, E(Min)),
         (ChampionId::Shyvana, E(Max)),
@@ -345,8 +329,7 @@ fn no_other_damage_of_these_champions_scales_with_the_health_of_monsters() {
         (ChampionId::Renata, P(Void)),
         (ChampionId::Sejuani, P(Void)),
         (ChampionId::Zed, P(Void)),
-        // Their caps aren't applied yet
-        (ChampionId::Pantheon, W(Void)),
+        // Its cap isn't applied yet
         (ChampionId::Smolder, Q(Min)),
         (ChampionId::Smolder, Q(Max)),
     ]
@@ -422,33 +405,53 @@ const fn monsters(ratio: f32) -> [f32; 3] {
     [1.0, ratio, ratio]
 }
 
+/// Only minions
+const fn minions(ratio: f32) -> [f32; 3] {
+    [ratio, 1.0, 1.0]
+}
+
+/// The Darkin Blade deals 25 more to monsters on the first cast, increased as its base
+/// damage: 1.75 by the Sweetspot, and 1.25 and 1.5 by the next casts. Minions take a
+/// share of it, at levels 1, 6, 11 and 16
+fn darkin_blade(h: &Hit, increase: f32) -> f32 {
+    let share = match h.ctx.level {
+        ..6.0 => 0.55,
+        ..11.0 => 0.6,
+        ..16.0 => 0.65,
+        _ => 0.7,
+    };
+
+    match Monsters.contains(h.kind) {
+        true => h.total() + 25.0 * increase,
+        false => h.ratio(minions(share)),
+    }
+}
+
+/// Snip Snip! with `passives` hits of A Thousand Cuts
+fn snips(h: &Hit, passives: f32) -> f32 {
+    match h.kind {
+        TargetKind::Minion => 0.8 * h.total(),
+        _ => h.rest + h.health.min(passives * thousand_cuts(&h.ctx)),
+    }
+}
+
 const BONUSES: &[Bonus] = &[
-    // 25 on the first cast, increased as its base damage: 1.75 by the Sweetspot, and
-    // 1.25 and 1.5 by the next casts
-    (ChampionId::Aatrox, &[Q(_1Min)], |h| {
-        h.when(Monsters, h.total() + 25.0)
-    }),
-    (ChampionId::Aatrox, &[Q(_1Max)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 1.75)
-    }),
-    (ChampionId::Aatrox, &[Q(_2Min)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 1.25)
-    }),
+    (ChampionId::Aatrox, &[Q(_1Min)], |h| darkin_blade(h, 1.0)),
+    (ChampionId::Aatrox, &[Q(_1Max)], |h| darkin_blade(h, 1.75)),
+    (ChampionId::Aatrox, &[Q(_2Min)], |h| darkin_blade(h, 1.25)),
     (ChampionId::Aatrox, &[Q(_2Max)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 1.25 * 1.75)
+        darkin_blade(h, 1.25 * 1.75)
     }),
-    (ChampionId::Aatrox, &[Q(_3Min)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 1.5)
-    }),
+    (ChampionId::Aatrox, &[Q(_3Min)], |h| darkin_blade(h, 1.5)),
     (ChampionId::Aatrox, &[Q(_3Max)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 1.5 * 1.75)
+        darkin_blade(h, 1.5 * 1.75)
     }),
-    (ChampionId::Aatrox, &[Q(Min)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 3.75)
-    }),
+    (ChampionId::Aatrox, &[Q(Min)], |h| darkin_blade(h, 3.75)),
     (ChampionId::Aatrox, &[Q(Max)], |h| {
-        h.when(Monsters, h.total() + 25.0 * 3.75 * 1.75)
+        darkin_blade(h, 3.75 * 1.75)
     }),
+    // Minions have no tether, whose second hit makes the total of the others
+    (ChampionId::Aatrox, &[W(Min)], |h| h.ratio(minions(2.0))),
     (ChampionId::Akshan, &[Q(Min), Q(Max)], |h| {
         h.when(NonChampions, h.total() * by_rank(h.ctx.q_level(), 0.4, 0.1))
     }),
@@ -729,6 +732,175 @@ const BONUSES: &[Bonus] = &[
         TargetKind::EpicMonster => (h.total() * 0.75).min(175.0),
         _ => h.ratio([1.0, 0.75, 1.0]),
     }),
+    // Infernum's bolts deal 75% of the attack, 100% from level 9
+    (ChampionId::Aphelios, &[P(_4)], |h| {
+        h.ratio(minions(match h.ctx.level {
+            ..9.0 => 23.0 / 75.0,
+            _ => 0.3,
+        }))
+    }),
+    (ChampionId::Evelynn, &[E(Void), E(_1)], |h| {
+        h.when(Monsters, h.rest + h.health.clamp(25.0, 450.0))
+    }),
+    (ChampionId::Gragas, &[Q(Min), Q(Max)], |h| {
+        h.ratio(minions(0.7))
+    }),
+    // The center of each snip applies her passive
+    (ChampionId::Gwen, &[Q(_1), Q(_2)], |h| snips(h, 1.0)),
+    (ChampionId::Gwen, &[Q(Min)], |h| snips(h, 2.0)),
+    (ChampionId::Gwen, &[Q(Max)], |h| snips(h, 6.0)),
+    (ChampionId::Gwen, &[Q(_3), Q(_4), Q(_5Min), Q(_5Max)], |h| {
+        h.ratio(minions(0.8))
+    }),
+    (ChampionId::Hecarim, &[Q(Void)], |h| h.ratio(minions(0.6))),
+    // The rockets after the first one deal three times their damage
+    (ChampionId::Heimerdinger, &[W(Max)], |h| {
+        h.when(Minions, 3.0 * h.total() - 2.0 * h.other(W(Min)))
+    }),
+    // 20 full rockets
+    (ChampionId::Heimerdinger, &[W(_1Max)], |h| {
+        let rocket = by_rank(h.ctx.r_level(), 135.0, 45.0) + 0.45 * h.ctx.ability_power;
+        h.when(Minions, 20.0 * rocket)
+    }),
+    (ChampionId::Irelia, &[Q(Void)], |h| {
+        h.when(Minions, h.total() + 50.0 + 11.0 * (h.ctx.level - 1.0))
+    }),
+    (ChampionId::Jhin, &[W(Void)], |h| h.ratio(minions(0.75))),
+    (ChampionId::Jhin, &[E(Void)], |h| h.ratio(minions(0.65))),
+    (ChampionId::KSante, &[P(Void)], |h| match h.kind {
+        TargetKind::Minion => h.rest + h.health.max(10.0 + 5.0 * h.ctx.level),
+        _ => h.rest + h.health.min(15.0 + 5.0 * h.ctx.level),
+    }),
+    // Every missile is a full one
+    (ChampionId::Kaisa, &[Q(Max)], |h| {
+        h.when(Minions, 6.0 * h.other(Q(Min)))
+    }),
+    (ChampionId::Kaisa, &[Q(_1)], |h| {
+        h.when(Minions, 12.0 * h.other(Q(Min)))
+    }),
+    // Of the orb, not of its mark
+    (ChampionId::Leblanc, &[Q(Min), Q(Max)], |h| {
+        h.when(Minions, h.total() + 10.0 + 8.0 * (h.ctx.level - 1.0))
+    }),
+    (ChampionId::Lillia, &[W(Min), W(Max)], |h| {
+        h.ratio(minions(0.5))
+    }),
+    (ChampionId::Lucian, &[P(Void)], |h| {
+        h.when(Minions, h.ctx.attack_damage)
+    }),
+    (ChampionId::Lucian, &[R(Min), R(Max)], |h| {
+        h.ratio(minions(2.0))
+    }),
+    (ChampionId::Lulu, &[Q(Min), Q(Max), Q(_1)], |h| {
+        h.ratio(minions(0.7))
+    }),
+    // The whole explosion, without the two Saplings
+    (ChampionId::Maokai, &[E(Max)], |h| {
+        h.when(Minions, h.other(E(Min)))
+    }),
+    (ChampionId::Mel, &[E(Void), E(_1)], |h| {
+        h.ratio(minions(0.5))
+    }),
+    (ChampionId::MissFortune, &[P(Void)], |h| {
+        h.ratio(minions(0.5))
+    }),
+    // Minions take the minimum, whatever their health
+    (ChampionId::Ornn, &[W(Min)], |h| {
+        let rank = h.ctx.w_level();
+        match h.kind {
+            TargetKind::Minion => by_rank(rank, 16.0, 10.0),
+            _ => h.total().min(by_rank(rank, 52.0, 12.0)),
+        }
+    }),
+    (ChampionId::Ornn, &[W(Max)], |h| {
+        let rank = h.ctx.w_level();
+        match h.kind {
+            TargetKind::Minion => by_rank(rank, 80.0, 50.0),
+            _ => h.total().min(by_rank(rank, 260.0, 60.0)),
+        }
+    }),
+    (ChampionId::Pantheon, &[W(Void)], |h| {
+        h.when(NonChampions, h.total().clamp(60.0, 150.0))
+    }),
+    (ChampionId::Rammus, &[E(Void)], |h| {
+        h.when(
+            Monsters,
+            by_rank(h.ctx.e_level(), 80.0, 20.0) + 0.7 * h.ctx.ability_power,
+        )
+    }),
+    // The cap is of the total of a cast
+    (
+        ChampionId::Rumble,
+        &[Q(Min), Q(Max), Q(_1Min), Q(_1Max)],
+        |h| match h.kind {
+            TargetKind::Minion => 0.7 * h.total(),
+            _ => h.rest + h.health.min(flamespitter(&h.ctx)),
+        },
+    ),
+    (ChampionId::Samira, &[R(Min), R(Max)], |h| {
+        h.ratio(minions(0.25))
+    }),
+    // Not increased by their missing health
+    (ChampionId::Seraphine, &[Q(Max)], |h| {
+        h.when(Minions, h.other(Q(Min)))
+    }),
+    (ChampionId::Seraphine, &[E(Void)], |h| h.ratio(minions(0.7))),
+    (ChampionId::Sivir, &[W(Min), W(Max)], |h| {
+        h.ratio(minions(0.65))
+    }),
+    (ChampionId::Swain, &[W(Void)], |h| h.ratio(minions(0.5))),
+    // Only the explosion, not the chains before it
+    (ChampionId::Sylas, &[Q(Min)], |h| h.ratio(minions(0.4))),
+    (ChampionId::Sylas, &[Q(Max)], |h| {
+        h.when(Minions, h.total() - 0.6 * h.other(Q(Min)))
+    }),
+    (ChampionId::Udyr, &[R(Min), R(Max)], |h| {
+        h.ratio(minions(match h.ctx.level {
+            ..6.0 => 0.5,
+            ..11.0 => 0.6,
+            ..16.0 => 0.7,
+            _ => 0.8,
+        }))
+    }),
+    (ChampionId::Urgot, &[W(Void)], |h| {
+        h.when(NonChampions, h.total().max(50.0))
+    }),
+    (ChampionId::Xayah, &[E(Void)], |h| h.ratio(minions(0.5))),
+    (ChampionId::XinZhao, &[W(Min), W(Max), W(_1)], |h| {
+        let share = 0.5 + 0.5 / 15.0 * (h.ctx.level - 1.0);
+        h.ratio(minions(share.min(1.0)))
+    }),
+    // The total of the physical and the magic halves
+    (ChampionId::Yone, &[W(Void)], |h| {
+        let level = h.ctx.level;
+        match h.kind {
+            TargetKind::Minion => h.total().max(match level {
+                ..=8.0 => 30.0 + 10.0 * level,
+                ..=13.0 => 110.0 + 20.0 * (level - 8.0),
+                _ => 210.0 + 40.0 * (level - 13.0),
+            }),
+            _ => h.total().min(140.0 + 10.0 * level),
+        }
+    }),
+    (ChampionId::Yorick, &[E(Void)], |h| {
+        let rank = h.ctx.e_level();
+        let power = h.ctx.ability_power;
+        match h.kind {
+            TargetKind::Minion => h.total().max(by_rank(rank, 70.0, 35.0) + power),
+            _ => h.total().min(by_rank(rank, 50.0, 25.0) + power),
+        }
+    }),
+    (ChampionId::Yunara, &[W(Void), W(_1), W(_2)], |h| {
+        h.ratio(minions(match h.ctx.level {
+            ..9.0 => 0.5,
+            ..13.0 => 0.75,
+            _ => 1.0,
+        }))
+    }),
+    // The laser can't critically strike them
+    (ChampionId::Zeri, &[W(_1)], |h| {
+        h.when(Minions, h.other(W(Void)))
+    }),
 ];
 
 #[test]
@@ -808,4 +980,61 @@ fn true_damage_ignores_the_resistance_of_a_magic_ability() {
 
     assert!((damage(TargetKind::Monster) - 1200.0).abs() < 0.5);
     assert!(damage(TargetKind::Champion) < 220.0);
+}
+
+/// Damages of the target's health with a minimum against every target, champions included
+#[test]
+fn minimums_apply_against_every_target() {
+    type Minimum = (ChampionId, AbilityId, fn(&Ctx) -> f32);
+
+    let minimums: [Minimum; 7] = [
+        (ChampionId::DrMundo, Q(Max), |c| {
+            by_rank(c.q_level(), 80.0, 50.0)
+        }),
+        (ChampionId::Fiddlesticks, Q(Min), |c| {
+            by_rank(c.q_level(), 40.0, 20.0)
+        }),
+        (ChampionId::Fiddlesticks, Q(Max), |c| {
+            by_rank(c.q_level(), 80.0, 40.0)
+        }),
+        (ChampionId::Illaoi, W(Max), |c| {
+            by_rank(c.w_level(), 20.0, 10.0)
+        }),
+        (ChampionId::JarvanIV, P(Void), |_| 20.0),
+        (ChampionId::Ornn, W(Min), |c| {
+            by_rank(c.w_level(), 16.0, 10.0)
+        }),
+        (ChampionId::Ornn, W(Max), |c| {
+            by_rank(c.w_level(), 80.0, 50.0)
+        }),
+    ];
+
+    for (champion_id, ability, minimum) in minimums {
+        for (level, rank) in [(1.0, 1), (11.0, 3), (18.0, 5)] {
+            for kind in KINDS {
+                let eval = |health| {
+                    let ctx = ctx(level, rank, health, MapMode::Default, kind);
+                    (champion_id.eval(&ctx, ability), minimum(&ctx))
+                };
+                let name = format!("{champion_id:?} {ability:?} against a {kind:?}");
+                let (damage, minimum) = eval(10.0);
+                assert!((damage - minimum).abs() < 0.01, "{name}: {damage}");
+
+                if kind == TargetKind::Champion {
+                    let (damage, minimum) = eval(100_000.0);
+                    assert!(damage > 2.0 * minimum, "{name}: {damage}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn frenzying_taunt_damages_monsters_only() {
+    let damage = |kind| {
+        let ctx = ctx(18.0, 5, 3000.0, MapMode::Default, kind);
+        ChampionId::Rammus.eval(&ctx, E(Void))
+    };
+
+    assert_eq!(KINDS.map(damage), [0.0, 0.0, 244.0, 244.0]);
 }

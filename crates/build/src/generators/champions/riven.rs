@@ -2,7 +2,10 @@ use super::*;
 
 impl Generator for Riven {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.bonus_against(Key::P, "monsters")?;
+
         self.take_nth("Innate", 0, P(Void))?
+            .edit(P(Void), |p| f![p + monsters])
             .take("Physical Damage", Q(Min))?
             .take("Total Physical Damage", Q(Max))?
             .take("Physical Damage", W(Void))?

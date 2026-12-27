@@ -14,7 +14,13 @@ impl Generator for Maokai {
             .take("Non-Minion Total Magic Damage", E(Max))?
             .map_change(E(Max), "Total enhanced AP ratio")?
             .take("Magic Damage", R(Void))?
-            .edit(Q(Void), |q| f![q + monsters])
+            .edit(Q(Void), |q| f![q + monsters]);
+
+        // Without the Saplings, which don't attach to them
+        let explosion = self.damage(E(Min))?;
+
+        self
+            .edit(E(Max), |e| explosion.clone().against(Minions, e))
             .combos([
                 &[
                     Ability(R(Void)),

@@ -12,6 +12,12 @@ impl Generator for Jayce {
             .take("Total Magic Damage", W(Max))?
             .take("Total Physical Damage", W(_1Max))?
             .take("Magic Damage", E(Void))?
+            // Of the `Active` values of R: the resistances Mercury Cannon reduces, then
+            // those Mercury Hammer grants and its empowered attack
+            .take_nth("Active", 2, R(Void))?
+            .damage_type(R(Void), Magic)
+            .role(R(Void), AttackRole::EmpowersAttack)
+            .comment(R(Void), "First basic attack as Mercury Hammer")
             .comment(Q(Min), "Shock Blast")
             .comment(Q(Max), "Shock Blast through Acceleration Gate")
             .comment(Q(_1), "To the Skies!")
@@ -25,7 +31,14 @@ impl Generator for Jayce {
             .edit(Q(Min), |q| f![q + monsters])
             .edit(Q(Max), |q| f![q + monsters])
             .combos([
-                &[Ability(W(Max)), Attack, Attack, Ability(E(Void)), Attack],
+                &[
+                    Ability(W(Max)),
+                    Attack,
+                    Ability(R(Void)),
+                    Attack,
+                    Ability(E(Void)),
+                    Attack,
+                ],
                 &[Ability(Q(Max)), Attack, Ability(E(Void))],
                 &[
                     Ability(Q(Min)),
@@ -34,6 +47,7 @@ impl Generator for Jayce {
                     Ability(W(Max)),
                     Ability(Q(Min)),
                     Ability(W(Max)),
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                 ],
@@ -41,6 +55,7 @@ impl Generator for Jayce {
                     Ability(Q(Min)),
                     Ability(E(Void)),
                     Ability(Q(Min)),
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                 ],
@@ -48,6 +63,7 @@ impl Generator for Jayce {
                     Attack,
                     Ability(Q(Min)),
                     Ability(Q(Min)),
+                    Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                 ],

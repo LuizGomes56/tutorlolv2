@@ -9,7 +9,9 @@ impl Generator for Aphelios {
         // Infernum's secondary bolts deal a share of the triggering attack, which is
         // the 110% AD fire bolt. Of the `description` values of P, Severum has the
         // first two
-        let infernum_share = self.value_nth("description", 3, Key::P)?;
+        let infernum_share = self
+            .value_nth("description", 4, Key::P)?
+            .against(Minions, self.value_nth("description", 3, Key::P)?);
 
         // The most Chakrams Crescendum holds
         let [chakrams] = self
@@ -21,6 +23,8 @@ impl Generator for Aphelios {
         let [onslaught_onhit] = self
             .description_in(Key::Q, "Onslaught", "Active")?
             .capture(regex!(r"reduced to (\d+)% effectiveness"))?;
+
+        let attack = self.value_nth("Active", 1, Key::R)?;
 
         self.take_in("Calibrum", "description2", P(_1))?
             .comment(P(_1), "Calibrum mark bonus damage per mark consumed")
@@ -56,7 +60,8 @@ impl Generator for Aphelios {
             // multiplier, Calibrum's mark, Severum's heal, Infernum's blast bonus, then
             // Infernum's attack and its bolts
             .take_nth("Active", 0, R(Void))?
-            .comment(R(Void), "Moonlight Vigil")
+            .comment(R(Void), "Moonlight Vigil, with the attack it launches")
+            .edit(R(Void), |r| f![r + attack])
             // The attacks launched from the sky apply on-hit effects
             .role(R(Void), AttackRole::AppliesOnhit)
             .take_nth("Active", 3, R(_1))?

@@ -330,9 +330,13 @@ fn a_cap_limits_the_damage_against_its_targets() {
         );
     }
 
-    // Not supported yet, so a generator can't apply them as something else
-    let minimum = cap("Deals a minimum of 100 against monsters.");
-    assert!(minimum.limit(damage.clone()).is_err());
+    // A minimum gives nothing to the others
+    assert_eq!(
+        cap("Deals a minimum of 100 against monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage.max(Formula::Const(100.0).against(TargetGroup::Monsters, Formula::Const(0.0)))
+    );
 }
 
 #[test]

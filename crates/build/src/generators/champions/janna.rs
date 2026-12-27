@@ -8,6 +8,7 @@ impl Generator for Janna {
             .take("Maximum Magic Damage", Q(Max))?
             .take("Magic Damage", W(Void))?
             .damage_type(P(Void), Magic)
+            .trigger(P(Void), Trigger::EveryHit)
             .combos([
                 &[Ability(Q(Min)), Ability(Q(Min)), Ability(W(Void))],
                 &[Ability(Q(Max)), Ability(W(Void))],

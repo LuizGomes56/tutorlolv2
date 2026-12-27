@@ -161,3 +161,29 @@ fn small_but_precise_curvature_is_not_mistaken_for_rounding() {
         assert_eq!(at(&formula, RLevel, 255.0), last);
     }
 }
+
+/// Tables grow after their last level unless the generator says that they stop there
+#[test]
+fn a_table_by_level_can_stop_at_its_last_level() {
+    let table = |var| Formula::Table {
+        var,
+        keys: (1..=10).collect(),
+        values: (1..=10).map(f64::from).collect(),
+    };
+    let damage = |var| Formula::Const(20.0) + table(var) * Formula::Const(2.0);
+    let stopped = damage(Level).stop_at_last_level();
+
+    assert_eq!(at(&damage(Level), Level, 18.0), 56.0);
+    for (level, expected) in [
+        (1.0, 22.0),
+        (10.0, 40.0),
+        (11.0, 40.0),
+        (18.0, 40.0),
+        (30.0, 40.0),
+    ] {
+        assert!((at(&stopped, Level, level) - expected).abs() < 1e-9);
+    }
+
+    // Ranks aren't levels
+    assert_eq!(damage(QLevel).stop_at_last_level(), damage(QLevel));
+}

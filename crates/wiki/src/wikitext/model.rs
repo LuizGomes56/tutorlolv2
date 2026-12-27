@@ -244,6 +244,35 @@ impl Formula {
         }
     }
 
+    /// The formula with its tables by level kept at their last value on the levels after
+    /// it, as Senna's "1% * level, capped at level 10". Without it they keep growing
+    pub fn stop_at_last_level(self) -> Formula {
+        let stop = |terms: Vec<Formula>| terms.into_iter().map(Self::stop_at_last_level).collect();
+
+        match self {
+            Formula::Table {
+                var: CtxVar::Level,
+                mut keys,
+                mut values,
+            } => {
+                // One more level with the same value ends the growth
+                if let (Some(&key), Some(&value)) = (keys.last(), values.last()) {
+                    keys.push(key + 1);
+                    values.push(value);
+                }
+
+                Formula::Table {
+                    var: CtxVar::Level,
+                    keys,
+                    values,
+                }
+            }
+            Formula::Sum(terms) => Formula::Sum(stop(terms)),
+            Formula::Product(factors) => Formula::Product(stop(factors)),
+            other => other,
+        }
+    }
+
     /// Ratio of a value written in percent, as the 6-8% of Yorick's E. Values are
     /// divided where they are written, so `6%` displays as `0.06`
     pub fn percent(self) -> Formula {
@@ -748,17 +777,43 @@ impl Formula {
         }
     }
 
+    /// `self` against a target below `percent` of its maximum health, else nothing, as
+    /// the attacks of Ekko "against enemies below 30% of their maximum health"
+    pub fn below_health(self, percent: f64) -> Formula {
+        let missing = Formula::Var(CtxVar::EnemyMissingHealthFlat);
+        let maximum = Formula::Var(CtxVar::EnemyMaxHealth);
+
+        let is_below = Formula::NumericTable {
+            axis: Box::new(Formula::Const(100.0) * (missing / maximum)),
+            keys: vec![0.0, 100.0 - percent],
+            values: vec![0.0, 1.0],
+            interpolated: false,
+        };
+
+        is_below * self
+    }
+
     /// [`Self::capped`], limiting only the damage that scales with the target's health,
-    /// as the 7% in `20 + 7% of their maximum health`. The factors of the whole damage,
-    /// as in `1.5 * (20 + 7% …)`, multiply it before the cap. `None` unless exactly one
-    /// term scales with it
+    /// see [`Self::edit_health`]
     pub fn capped_health(self, targets: TargetGroup, cap: Formula) -> Option<Formula> {
+        self.edit_health(&|health| health.capped(targets, cap.clone()))
+    }
+
+    /// Changes only the damage that scales with the target's health, as the 7% in
+    /// `20 + 7% of their maximum health`. The factors of the whole damage, as in
+    /// `1.5 * (20 + 7% …)`, multiply it before `f`. `None` unless exactly one term
+    /// scales with it
+    pub fn edit_health(self, f: &impl Fn(Formula) -> Formula) -> Option<Formula> {
+        if self.is_health() {
+            return Some(f(self));
+        }
+
         match self {
             Formula::ByMap { default, maps } => Some(Formula::ByMap {
-                default: Box::new(default.capped_health(targets, cap.clone())?),
+                default: Box::new(default.edit_health(f)?),
                 maps: maps
                     .into_iter()
-                    .map(|(mode, value)| Some((mode, value.capped_health(targets, cap.clone())?)))
+                    .map(|(mode, value)| Some((mode, value.edit_health(f)?)))
                     .collect::<Option<_>>()?,
             }),
             Formula::Sum(mut terms) => {
@@ -767,40 +822,44 @@ impl Formula {
                     return None;
                 };
 
-                *term = term.clone().capped_health(targets, cap)?;
+                *term = term.clone().edit_health(f)?;
                 Some(Formula::Sum(terms))
             }
-            Formula::Var(_) if self.reads_enemy_health() => Some(self.capped(targets, cap)),
+            // The damage with its health, multiplied by the other factors
             Formula::Product(mut factors) => {
                 let mut scaling = (0..factors.len()).filter(|&i| factors[i].reads_enemy_health());
                 let (Some(i), None) = (scaling.next(), scaling.next()) else {
                     return None;
                 };
+                let Formula::Sum(terms) = factors.remove(i) else {
+                    return None;
+                };
+                let (health, rest) = terms
+                    .into_iter()
+                    .partition::<Vec<_>, _>(Formula::reads_enemy_health);
+                let [health] = <[_; 1]>::try_from(health).ok()?;
+                let factors = Formula::Product(factors);
+                let health = (health * factors.clone()).edit_health(f)?;
 
-                match factors[i] {
-                    // The health itself among its ratios
-                    Formula::Var(_) => Some(Formula::Product(factors).capped(targets, cap)),
-                    // The damage with its health, multiplied by the other factors
-                    Formula::Sum(_) => {
-                        let Formula::Sum(terms) = factors.remove(i) else {
-                            return None;
-                        };
-                        let (health, rest) = terms
-                            .into_iter()
-                            .partition::<Vec<_>, _>(Formula::reads_enemy_health);
-                        let [health] = <[_; 1]>::try_from(health).ok()?;
-                        let factors = Formula::Product(factors);
-                        let health = (health * factors.clone()).capped_health(targets, cap)?;
-
-                        Some(match rest.is_empty() {
-                            true => health,
-                            false => Formula::Sum(rest) * factors + health,
-                        })
-                    }
-                    _ => None,
-                }
+                Some(match rest.is_empty() {
+                    true => health,
+                    false => Formula::Sum(rest) * factors + health,
+                })
             }
             _ => None,
+        }
+    }
+
+    /// Whether the value is only the health of the target, with its ratios and limits
+    fn is_health(&self) -> bool {
+        match self {
+            Formula::Var(_) => self.reads_enemy_health(),
+            Formula::Product(factors) => {
+                let mut scaling = factors.iter().filter(|factor| factor.reads_enemy_health());
+                matches!((scaling.next(), scaling.next()), (Some(health), None) if health.is_health())
+            }
+            Formula::Max(value, _) | Formula::Capped { value, .. } => value.is_health(),
+            _ => false,
         }
     }
 

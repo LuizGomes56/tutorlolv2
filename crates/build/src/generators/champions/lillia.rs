@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Lillia {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::W, "minions")?;
+
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "Dream Dust total magic damage over 3 seconds")
             .map_change(P(Void), "Total base damage health ratio")?
@@ -17,6 +19,8 @@ impl Generator for Lillia {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .edit(W(Min), |w| f![w * minions])
+            .edit(W(Max), |w| f![w * minions])
             .combos([
                 &[
                     Ability(E(Void)),

@@ -4,7 +4,10 @@ impl Generator for Nunu {
     fn generate(&mut self) -> MayFail {
         let non_champions = self.value("Non-Champion True Damage", Key::Q)?;
 
-        self.take("Champion Magic Damage", Q(Void))?
+        self.take("Call of the Freljord", P(Void))?
+            .damage_type(P(Void), Physical)
+            .comment(P(Void), "Basic attacks to each secondary target")
+            .take("Champion Magic Damage", Q(Void))?
             .take("Minimum Magic Damage", W(Min))?
             .take("Maximum Magic Damage", W(Max))?
             .take("Magic Damage", E(_1))?

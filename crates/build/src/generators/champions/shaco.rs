@@ -12,6 +12,10 @@ impl Generator for Shaco {
             .take("Increased Damage", W(Max))?
             .take("Magic Damage", E(Min))?
             .take("Increased Damage", E(Max))?
+            .take_nth("Backstab Bonus", 0, E(_1Min))?
+            .take_nth("Backstab Bonus", 1, E(_1Max))?
+            .comment(E(_1Min), "Bonus damage from behind")
+            .comment(E(_1Max), "Bonus damage from behind to low health targets")
             .take("Magic Damage", R(Void))?
             .take("Modified Magic Damage", R(Min))?
             .take("Increased Modified Damage", R(Max))?

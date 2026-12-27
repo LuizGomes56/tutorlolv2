@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Sylas {
     fn generate(&mut self) -> MayFail {
+        let q_minions = self.value("Minion Damage", Key::Q)?;
+        let q_minions_total = self.value("Total Minion Damage", Key::Q)?;
         let monsters = self.ratio_against(Key::P, "monsters")?;
 
         self.take_nth("Unshackled", 1, P(Min))?
@@ -14,6 +16,8 @@ impl Generator for Sylas {
             .comment(P(Max), "Primary Target Damage")
             .edit(P(Min), |p| f![p * monsters])
             .edit(P(Max), |p| f![p * monsters])
+            .edit(Q(Min), |q| q_minions.clone().against(Minions, q))
+            .edit(Q(Max), |q| q_minions_total.clone().against(Minions, q))
             .combos([
                 &[Ability(Q(Max)), Ability(W(Void)), Attack, Ability(E(Void))],
                 &[

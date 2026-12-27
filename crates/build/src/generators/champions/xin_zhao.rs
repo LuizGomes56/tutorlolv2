@@ -2,6 +2,14 @@ use super::*;
 
 impl Generator for XinZhao {
     fn generate(&mut self) -> MayFail {
+        // A percentage by level, up to level 16
+        let minions = self
+            .value_nth("Active", 1, Key::W)?
+            .stop_at_last_level()
+            .times(0.01)
+            .against(Minions, Formula::Const(1.0));
+
+        let reduced = |w| f![w * minions];
         let q_attacks = self.empowered_attacks(Key::Q, "Active")?;
 
         self.take_nth("Innate", 0, P(Void))?
@@ -16,6 +24,9 @@ impl Generator for XinZhao {
             .take("Magic Damage", E(Void))?
             .take("Physical Damage", R(Void))?
             .limit(R(Void), Limit::damage(CapPart::Damage))?
+            .edit(W(Min), reduced)
+            .edit(W(Max), reduced)
+            .edit(W(_1), reduced)
             .combos([
                 &[
                     Ability(R(Void)),

@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Jhin {
     fn generate(&mut self) -> MayFail {
+        let w_minions = self.ratio_against(Key::W, "minions")?;
+        let e_minions = self.ratio_against(Key::E, "minions")?;
+
         self.take("Innate - Death In 4 Acts", P(Void))?
             .comment(P(Void), "Fourth shot bonus damage")
             .take("Physical Damage", Q(Min))?
@@ -15,6 +18,8 @@ impl Generator for Jhin {
             .take("Minimum Fourth Shot Damage", R(_1Min))?
             .take("Maximum Fourth Shot Damage", R(_1Max))?
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .edit(W(Void), |w| f![w * w_minions])
+            .edit(E(Void), |e| f![e * e_minions])
             .combos([
                 &[
                     Attack,

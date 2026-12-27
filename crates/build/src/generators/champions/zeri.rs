@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Zeri {
     fn generate(&mut self) -> MayFail {
+        let w_pulse = self.value("Physical Damage", Key::W)?;
+
         // Critical strikes with Infinity Edge, whose critical damage raises them by
         // a constant ratio. Read through `InfinityEdge`, 1 when it is owned, see
         // `Ctx::infinity_edge`
@@ -30,9 +32,14 @@ impl Generator for Zeri {
             .take("Burst Fire Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .damage_type(R(Void), Magic)
+            .take_nth("Overcharged", 1, R(_1))?
+            .damage_type(R(_1), Physical)
+            .comment(R(_1), "Overcharged: electricity to each secondary target")
             .comment(P(Min), "Uncharged basic attack")
             .comment(P(Max), "Fully charged basic attack")
             .limit(P(Max), Limit::health(CapPart::HealthRatio))?
+            // The laser critically strikes champions and monsters only
+            .edit(W(_1), |crit| w_pulse.clone().against(Minions, crit))
             .combos([
                 &[
                     Ability(E(Void)),

@@ -5,6 +5,7 @@ impl Generator for Pantheon {
         let minions = self.ratio_against(Key::Q, "minions")?;
         let monsters = self.ratio_against(Key::Q, "monsters")?;
         let changed = |q| f![q * minions * monsters];
+        let strikes_to_minions = self.ratio_against(Key::E, "minions")?;
 
         let grand_starfall_armor_penetration = self
             .value("Armor Penetration", Key::R)?
@@ -36,6 +37,10 @@ impl Generator for Pantheon {
             .take("Increased Hurl Secondary Damage", Q(_2Min))?
             .take("Increased Thrust Damage", Q(_3Max))?
             .take("Thrust Physical Damage", Q(_3Min))?
+            .take("Mortal Will", Q(Void))?
+            .damage_type(Q(Void), Physical)
+            .comment(Q(Void), "Mortal Will: bonus damage of the empowered Comet Spear")
+            .edit(Q(Void), changed)
             .take("Physical Damage", W(Void))?
             .map_ratio(
                 W(Void),
@@ -61,6 +66,10 @@ impl Generator for Pantheon {
             .take("Active", R(_1))?
             .damage_type(W(Void), Physical)
             .damage_type(E(Void), Physical)
+            .take_nth("Active", 1, E(_1))?
+            .damage_type(E(_1), Physical)
+            .edit(E(_1), |e| f![e * strikes_to_minions])
+            .comment(E(_1), "Strikes of the whole channel")
             .damage_type(R(_1), Physical)
             .damage_type(R(Min), Magic)
             .damage_type(R(Max), Magic)
@@ -70,6 +79,8 @@ impl Generator for Pantheon {
             .edit(Q(_2Max), changed)
             .edit(Q(_3Min), changed)
             .edit(Q(_3Max), changed)
+            .limit(W(Void), Limit::damage(CapPart::Damage).minimum())?
+            .limit(W(Void), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(R(Max)),

@@ -1,7 +1,7 @@
 //! [`Formula::Capped`] limits a damage against some targets only, and
 //! [`Formula::Against`] gives them another value
 use types::{
-    CtxVar::{EnemyMaxHealth, Level},
+    CtxVar::{EnemyMaxHealth, EnemyMissingHealthFlat, Level},
     MapMode,
     TargetGroup::{Monsters, NonChampions},
     TargetKind,
@@ -176,4 +176,58 @@ fn a_value_against_some_targets_replaces_the_other_one() {
             .against(Monsters, Formula::Const(0.0))
             .is_zero()
     );
+}
+
+#[test]
+fn a_term_of_health_takes_a_minimum_and_a_cap_in_any_order() {
+    let damage = || Formula::Const(20.0) + health(0.1);
+    let least =
+        |health: Formula| health.max(Formula::Const(25.0).against(Monsters, Formula::Const(0.0)));
+    let cap = || Formula::Const(300.0);
+
+    for limited in [
+        damage()
+            .edit_health(&least)
+            .unwrap()
+            .capped_health(Monsters, cap()),
+        damage()
+            .capped_health(Monsters, cap())
+            .unwrap()
+            .edit_health(&least),
+    ] {
+        let limited = limited.unwrap();
+
+        for (health, kind, expected) in [
+            (100.0, TargetKind::Champion, 30.0),
+            (100.0, TargetKind::Monster, 45.0),
+            (1000.0, TargetKind::Monster, 120.0),
+            (5000.0, TargetKind::Monster, 320.0),
+            (5000.0, TargetKind::Champion, 520.0),
+        ] {
+            let sample = Sample::new([(EnemyMaxHealth, health)]).against(kind);
+            assert_eq!(limited.eval(&sample), Some(expected), "{limited}");
+        }
+    }
+
+    // A cap of the whole damage isn't a term of health
+    assert!(
+        damage()
+            .capped(Monsters, cap())
+            .edit_health(&least)
+            .is_none()
+    );
+}
+
+#[test]
+fn a_damage_against_low_targets_is_zero_over_their_threshold() {
+    let damage = Formula::Const(40.0).below_health(30.0);
+    let eval = |missing| {
+        let sample = Sample::new([(EnemyMaxHealth, 1000.0), (EnemyMissingHealthFlat, missing)]);
+        damage.eval(&sample)
+    };
+
+    assert_eq!(eval(0.0), Some(0.0));
+    assert_eq!(eval(690.0), Some(0.0));
+    assert_eq!(eval(710.0), Some(40.0));
+    assert_eq!(eval(1000.0), Some(40.0));
 }

@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Samira {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::R, "minions")?;
+
         let [bolts] = self
             .description(Key::P, "Innate")?
             .capture(regex!(r"fire (\w+) bolts"))?;
@@ -33,6 +35,8 @@ impl Generator for Samira {
 
         // Up to a number of shots per enemy
         self.set(R(Max), f![shots * shot])
+            .edit(R(Min), |r| f![r * minions])
+            .edit(R(Max), |r| f![r * minions])
             .combos([
                 &[
                     Attack,

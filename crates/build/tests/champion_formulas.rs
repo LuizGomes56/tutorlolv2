@@ -529,6 +529,11 @@ fn ratios_against_targets_are_read_from_the_descriptions() {
             "minions and non-epic monsters",
             [1.0, 0.5, 0.5, 1.0],
         ),
+        (
+            "Deals magic damage to nearby enemies, reduced by 30% against minion, and slows.",
+            "minions",
+            [1.0, 0.7, 1.0, 1.0],
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -579,6 +584,11 @@ fn flat_bonuses_against_targets_are_read_from_the_descriptions() {
             "minions and monsters",
             [0.0, 40.0, 40.0, 40.0],
         ),
+        (
+            "Against monsters, it also deals 50 additional bonus physical damage.",
+            "monsters",
+            [0.0, 0.0, 50.0, 50.0],
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -609,4 +619,31 @@ fn a_cap_is_chosen_by_the_heading_of_its_description() {
         )[2],
         50.0
     );
+}
+
+#[test]
+fn a_minimum_is_applied_to_its_targets_and_keeps_the_cap() {
+    let text = "Deals a minimum of 150 and is capped at 300 against monsters.";
+    let damages = |rank: f64, limits: &[Limit]| {
+        let mut c = described(&format!("Minimum{rank}{}", limits.len()), text);
+        for &limit in limits {
+            c.limit(Q(Void), limit).unwrap();
+        }
+        kinds(
+            &c.damage(Q(Void))
+                .unwrap()
+                .replace_var(QLevel, &wiki::wikitext::Formula::Const(rank)),
+        )
+    };
+    let cap = Limit::damage(CapPart::Damage);
+    let both = [cap.minimum(), cap];
+
+    assert_eq!(damages(1.0, &both), [100.0, 100.0, 150.0, 150.0]);
+    assert_eq!(damages(2.0, &both), [200.0; 4]);
+    assert_eq!(damages(5.0, &both), [500.0, 500.0, 300.0, 300.0]);
+    assert_eq!(damages(5.0, &both[..1]), [500.0; 4]);
+
+    // A cap isn't a minimum
+    let mut c = described("MinimumNone", "Capped at 300 against monsters.");
+    assert!(c.limit(Q(Void), cap.minimum()).is_err());
 }

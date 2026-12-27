@@ -2,6 +2,13 @@ use super::*;
 
 impl Generator for Ornn {
     fn generate(&mut self) -> MayFail {
+        // "a minimum damage threshold, which is also the damage dealt to minion"
+        let tick_minimum = self.value("Minimum/Minion Damage Per Tick", Key::W)?;
+        let total_minimum = self.value("Total Minimum/Minion Damage", Key::W)?;
+        let at_least = |minimum: &Formula, w: Formula| {
+            minimum.clone().against(Minions, w.max(minimum.clone()))
+        };
+
         // Master Craftsman bonus to his bonus armor, magic resist and health
         let [base, per_upgrade, max] = self
             .description(Key::P, "Innate - Master Craftsman")?
@@ -20,6 +27,8 @@ impl Generator for Ornn {
             .take("Magic Damage", R(Min))?
             .take("Total Magic Damage", R(Max))?
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .edit(W(Min), |w| at_least(&tick_minimum, w))
+            .edit(W(Max), |w| at_least(&total_minimum, w))
             .limit(W(Min), Limit::damage(CapPart::PerTick))?
             .limit(W(Max), Limit::damage(CapPart::Damage))?
             .combos([

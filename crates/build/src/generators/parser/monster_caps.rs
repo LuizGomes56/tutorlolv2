@@ -52,6 +52,16 @@ pub enum CapBound {
     Min,
 }
 
+impl CapBound {
+    /// `damage`, at most or at least `value` against `targets`
+    pub fn limit(self, damage: Formula, targets: TargetGroup, value: Formula) -> Formula {
+        match self {
+            Self::Max => damage.capped(targets, value),
+            Self::Min => damage.max(value.against(targets, Formula::Const(0.0))),
+        }
+    }
+}
+
 /// Which part of the damage the cap limits
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub enum CapPart {
@@ -81,6 +91,7 @@ pub enum CapMonsters {
 pub struct Limit {
     /// Selects the cap, among those of `key`
     pub part: CapPart,
+    pub bound: CapBound,
     /// The ability with the cap, or `None` for the one that deals the damage
     pub key: Option<Key>,
     /// Whether it limits only the damage that scales with the target's health
@@ -98,6 +109,7 @@ impl Limit {
     pub const fn damage(part: CapPart) -> Self {
         Self {
             part,
+            bound: CapBound::Max,
             key: None,
             only_health: false,
             times: 1.0,
@@ -123,6 +135,14 @@ impl Limit {
         }
     }
 
+    /// The minimum of the damage, instead of its cap
+    pub const fn minimum(self) -> Self {
+        Self {
+            bound: CapBound::Min,
+            ..self
+        }
+    }
+
     /// The cap written in the description under `heading`
     pub const fn described_in(self, heading: &'static str) -> Self {
         Self {
@@ -138,17 +158,16 @@ impl Limit {
 }
 
 impl MonsterCap {
-    /// `damage` with this cap. Fails as [`Self::value`]
+    /// `damage` with this limit. Fails as [`Self::value`]
     pub fn limit(&self, damage: Formula) -> MayFail<Formula> {
         let (targets, cap) = self.value()?;
-        Ok(damage.capped(targets, cap))
+        Ok(self.bound.limit(damage, targets, cap))
     }
 
     /// What the cap applies against, and its value. Fails for the caps that formulas
-    /// can't write yet: minimums, and those of minions and only some monsters
+    /// can't write yet, those of minions and epic monsters
     pub fn value(&self) -> MayFail<(TargetGroup, Formula)> {
         let Self {
-            bound: CapBound::Max,
             monsters,
             minions,
             formula: Some(cap),

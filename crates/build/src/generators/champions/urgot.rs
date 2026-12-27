@@ -12,6 +12,7 @@ impl Generator for Urgot {
             .damage_type(R(Void), Physical)
             .comment(P(Void), "Echoing Flames shotgun blast")
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .limit(W(Void), Limit::damage(CapPart::Damage).minimum())?
             .combos([
                 &[
                     Ability(E(Void)),

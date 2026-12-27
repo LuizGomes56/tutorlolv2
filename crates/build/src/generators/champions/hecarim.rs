@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Hecarim {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+
         let increase = self.value("Active", Key::Q)?;
 
         self.take("Physical Damage", Q(Void))?
@@ -11,6 +13,7 @@ impl Generator for Hecarim {
             .take("Maximum Physical Damage", E(Max))?
             .take("Minimum Physical Damage", E(Min))?
             .take("Magic damage", R(Void))?
+            .edit(Q(Void), |q| f![q * minions])
             .combos([
                 &[
                     Ability(E(Min)),

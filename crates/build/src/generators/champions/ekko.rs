@@ -4,6 +4,10 @@ impl Generator for Ekko {
     fn generate(&mut self) -> MayFail {
         let monsters = self.ratio_against(Key::P, "monsters")?;
 
+        let [threshold] = self
+            .description(Key::W, "Passive")?
+            .capture(regex!(r"against enemies below (\d+)% of their maximum health"))?;
+
         self.take("Innate - Resonance", P(Void))?
             .map_change(P(Void), "Base damage")?
             .take("Initial Magic Damage", Q(_1))?
@@ -19,6 +23,17 @@ impl Generator for Ekko {
             .take("Bonus Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .edit(P(Void), |p| f![p * monsters])
+            // Basic attacks against low targets
+            .take("Passive", W(Void))?
+            .map_change(W(Void), "Base damage")?
+            .limit(W(Void), Limit::damage(CapPart::Damage).minimum())?
+            .limit(W(Void), Limit::damage(CapPart::Damage))?
+            .edit(W(Void), |w| w.below_health(threshold))
+            .trigger(W(Void), Trigger::EveryHit)
+            .comment(
+                W(Void),
+                &format!("Basic attacks against targets under {threshold}% health"),
+            )
             .combos([
                 &[
                     Ability(E(Void)),

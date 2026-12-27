@@ -3,6 +3,9 @@ use super::*;
 impl Generator for Cassiopeia {
     fn generate(&mut self) -> MayFail {
         self.take("Magic Damage Per Tick", Q(Min))?
+            // Its base damage, which the labels only give added to the poisoned bonus
+            .take("Active", E(Void))?
+            .comment(E(Void), "Magic Damage, target not poisoned")
             .take("Total Magic Damage", Q(Max))?
             .take("Magic Damage Per Second", W(Min))?
             .take("Total Magic Damage", W(Max))?
@@ -26,49 +29,49 @@ impl Generator for Cassiopeia {
                 &[
                     Ability(R(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(Q(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                 ],
                 &[
                     Ability(Q(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
                     Ability(R(Void)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
                     Ability(Q(Max)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
                 ],
                 &[
                     Ability(R(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(Q(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                 ],
                 &[
                     Ability(Q(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(Q(Max)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
                 ],
                 &[
                     Ability(Q(Max)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
-                    Ability(E(Min)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
+                    Ability(E(Max)),
                     Ability(Q(Max)),
                 ],
             ])?

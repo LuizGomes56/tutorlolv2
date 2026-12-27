@@ -33,6 +33,11 @@ impl Generator for Evelynn {
         // The dart, its spikes and the bonus hits of its mark
         self.set(Q(Max), f![dart + spikes * spike + bonus_hits * bonus])
             .role(E(_1), AttackRole::AppliesOnhit)
+            // Of their term of the target's health
+            .limit(E(Void), Limit::health(CapPart::HealthRatio).minimum())?
+            .limit(E(Void), Limit::health(CapPart::HealthRatio))?
+            .limit(E(_1), Limit::health(CapPart::HealthRatio).minimum())?
+            .limit(E(_1), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(W(Void)),

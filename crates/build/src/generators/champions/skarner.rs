@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Skarner {
     fn generate(&mut self) -> MayFail {
+        let slam = self.value("Active", Key::Q)?;
+
         self.take_nth("Innate", 0, P(Void))?
             .take("Bonus Physical Damage per Hit", Q(Min))?
             .map_change(Q(Min), "''Shattered Earth'' base damage")?
@@ -9,6 +11,13 @@ impl Generator for Skarner {
             .take("Physical Damage", Q(Void))?
             .map_change(Q(Void), "''Upheaval'' base damage")?
             .map_change(Q(Void), "Final attack / Upheaval target health ratio")?
+            // The slam adds a share of the target's health to the last empowered attack
+            .take("Bonus Physical Damage per Hit", Q(_1))?
+            .map_change(Q(_1), "''Shattered Earth'' base damage")?
+            .edit(Q(_1), |q| f![q + slam])
+            .map_change(Q(_1), "Final attack / Upheaval target health ratio")?
+            .limit(Q(_1), Limit::health(CapPart::HealthRatio))?
+            .comment(Q(_1), "Bonus damage of the final empowered attack")
             .take("Magic Damage", W(Void))?
             .take("Physical Damage", E(Void))?
             .take("Magic Damage", R(Void))?

@@ -18,12 +18,20 @@ impl Generator for Akshan {
             .description(Key::R, "Recast")?
             .capture(regex!(r"reduced to (\d+)% effectiveness"))?;
 
+        let second_shot_to_minions = self.value_nth("Innate", 1, Key::P)?;
+
         self.constant("E_ONHIT_EFFECTIVENESS", e_onhit / 100.0)?
             .constant("R_ONHIT_EFFECTIVENESS", r_onhit / 100.0)?
             .take_nth("Innate", 3, P(Void))?
             .damage_type(P(Void), Magic)
             .comment(P(Void), "Dirty Fighting third stack bonus magic damage")
             .trigger(P(Void), Trigger::NthHit(3))
+            // Every basic attack fires another shot, which applies on-hit effects
+            .take_nth("Innate", 0, P(_1))?
+            .edit(P(_1), |p| second_shot_to_minions.clone().against(Minions, p))
+            .damage_type(P(_1), Physical)
+            .role(P(_1), AttackRole::AppliesOnhit)
+            .comment(P(_1), "Additional shot of each basic attack")
             .take("Physical Damage", Q(Min))?
             .take("Total Physical Damage", Q(Max))?
             .take("Physical Damage per Shot", E(Void))?
@@ -62,40 +70,64 @@ impl Generator for Akshan {
             .combos([
                 &[
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(Q(Max)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(E(Void)),
                     Ability(R(Max)),
                 ],
-                &[Attack, Attack, Ability(Q(Max))],
                 &[
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
+                    Ability(Q(Max)),
+                ],
+                &[
+                    Attack,
+                    Ability(P(_1)),
+                    Attack,
+                    Ability(P(_1)),
                     Ability(Q(Max)),
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(R(Max)),
                     Ability(E(Void)),
                 ],
                 &[
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(Q(Max)),
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(E(Void)),
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(E(Void)),
                 ],
                 &[
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(Q(Max)),
                     Attack,
+                    Ability(P(_1)),
                     Attack,
+                    Ability(P(_1)),
                     Ability(E(Void)),
                 ],
             ])?
