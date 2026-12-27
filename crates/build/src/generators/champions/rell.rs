@@ -16,6 +16,8 @@ impl Generator for Rell {
             .take("Magic Damage Per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?
             .limit(E(Void), Limit::damage(CapPart::Bonus))?
+            .role(W(_1), AttackRole::EmpowersAttack)
+            .role(E(Void), AttackRole::EmpowersAttack)
             .end()
     }
 }

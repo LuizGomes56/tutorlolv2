@@ -12,16 +12,15 @@ impl Generator for Kayle {
             .take("Passive Damage", E(_1))?
             .take("Magic Damage", R(Void))?
             .limit(E(Void), Limit::damage(CapPart::Bonus))?
+            .role(E(Void), AttackRole::EmpowersAttack)
+            .role(E(_1), AttackRole::Standalone)
+            .trigger(E(_1), Trigger::EveryHit)
+            // While she is Exalted
+            .trigger(P(Void), Trigger::WhileActive)
             .combos([
                 &[Ability(Q(Void)), Attack, Ability(E(Void))],
-                &[
-                    Ability(R(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[Ability(Q(Void)), Ability(E(Void)), Ability(E(Void)), Attack],
+                &[Ability(R(Void)), Ability(Q(Void)), Ability(E(Void)), Attack],
+                &[Ability(Q(Void)), Ability(E(Void)), Attack],
                 &[
                     Ability(Q(Void)),
                     Attack,

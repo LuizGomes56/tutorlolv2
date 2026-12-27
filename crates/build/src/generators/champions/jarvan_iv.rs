@@ -13,6 +13,8 @@ impl Generator for JarvanIV {
             .take("Physical Damage", R(Void))?
             .edit(P(Void), |p| p.max(Formula::Const(minimum)))
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            // Once every few seconds against the same target
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[Ability(E(Void)), Ability(Q(Void))],
                 &[Ability(Q(Void)), Ability(E(Void)), Ability(R(Void)), Attack],

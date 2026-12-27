@@ -33,6 +33,8 @@ impl Generator for Ziggs {
                 &[AbilityPower],
                 first.times(1.0 + (mines - 1.0) * subsequent),
             )?
+            // Periodically
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Attack,

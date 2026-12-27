@@ -33,12 +33,15 @@ impl Generator for Skarner {
         self.map_base(Q(Max), mode, per_hit.times(attacks))?
             .limit(P(Void), Limit::damage(CapPart::Damage))?
             .limit(Q(Void), Limit::health(CapPart::HealthRatio))?
+            // Listed for each attack, as Upheaval ends them early
+            .role(Q(Min), AttackRole::EmpowersAttack)
+            .role(Q(_1), AttackRole::EmpowersAttack)
             .combos([
                 &[Ability(R(Void)), Ability(W(Void))],
                 &[Ability(E(Void)), Ability(R(Void))],
                 &[
-                    Ability(Q(Void)),
                     Ability(E(Void)),
+                    Ability(Q(Min)),
                     Attack,
                     Ability(Q(Void)),
                     Attack,
@@ -49,14 +52,21 @@ impl Generator for Skarner {
                 ],
                 &[
                     Ability(Q(Void)),
-                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
                     Attack,
                     Attack,
                 ],
-                &[Ability(Q(Void)), Attack, Ability(W(Void)), Attack, Attack],
+                &[
+                    Ability(Q(Min)),
+                    Attack,
+                    Ability(W(Void)),
+                    Ability(Q(Min)),
+                    Attack,
+                    Ability(Q(_1)),
+                    Attack,
+                ],
             ])?
             .end()
     }

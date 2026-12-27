@@ -17,40 +17,19 @@ impl Generator for Vayne {
             .take("Total Physical Damage", E(Max))?
             .edit(W(Void), |w| monsters.clone().against(Monsters, w))
             .combos([
-                &[
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Attack,
-                ],
+                &[Ability(E(Void)), Attack, Ability(Q(Void)), Attack, Attack],
                 &[
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(E(Void)),
                     Attack,
                     Attack,
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
-                &[
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                ],
-                &[
-                    Attack,
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[Attack, Ability(Q(Void)), Ability(E(Void)), Attack, Attack],
+                &[Attack, Ability(Q(Void)), Attack, Ability(E(Void))],
+                &[Attack, Ability(E(Void)), Ability(Q(Void)), Attack],
+                &[Attack, Ability(Q(Void)), Attack, Attack],
             ])?
             .end()
     }

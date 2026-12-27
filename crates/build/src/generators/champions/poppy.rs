@@ -27,6 +27,8 @@ impl Generator for Poppy {
             // Hammer Shock hits twice
             .limit(Q(Min), Limit::health(CapPart::HealthRatio))?
             .limit(Q(Max), Limit::health(CapPart::HealthRatio).times(2.0))?
+            // Periodically
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(Q(Max)),

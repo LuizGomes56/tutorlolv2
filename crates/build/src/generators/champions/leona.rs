@@ -19,16 +19,14 @@ impl Generator for Leona {
                 ],
                 &[
                     Ability(R(Void)),
-                    Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(E(Void)),
+                    Ability(Q(Void)),
                     Attack,
                     Ability(E(Void)),
                     Attack,
                 ],
                 &[
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
                     Attack,
@@ -49,7 +47,6 @@ impl Generator for Leona {
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(R(Void)),
                     Attack,
@@ -58,7 +55,6 @@ impl Generator for Leona {
                 &[
                     Ability(W(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(R(Void)),
                     Attack,

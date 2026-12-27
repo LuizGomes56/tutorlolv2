@@ -29,26 +29,28 @@ impl Generator for Rengar {
             .edit(W(_1), |w| f![w + monsters])
             .map_change(E(Void), "Bonus AD ratio")?
             .edit(W(Void), |w| f![w + monsters])
+            .role(Q(Void), AttackRole::EmpowersAttack)
+            .role(Q(_1), AttackRole::EmpowersAttack)
             .combos([
                 &[
+                    Ability(R(Void)),
                     Ability(Q(Void)),
+                    Attack,
+                    Ability(E(Void)),
+                    Ability(W(Void)),
+                    Ability(Q(_1)),
+                    Attack,
+                    Attack,
+                    Attack,
+                ],
+                &[
                     Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Ability(Q(Void)),
                     Attack,
-                    Attack,
-                    Attack,
-                ],
-                &[
-                    Ability(R(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Attack,
-                    Ability(E(Void)),
+                    Ability(E(_1)),
                     Attack,
                 ],
                 &[
@@ -61,36 +63,37 @@ impl Generator for Rengar {
                     Ability(E(Void)),
                 ],
                 &[
-                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Ability(R(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                    Attack,
                     Ability(Q(Void)),
-                ],
-                &[
                     Attack,
                     Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(W(Void)),
-                    Ability(E(Void)),
                     Attack,
+                    Ability(Q(_1)),
                 ],
                 &[
                     Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
-                    Ability(Q(Void)),
+                    Ability(E(Void)),
                     Ability(Q(Void)),
                     Attack,
                 ],
                 &[
                     Attack,
-                    Ability(Q(Void)),
                     Ability(E(Void)),
                     Ability(W(Void)),
+                    Ability(Q(Void)),
+                    Attack,
+                    Ability(Q(_1)),
+                    Attack,
+                ],
+                &[
+                    Attack,
+                    Ability(E(Void)),
+                    Ability(W(Void)),
+                    Ability(Q(Void)),
                     Attack,
                     Attack,
                     Ability(Q(Void)),
@@ -99,9 +102,9 @@ impl Generator for Rengar {
                 &[
                     Ability(E(Void)),
                     Attack,
+                    Ability(W(Void)),
+                    Ability(W(_1)),
                     Ability(Q(Void)),
-                    Ability(W(Void)),
-                    Ability(W(Void)),
                     Attack,
                 ],
             ])?

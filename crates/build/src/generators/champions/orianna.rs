@@ -10,6 +10,8 @@ impl Generator for Orianna {
             .take("Magic Damage", W(Void))?
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
+            // Without the stacks of Clockwork Winding
+            .trigger(P(Min), Trigger::EveryHit)
             .combos([
                 &[
                     Ability(R(Void)),

@@ -85,13 +85,13 @@ export type ChampionAbilities = {
     Ahri: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
     Akali: "P" | "Q" | "EMin" | "EMax" | "R1" | "RMin" | "RMax";
     Akshan: "P" | "P1" | "QMin" | "QMax" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
-    Alistar: "Q" | "W" | "EMin" | "EMax";
+    Alistar: "Q" | "W" | "E1" | "EMin" | "EMax";
     Ambessa: "P" | "QMin" | "Q1Min" | "QMax" | "Q1Max" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
     Amumu: "Q" | "W" | "E" | "R";
     Anivia: "QMin" | "QMax" | "EMin" | "EMax" | "RMin" | "RMax";
     Annie: "Q" | "W" | "E" | "R" | "R1" | "R2";
     Aphelios: "P1" | "P4" | "P5Min" | "P5Max" | "Q1" | "Q2" | "Q3" | "Q4" | "Q5" | "R" | "R1" | "R4";
-    Ashe: "P" | "QMin" | "QMax" | "W" | "R";
+    Ashe: "QMin" | "QMax" | "W" | "R";
     AurelionSol: "Q1" | "Q2" | "QMin" | "QMax" | "EMin" | "EMax" | "R" | "R1" | "R2";
     Aurora: "P" | "QMin" | "Q1Min" | "QMax" | "Q1Max" | "E" | "R";
     Azir: "Q" | "W" | "E" | "R";
@@ -111,7 +111,7 @@ export type ChampionAbilities = {
     DrMundo: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "EMin" | "EMax";
     Draven: "Q" | "E" | "RMin" | "R1Min" | "RMax" | "R1Max";
     Ekko: "P" | "Q" | "Q1" | "Q2" | "W" | "E" | "R";
-    Elise: "Q1" | "Q2" | "W" | "R";
+    Elise: "P" | "Q1" | "Q2" | "W" | "R";
     Evelynn: "Q1" | "QMin" | "QMax" | "W" | "E" | "E1" | "RMin" | "RMax";
     Ezreal: "Q" | "W" | "E" | "R";
     Fiddlesticks: "QMin" | "QMax" | "W1" | "WMin" | "WMax" | "E" | "RMin" | "RMax";
@@ -122,7 +122,7 @@ export type ChampionAbilities = {
     Garen: "Q" | "E1" | "E2" | "E3" | "EMin" | "EMax" | "R";
     Gnar: "QMin" | "QMax" | "QMega" | "W" | "WMega" | "E" | "EMega" | "RMin" | "RMax";
     Gragas: "QMin" | "QMax" | "W" | "E" | "R";
-    Graves: "PMin" | "PMax" | "QMin" | "QMax" | "W" | "R" | "R1";
+    Graves: "PMin" | "QMin" | "QMax" | "W" | "R" | "R1";
     Gwen: "P" | "Q1" | "Q2" | "Q3" | "Q4" | "QMin" | "Q5Min" | "QMax" | "Q5Max" | "E" | "R1" | "R2" | "RMin" | "RMax";
     Hecarim: "Q" | "WMin" | "WMax" | "EMin" | "EMax" | "R";
     Heimerdinger: "Q" | "Q1" | "WMin" | "W1Min" | "WMax" | "W1Max" | "E" | "E1";
@@ -262,13 +262,13 @@ export type ChampionCtx = {
     Ahri: { "QMin": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "W1": "ability_power" | "w_level"; "WMin": "ability_power" | "w_level"; "WMax": "ability_power" | "w_level"; "E": "ability_power" | "e_level"; "RMin": "ability_power" | "r_level"; "RMax": "ability_power" | "r_level" };
     Akali: { "P": "ability_power" | "attack_damage" | "base_ad" | "level"; "Q": "ability_power" | "attack_damage" | "q_level"; "EMin": "ability_power" | "attack_damage" | "e_level"; "EMax": "ability_power" | "attack_damage" | "e_level"; "R1": "ability_power" | "attack_damage" | "base_ad" | "r_level"; "RMin": "ability_power" | "r_level"; "RMax": "ability_power" | "r_level" };
     Akshan: { "P": "ability_power" | "level"; "P1": "attack_damage"; "QMin": "attack_damage" | "base_ad" | "q_level"; "QMax": "attack_damage" | "base_ad" | "q_level"; "E": "attack_damage" | "attack_speed" | "base_ad" | "base_attack_speed" | "e_level"; "RMin": "attack_damage" | "r_level"; "R1Min": "attack_damage" | "r_level"; "RMax": "attack_damage" | "r_level"; "R1Max": "attack_damage" | "r_level" };
-    Alistar: { "Q": "ability_power" | "q_level"; "W": "ability_power" | "w_level"; "EMin": "ability_power" | "e_level"; "EMax": "ability_power" | "e_level" };
+    Alistar: { "Q": "ability_power" | "q_level"; "W": "ability_power" | "w_level"; "E1": "level"; "EMin": "ability_power" | "e_level"; "EMax": "ability_power" | "e_level" };
     Ambessa: { "P": "attack_damage" | "base_ad" | "level"; "QMin": "attack_damage" | "base_ad" | "enemy_max_health" | "level" | "q_level"; "Q1Min": "attack_damage" | "base_ad" | "enemy_max_health" | "level" | "q_level"; "QMax": "attack_damage" | "base_ad" | "enemy_max_health" | "level" | "q_level"; "Q1Max": "attack_damage" | "base_ad" | "enemy_max_health" | "level" | "q_level"; "WMin": "attack_damage" | "base_ad" | "w_level"; "WMax": "attack_damage" | "base_ad" | "w_level"; "EMin": "attack_damage" | "base_ad" | "e_level"; "EMax": "attack_damage" | "base_ad" | "e_level"; "R": "attack_damage" | "base_ad" | "r_level" };
     Amumu: { "Q": "ability_power" | "q_level"; "W": "ability_power" | "enemy_max_health" | "w_level"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level" };
     Anivia: { "QMin": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "EMin": "ability_power" | "e_level"; "EMax": "ability_power" | "e_level"; "RMin": "ability_power" | "r_level"; "RMax": "ability_power" | "r_level" };
     Annie: { "Q": "ability_power" | "q_level"; "W": "ability_power" | "w_level"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level"; "R1": "ability_power" | "r_level"; "R2": "ability_power" | "r_level" };
     Aphelios: { "P1": "attack_damage" | "base_ad"; "P4": "attack_damage" | "level"; "P5Min": "attack_damage"; "P5Max": "attack_damage"; "Q1": "ability_power" | "attack_damage" | "base_ad" | "level"; "Q2": "attack_damage" | "level"; "Q3": "ability_power" | "attack_damage" | "base_ad" | "level"; "Q4": "ability_power" | "attack_damage" | "base_ad" | "level"; "Q5": "ability_power" | "attack_damage" | "base_ad" | "level"; "R": "ability_power" | "attack_damage" | "base_ad" | "level"; "R1": "level"; "R4": "attack_damage" | "base_ad" | "level" };
-    Ashe: { "P": "attack_damage" | "crit_chance" | "crit_damage"; "QMin": "attack_damage" | "q_level"; "QMax": "attack_damage" | "q_level"; "W": "attack_damage" | "base_ad" | "w_level"; "R": "ability_power" | "r_level" };
+    Ashe: { "QMin": "attack_damage" | "crit_chance" | "crit_damage" | "q_level"; "QMax": "attack_damage" | "crit_chance" | "crit_damage" | "q_level"; "W": "attack_damage" | "base_ad" | "w_level"; "R": "ability_power" | "r_level" };
     AurelionSol: { "Q1": "ability_power" | "q_level"; "Q2": "ability_power" | "enemy_max_health" | "q_level" | "stacks"; "QMin": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "EMin": "ability_power" | "e_level"; "EMax": "ability_power" | "e_level"; "R": "ability_power" | "r_level"; "R1": "ability_power" | "r_level"; "R2": "ability_power" | "r_level" };
     Aurora: { "P": "ability_power" | "enemy_max_health" | "level"; "QMin": "ability_power" | "q_level"; "Q1Min": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "Q1Max": "ability_power" | "q_level"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level" };
     Azir: { "Q": "ability_power" | "q_level"; "W": "ability_power" | "level" | "w_level"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level" };
@@ -288,7 +288,7 @@ export type ChampionCtx = {
     DrMundo: { "QMin": "q_level"; "QMax": "enemy_current_health" | "q_level"; "W1": "w_level"; "WMin": "base_health" | "max_health" | "w_level"; "WMax": "w_level"; "EMin": "base_health" | "e_level" | "max_health"; "EMax": "base_health" | "e_level" | "max_health" };
     Draven: { "Q": "attack_damage" | "base_ad" | "q_level"; "E": "attack_damage" | "base_ad" | "e_level"; "RMin": "attack_damage" | "base_ad" | "r_level"; "R1Min": "attack_damage" | "base_ad" | "r_level"; "RMax": "attack_damage" | "base_ad" | "r_level"; "R1Max": "attack_damage" | "base_ad" | "r_level" };
     Ekko: { "P": "ability_power" | "level"; "Q": "ability_power" | "q_level"; "Q1": "ability_power" | "q_level"; "Q2": "ability_power" | "q_level"; "W": "ability_power" | "enemy_current_health" | "enemy_max_health"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level" };
-    Elise: { "Q1": "ability_power" | "enemy_current_health" | "enemy_max_health" | "q_level"; "Q2": "ability_power" | "enemy_current_health" | "q_level"; "W": "ability_power" | "w_level"; "R": "ability_power" | "r_level" };
+    Elise: { "P": "ability_power" | "level" | "r_level"; "Q1": "ability_power" | "enemy_current_health" | "enemy_max_health" | "q_level"; "Q2": "ability_power" | "enemy_current_health" | "q_level"; "W": "ability_power" | "w_level"; "R": "ability_power" | "r_level" };
     Evelynn: { "Q1": "ability_power" | "q_level"; "QMin": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "W": "ability_power" | "w_level"; "E": "ability_power" | "e_level" | "enemy_max_health"; "E1": "ability_power" | "e_level" | "enemy_max_health"; "RMin": "ability_power" | "r_level"; "RMax": "ability_power" | "r_level" };
     Ezreal: { "Q": "ability_power" | "attack_damage" | "q_level"; "W": "ability_power" | "attack_damage" | "base_ad" | "w_level"; "E": "ability_power" | "attack_damage" | "base_ad" | "e_level"; "R": "ability_power" | "attack_damage" | "base_ad" | "r_level" };
     Fiddlesticks: { "QMin": "ability_power" | "enemy_current_health" | "q_level"; "QMax": "ability_power" | "enemy_current_health" | "q_level"; "W1": "ability_power" | "enemy_current_health" | "enemy_max_health" | "w_level"; "WMin": "ability_power" | "w_level"; "WMax": "ability_power" | "enemy_current_health" | "enemy_max_health" | "w_level"; "E": "ability_power" | "e_level"; "RMin": "ability_power" | "r_level"; "RMax": "ability_power" | "r_level" };
@@ -299,7 +299,7 @@ export type ChampionCtx = {
     Garen: { "Q": "attack_damage" | "q_level"; "E1": "attack_damage" | "e_level"; "E2": "attack_damage" | "e_level"; "E3": "attack_damage" | "e_level"; "EMin": "attack_damage" | "e_level"; "EMax": "attack_damage" | "e_level"; "R": "enemy_current_health" | "enemy_max_health" | "r_level" };
     Gnar: { "QMin": "attack_damage" | "q_level"; "QMax": "attack_damage" | "q_level"; "QMega": "attack_damage" | "q_level"; "W": "ability_power" | "enemy_max_health" | "w_level"; "WMega": "attack_damage" | "w_level"; "E": "e_level" | "max_health"; "EMega": "e_level" | "max_health"; "RMin": "ability_power" | "attack_damage" | "base_ad" | "r_level"; "RMax": "ability_power" | "attack_damage" | "base_ad" | "r_level" };
     Gragas: { "QMin": "ability_power" | "q_level"; "QMax": "ability_power" | "q_level"; "W": "ability_power" | "enemy_max_health" | "w_level"; "E": "ability_power" | "e_level"; "R": "ability_power" | "r_level" };
-    Graves: { "PMin": "attack_damage" | "level"; "PMax": "attack_damage" | "level"; "QMin": "attack_damage" | "base_ad" | "q_level"; "QMax": "attack_damage" | "base_ad" | "q_level"; "W": "ability_power" | "w_level"; "R": "attack_damage" | "base_ad" | "r_level"; "R1": "attack_damage" | "base_ad" | "r_level" };
+    Graves: { "PMin": "attack_damage" | "level"; "QMin": "attack_damage" | "base_ad" | "q_level"; "QMax": "attack_damage" | "base_ad" | "q_level"; "W": "ability_power" | "w_level"; "R": "attack_damage" | "base_ad" | "r_level"; "R1": "attack_damage" | "base_ad" | "r_level" };
     Gwen: { "P": "ability_power" | "enemy_max_health"; "Q1": "ability_power" | "enemy_max_health" | "q_level"; "Q2": "ability_power" | "enemy_max_health" | "q_level"; "Q3": "ability_power" | "q_level"; "Q4": "ability_power" | "q_level"; "QMin": "ability_power" | "enemy_max_health" | "q_level"; "Q5Min": "ability_power" | "q_level"; "QMax": "ability_power" | "enemy_max_health" | "q_level"; "Q5Max": "ability_power" | "q_level"; "E": "ability_power"; "R1": "ability_power" | "enemy_max_health" | "r_level"; "R2": "ability_power" | "enemy_max_health" | "r_level"; "RMin": "ability_power" | "enemy_max_health" | "r_level"; "RMax": "ability_power" | "enemy_max_health" | "r_level" };
     Hecarim: { "Q": "attack_damage" | "base_ad" | "q_level" | "stacks"; "WMin": "ability_power" | "w_level"; "WMax": "ability_power" | "w_level"; "EMin": "attack_damage" | "base_ad" | "e_level"; "EMax": "attack_damage" | "base_ad" | "e_level"; "R": "ability_power" | "r_level" };
     Heimerdinger: { "Q": "ability_power" | "q_level"; "Q1": "ability_power" | "r_level"; "WMin": "ability_power" | "w_level"; "W1Min": "ability_power" | "r_level"; "WMax": "ability_power" | "w_level"; "W1Max": "ability_power" | "r_level"; "E": "ability_power" | "e_level"; "E1": "ability_power" | "r_level" };

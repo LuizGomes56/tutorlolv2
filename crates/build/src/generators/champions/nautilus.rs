@@ -25,6 +25,10 @@ impl Generator for Nautilus {
             .take("Increased Damage", R(Max))?
             .edit(E(Min), |e| f![e + monsters])
             .edit(E(Max), |e| f![e + monsters])
+            // Once every few seconds against the same target
+            .trigger(P(Void), Trigger::FirstHit)
+            // While his shield holds
+            .trigger(W(Max), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(Q(Void)),

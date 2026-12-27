@@ -13,6 +13,7 @@ impl Generator for Jinx {
             .limit(R(Max), Limit::health(CapPart::HealthRatio))?
             .limit(R(_1Min), Limit::health(CapPart::HealthRatio))?
             .limit(R(_1Max), Limit::health(CapPart::HealthRatio))?
+            .role(Q(Void), AttackRole::IsAttack)
             .combos([
                 &[
                     Ability(E(Void)),
@@ -37,17 +38,15 @@ impl Generator for Jinx {
                     Attack,
                     Ability(E(Void)),
                     Ability(Q(Void)),
-                    Attack,
-                    Attack,
-                    Attack,
+                    Ability(Q(Void)),
+                    Ability(Q(Void)),
                 ],
                 &[
                     Ability(W(Void)),
                     Ability(E(Void)),
                     Ability(Q(Void)),
-                    Attack,
-                    Attack,
-                    Attack,
+                    Ability(Q(Void)),
+                    Ability(Q(Void)),
                 ],
                 &[Ability(E(Void)), Ability(W(Void)), Attack, Attack, Attack],
                 &[
@@ -57,9 +56,8 @@ impl Generator for Jinx {
                     Attack,
                     Ability(W(Void)),
                     Ability(Q(Void)),
-                    Attack,
-                    Attack,
-                    Attack,
+                    Ability(Q(Void)),
+                    Ability(Q(Void)),
                 ],
             ])?
             .end()

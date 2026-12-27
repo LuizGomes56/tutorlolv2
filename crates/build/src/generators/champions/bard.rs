@@ -8,9 +8,10 @@ impl Generator for Bard {
                 "Meeps bonus magic damage, Stacks = Chimes collected",
             )
             .take("Magic Damage", Q(Void))?
+            .role(P(Void), AttackRole::EmpowersAttack)
             .combos([
-                &[Ability(Q(Void)), Attack],
-                &[Attack, Ability(Q(Void)), Attack],
+                &[Ability(Q(Void)), Ability(P(Void)), Attack],
+                &[Ability(P(Void)), Attack, Ability(Q(Void)), Attack],
             ])?
             .end()
     }

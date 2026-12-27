@@ -30,46 +30,46 @@ impl Generator for Tristana {
         .combos([
             &[
                 Ability(W(Void)),
-                Ability(E(Void)),
                 Ability(R(Void)),
                 Attack,
                 Attack,
                 Ability(W(Void)),
+                Ability(E(Max)),
                 Attack,
             ],
             &[
                 Ability(W(Void)),
-                Ability(E(Void)),
                 Ability(R(Void)),
                 Attack,
                 Attack,
                 Attack,
+                Ability(E(Max)),
             ],
             &[
-                Ability(E(Void)),
                 Ability(W(Void)),
                 Attack,
                 Attack,
                 Ability(R(Void)),
+                Ability(E(Max)),
                 Attack,
             ],
             &[
-                Ability(E(Void)),
                 Attack,
                 Attack,
                 Attack,
                 Ability(R(Void)),
+                Ability(E(Max)),
                 Attack,
             ],
             &[
                 Ability(W(Void)),
-                Ability(E(Void)),
                 Attack,
                 Attack,
                 Attack,
                 Ability(W(Void)),
+                Ability(E(Max)),
             ],
-            &[Attack, Ability(E(Void)), Attack, Attack, Attack, Attack],
+            &[Attack, Attack, Attack, Attack, Attack, Ability(E(Max))],
         ])?
         .end()
     }

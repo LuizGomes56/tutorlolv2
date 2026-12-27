@@ -46,6 +46,8 @@ impl Generator for MissFortune {
 
         self.map_ratio(R(Max), mode, &[AbilityPower], waves)?
             .edit(P(Void), |p| minions.clone().against(Minions, p))
+            // Unmarked targets only
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(E(Max)),

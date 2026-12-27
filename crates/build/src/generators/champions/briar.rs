@@ -19,17 +19,18 @@ impl Generator for Briar {
             .role(Q(Void), AttackRole::AppliesOnhit)
             .edit(W(Void), |w| f![w * non_champions])
             .limit(W(Void), Limit::health(CapPart::HealthRatio))?
+            .role(W(Void), AttackRole::EmpowersAttack)
+            // Every hit renews the bleed, whose first stack counts
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(R(Void)),
                     Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(W(Void)),
                     Ability(E(Max)),
                 ],
                 &[Ability(W(Void)), Ability(Q(Void)), Ability(E(Max))],
                 &[
-                    Ability(W(Void)),
                     Ability(Q(Void)),
                     Ability(W(Void)),
                     Ability(E(Max)),
@@ -38,35 +39,15 @@ impl Generator for Briar {
                 &[
                     Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(W(Void)),
                     Ability(E(Max)),
                     Attack,
                     Attack,
                 ],
-                &[
-                    Ability(R(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Ability(W(Void)),
-                    Ability(E(Max)),
-                ],
-                &[
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Max)),
-                ],
-                &[
-                    Ability(Q(Void)),
-                    Ability(E(Max)),
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                ],
+                &[Ability(Q(Void)), Ability(E(Max)), Ability(W(Void))],
                 &[
                     Ability(E(Max)),
                     Ability(Q(Void)),
                     Attack,
-                    Ability(W(Void)),
                     Ability(W(Void)),
                     Attack,
                 ],

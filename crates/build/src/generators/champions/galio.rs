@@ -21,47 +21,63 @@ impl Generator for Galio {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .edit(E(Void), |e| f![e * non_champions])
+            .role(P(Void), AttackRole::IsAttack)
             .combos([
                 &[
-                    Attack,
+                    Ability(P(Void)),
                     Ability(E(Void)),
                     Ability(Q(Void)),
                     Attack,
                     Ability(W(Max)),
                     Attack,
-                    Attack,
-                ],
-                &[Ability(W(Max)), Ability(E(Void)), Ability(Q(Void)), Attack],
-                &[
-                    Ability(W(Max)),
-                    Ability(Q(Void)),
-                    Attack,
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
+                    Ability(W(Max)),
+                    Ability(E(Void)),
                     Ability(Q(Void)),
+                    Ability(P(Void)),
+                ],
+                &[
+                    Ability(W(Max)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
+                    Ability(E(Void)),
                     Attack,
+                ],
+                &[
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Ability(E(Void)),
                     Ability(W(Max)),
                     Attack,
                 ],
-                &[Ability(E(Void)), Ability(W(Max)), Ability(Q(Void)), Attack],
-                &[Ability(Q(Void)), Attack],
+                &[
+                    Ability(E(Void)),
+                    Ability(W(Max)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
+                ],
+                &[Ability(Q(Void)), Ability(P(Void))],
                 &[
                     Ability(E(Void)),
                     Ability(Q(Void)),
-                    Attack,
+                    Ability(P(Void)),
                     Ability(W(Max)),
                     Attack,
                 ],
-                &[Ability(E(Void)), Ability(Q(Void)), Ability(W(Max)), Attack],
+                &[
+                    Ability(E(Void)),
+                    Ability(Q(Void)),
+                    Ability(W(Max)),
+                    Ability(P(Void)),
+                ],
                 &[
                     Ability(R(Void)),
                     Ability(W(Max)),
                     Ability(Q(Void)),
                     Ability(E(Void)),
-                    Attack,
+                    Ability(P(Void)),
                 ],
             ])?
             .end()

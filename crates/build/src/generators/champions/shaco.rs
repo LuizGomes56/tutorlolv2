@@ -22,13 +22,15 @@ impl Generator for Shaco {
             .damage_type(Q(Void), Physical)
             .edit(W(Min), |w| f![w + monsters])
             .edit(W(Max), |w| f![w + monsters])
+            .role(P(Void), AttackRole::EmpowersAttack)
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(R(Void)),
                     Ability(R(Void)),
-                    Ability(Q(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Attack,
@@ -38,7 +40,7 @@ impl Generator for Shaco {
                     Ability(R(Void)),
                     Ability(R(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Min)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Ability(W(Max)),
@@ -50,9 +52,9 @@ impl Generator for Shaco {
                     Ability(R(Void)),
                     Ability(R(Void)),
                     Ability(R(Void)),
-                    Ability(Q(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Attack,
@@ -63,16 +65,16 @@ impl Generator for Shaco {
                     Attack,
                     Attack,
                     Ability(R(Void)),
-                    Ability(Q(Void)),
                     Ability(R(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                 ],
                 &[
                     Ability(Q(Void)),
-                    Ability(E(Min)),
+                    Ability(P(Void)),
                     Attack,
                     Ability(R(Void)),
                     Attack,
@@ -80,25 +82,25 @@ impl Generator for Shaco {
                     Ability(E(Min)),
                 ],
                 &[
-                    Ability(Q(Void)),
                     Ability(W(Max)),
                     Ability(R(Void)),
-                    Ability(E(Min)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Attack,
                     Ability(E(Min)),
                 ],
                 &[
-                    Ability(Q(Void)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
+                    Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Attack,
                     Ability(E(Min)),
                 ],
-                &[Ability(E(Min)), Ability(Q(Void)), Ability(E(Min)), Attack],
+                &[Ability(E(Min)), Ability(Q(Void)), Ability(P(Void)), Attack],
             ])?
             .end()
     }

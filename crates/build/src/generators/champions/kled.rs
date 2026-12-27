@@ -23,6 +23,8 @@ impl Generator for Kled {
             .damage_type(R(Min), Magic)
             .damage_type(R(Max), Magic)
             .limit(W(Void), Limit::health(CapPart::HealthRatio))?
+            // The last of the 4 attacks of Violent Tendencies
+            .trigger(W(Void), Trigger::NthAttack(4))
             .combos([
                 &[
                     Ability(R(Max)),

@@ -914,12 +914,13 @@ impl ChampionGenerator {
     }
 
     /// The basic attacks the description under `heading` of `key` empowers, written
-    /// "next 3 basic attacks" or "next three basic attacks", as Shen's Q
+    /// "next 3 basic attacks" or "next three basic attacks", as Shen's Q. The wiki may
+    /// link them, as in "next 3 [[basic attack]]s"
     pub fn empowered_attacks(&self, key: Key, heading: &str) -> MayFail<u8> {
         const WORDS: [&str; 5] = ["one", "two", "three", "four", "five"];
 
         let text = self.description(key, heading)?;
-        let count = regex!(r"next (\w+) basic attacks")
+        let count = regex!(r"next (\w+) (?:\[\[)?basic attack")
             .captures(text)
             .and_then(|captures| {
                 let count = &captures[1];

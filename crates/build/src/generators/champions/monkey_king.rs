@@ -37,6 +37,7 @@ impl Generator for MonkeyKing {
             .limit(R(Min), Limit::damage(CapPart::PerTick).times(every))?
             .limit(R(Max), Limit::damage(CapPart::PerTick).times(duration))?
             .limit(R(_1Max), Limit::damage(CapPart::PerTick).times(casts * duration))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(E(Void)),

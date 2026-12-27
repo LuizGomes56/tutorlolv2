@@ -6,34 +6,15 @@ impl Generator for TwistedFate {
             .take_nth("Magic Damage", 2, W(Void))?
             .take("Bonus Magic Damage", E(Void))?
             .trigger(E(Void), Trigger::NthOnhit(4))
+            .role(W(Void), AttackRole::IsAttack)
             .combos([
-                &[Ability(W(Void)), Ability(W(Void)), Attack],
-                &[
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                ],
-                &[
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Attack,
-                ],
-                &[Ability(W(Void)), Ability(W(Void)), Ability(Q(Void)), Attack],
-                &[
-                    Attack,
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                ],
-                &[Attack, Ability(W(Void)), Attack, Ability(W(Void)), Attack],
-                &[Ability(W(Void)), Ability(W(Void)), Attack, Ability(Q(Void))],
+                &[Ability(W(Void))],
+                &[Ability(W(Void)), Ability(Q(Void)), Attack],
+                &[Attack, Ability(Q(Void)), Ability(W(Void))],
+                &[Ability(Q(Void)), Ability(W(Void))],
+                &[Attack, Attack, Ability(W(Void)), Ability(Q(Void)), Attack],
+                &[Attack, Attack, Ability(W(Void))],
+                &[Ability(W(Void)), Ability(Q(Void))],
             ])?
             .end()
     }

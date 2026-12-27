@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for RekSai {
     fn generate(&mut self) -> MayFail {
+        let [attacks] = self
+            .description_in(Key::Q, "Queen's Wrath", "Active")?
+            .capture(regex!(r"for up to (\d+) total empowered attacks"))?;
+
         self.take("Magic Damage", Q(_1))?
             .take("Bonus Physical Damage", Q(Min))?
             .take("Total Bonus Physical Damage", Q(Max))?
@@ -13,18 +17,19 @@ impl Generator for RekSai {
             .take("Physical Damage", R(Void))?
             .comment(Q(_1), "Prey Seeker while burrowed")
             .damage_type(E(_1), True)
+            .trigger(Q(Min), Trigger::NextAttacks(attacks as u8))
             .combos([
                 &[
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Ability(E(Void)),
                     Attack,
                 ],
                 &[
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Attack,
@@ -34,7 +39,7 @@ impl Generator for RekSai {
                     Attack,
                 ],
                 &[
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(R(Void)),
                     Attack,
                     Ability(Q(Min)),
@@ -44,7 +49,7 @@ impl Generator for RekSai {
                 ],
                 &[
                     Ability(E(Void)),
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),
@@ -54,9 +59,9 @@ impl Generator for RekSai {
                     Attack,
                     Ability(R(Void)),
                 ],
-                &[Attack, Ability(Q(Max)), Attack, Attack, Ability(E(Void))],
+                &[Attack, Ability(Q(Min)), Attack, Attack, Ability(E(Void))],
                 &[
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),
@@ -66,7 +71,7 @@ impl Generator for RekSai {
                     Ability(R(Void)),
                 ],
                 &[
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),

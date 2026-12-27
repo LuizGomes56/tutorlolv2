@@ -166,11 +166,13 @@ const DESCRIBED: &[Described] = &[
         let tick = c.of_health(0.02 + 0.01 * AP / 100.0);
         4.0 * c.against(Monsters, tick.min(150.0), tick)
     }),
-    // One pellet, and the 4 of an attack
-    (ChampionId::Graves, P(Min), Physical, |c| c.pellet()),
-    (ChampionId::Graves, P(Max), Physical, |c| {
-        c.pellet() * (1.0 + 3.0 * 0.33302)
+    // The on-hit damage of her spider form, by the rank of R
+    (ChampionId::Elise, P(Void), Magic, |c| {
+        let base = 14.0 + 10.0 * (c.rank.min(3.0) - 1.0);
+        c.on(Arena, c.level(15.0, 45.0), base) + 0.15 * AP
     }),
+    // The one pellet that hits from afar; his attacks hit with 4
+    (ChampionId::Graves, P(Min), Physical, |c| c.pellet()),
     (ChampionId::Gwen, E(Void), Magic, |_| 15.0 + 0.2 * AP),
     (ChampionId::Hwei, P(Void), Magic, |c| {
         c.level(40.0, 285.0) + 0.35 * AP

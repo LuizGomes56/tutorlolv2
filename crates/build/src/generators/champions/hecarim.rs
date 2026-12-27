@@ -14,9 +14,10 @@ impl Generator for Hecarim {
             .take("Minimum Physical Damage", E(Min))?
             .take("Magic damage", R(Void))?
             .edit(Q(Void), |q| f![q * minions])
+            .role(E(Min), AttackRole::EmpowersAttack)
+            .role(E(Max), AttackRole::EmpowersAttack)
             .combos([
                 &[
-                    Ability(E(Min)),
                     Ability(W(Max)),
                     Ability(R(Void)),
                     Ability(Q(Void)),
@@ -26,13 +27,12 @@ impl Generator for Hecarim {
                 &[
                     Ability(W(Max)),
                     Attack,
+                    Ability(R(Void)),
+                    Ability(Q(Void)),
                     Ability(E(Max)),
-                    Ability(R(Void)),
-                    Ability(Q(Void)),
                     Attack,
                 ],
                 &[
-                    Ability(E(Min)),
                     Ability(W(Max)),
                     Ability(E(Min)),
                     Attack,
@@ -41,7 +41,6 @@ impl Generator for Hecarim {
                     Attack,
                 ],
                 &[
-                    Ability(E(Min)),
                     Ability(R(Void)),
                     Ability(W(Max)),
                     Ability(E(Min)),
@@ -50,7 +49,6 @@ impl Generator for Hecarim {
                     Attack,
                 ],
                 &[
-                    Ability(E(Min)),
                     Ability(W(Max)),
                     Ability(E(Min)),
                     Attack,
@@ -59,15 +57,8 @@ impl Generator for Hecarim {
                     Ability(R(Void)),
                     Attack,
                 ],
+                &[Ability(W(Max)), Ability(Q(Void)), Ability(E(Min)), Attack],
                 &[
-                    Ability(E(Min)),
-                    Ability(W(Max)),
-                    Ability(Q(Void)),
-                    Ability(E(Min)),
-                    Attack,
-                ],
-                &[
-                    Ability(E(Min)),
                     Ability(W(Max)),
                     Ability(E(Min)),
                     Attack,

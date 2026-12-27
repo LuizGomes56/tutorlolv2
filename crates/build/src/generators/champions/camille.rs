@@ -52,6 +52,7 @@ impl Generator for Camille {
             .edit(W(Min), |w| f![w * non_epics])
             .edit(W(Max), |w| f![w * non_epics])
             .limit(W(Max), Limit::health(CapPart::Bonus))?
+            .trigger(R(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(E(Void)),

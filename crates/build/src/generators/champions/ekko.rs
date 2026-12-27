@@ -34,40 +34,27 @@ impl Generator for Ekko {
                 W(Void),
                 &format!("Basic attacks against targets under {threshold}% health"),
             )
+            .role(E(Void), AttackRole::EmpowersAttack)
+            // Attacks and abilities add a stack, and the third deals it
+            .trigger(P(Void), Trigger::NthHit(3))
             .combos([
                 &[
-                    Ability(E(Void)),
                     Ability(Q(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
                     Attack,
                     Attack,
                 ],
-                &[
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                    Attack,
-                ],
+                &[Ability(E(Void)), Attack, Ability(Q(Void)), Attack, Attack],
                 &[
                     Ability(R(Void)),
                     Ability(E(Void)),
-                    Ability(E(Void)),
                     Attack,
                     Ability(Q(Void)),
                     Attack,
                 ],
+                &[Attack, Ability(Q(Void)), Ability(E(Void)), Attack],
                 &[
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[
-                    Ability(E(Void)),
                     Ability(Q(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
@@ -75,22 +62,9 @@ impl Generator for Ekko {
                     Attack,
                     Attack,
                 ],
+                &[Ability(Q(Void)), Ability(E(Void)), Attack, Attack],
+                &[Ability(Q(Void)), Ability(R(Void)), Ability(E(Void)), Attack],
                 &[
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Attack,
-                ],
-                &[
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(R(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[
-                    Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
                     Ability(Q(Void)),
@@ -99,39 +73,18 @@ impl Generator for Ekko {
                     Attack,
                     Attack,
                 ],
-                &[
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Attack,
-                ],
-                &[
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Attack,
-                    Attack,
-                ],
-                &[
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                ],
+                &[Ability(Q(Void)), Ability(E(Void)), Attack, Attack, Attack],
+                &[Ability(E(Void)), Attack, Ability(Q(Void)), Attack],
                 &[
                     Ability(Q(Void)),
                     Attack,
-                    Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
                     Attack,
                     Attack,
                     Attack,
                 ],
-                &[Ability(Q(Void)), Ability(E(Void)), Ability(E(Void)), Attack],
+                &[Ability(Q(Void)), Ability(E(Void)), Attack],
             ])?
             .end()
     }

@@ -13,6 +13,8 @@ impl Generator for Urgot {
             .comment(P(Void), "Echoing Flames shotgun blast")
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .limit(W(Void), Limit::damage(CapPart::Damage).minimum())?
+            // The shotgun of the leg that faces the target
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(E(Void)),

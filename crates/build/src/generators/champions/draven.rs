@@ -8,6 +8,7 @@ impl Generator for Draven {
             .take("Minimum Physical Damage", R(_1Min))?
             .take("Total Physical Damage", R(Max))?
             .take("Physical Damage", R(_1Max))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(Q(Void)),
@@ -28,8 +29,8 @@ impl Generator for Draven {
                 &[Ability(E(Void)), Ability(Q(Void)), Attack],
                 &[Attack, Ability(Q(Void))],
                 &[
-                    Ability(Q(Void)),
                     Ability(R(Max)),
+                    Ability(Q(Void)),
                     Attack,
                     Ability(E(Void)),
                     Attack,

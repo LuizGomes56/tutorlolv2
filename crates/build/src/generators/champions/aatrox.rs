@@ -50,6 +50,7 @@ impl Generator for Aatrox {
         }
 
         self
+            .role(P(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(Q(_1Min)),

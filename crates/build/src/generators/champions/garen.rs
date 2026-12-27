@@ -34,13 +34,12 @@ impl Generator for Garen {
             .combos([
                 &[
                     Ability(Q(Void)),
-                    Ability(E(Max)),
                     Attack,
                     Ability(E(Max)),
                     Attack,
                     Ability(R(Void)),
                 ],
-                &[Ability(Q(Void)), Ability(E(Max)), Attack, Ability(R(Void))],
+                &[Ability(Q(Void)), Attack, Ability(R(Void))],
                 &[Attack, Ability(Q(Void)), Ability(E(Max)), Attack],
                 &[Ability(E(Max)), Attack, Ability(Q(Void)), Ability(R(Void))],
                 &[Attack, Ability(Q(Void)), Attack],

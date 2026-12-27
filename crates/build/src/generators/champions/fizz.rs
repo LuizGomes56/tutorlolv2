@@ -28,6 +28,7 @@ impl Generator for Fizz {
             .role(Q(Void), AttackRole::AppliesOnhit)
             .edit(W(Void), |w| f![w + monsters])
             .edit(W(_1), |w| f![w + monsters])
+            .role(W(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(Q(Void)),
@@ -38,14 +39,29 @@ impl Generator for Fizz {
                     Ability(W(Void)),
                     Attack,
                 ],
-                &[Ability(E(Void)), Attack, Ability(W(Void)), Ability(Q(Void))],
+                &[
+                    Ability(E(Void)),
+                    Attack,
+                    Ability(W(Void)),
+                    Attack,
+                    Ability(W(_1)),
+                    Ability(Q(Void)),
+                ],
                 &[Ability(Q(Void)), Ability(R(Max))],
-                &[Ability(E(Void)), Ability(W(Void)), Ability(Q(Void))],
+                &[
+                    Ability(E(Void)),
+                    Ability(W(Void)),
+                    Attack,
+                    Ability(W(_1)),
+                    Ability(Q(Void)),
+                ],
                 &[
                     Ability(E(Void)),
                     Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
+                    Attack,
+                    Ability(W(_1)),
                     Ability(Q(Void)),
                 ],
                 &[
@@ -53,23 +69,26 @@ impl Generator for Fizz {
                     Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
+                    Attack,
+                    Ability(W(_1)),
                     Ability(Q(Void)),
                 ],
                 &[
                     Ability(R(Max)),
                     Attack,
-                    Ability(W(Void)),
                     Ability(E(Void)),
+                    Ability(W(Void)),
                     Attack,
+                    Ability(W(_1)),
                     Ability(Q(Void)),
                 ],
                 &[
                     Ability(R(Max)),
                     Ability(Q(Void)),
                     Attack,
+                    Ability(E(Void)),
+                    Ability(E(Void)),
                     Ability(W(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
                     Attack,
                 ],
                 &[
@@ -77,14 +96,15 @@ impl Generator for Fizz {
                     Attack,
                     Ability(W(Void)),
                     Attack,
+                    Ability(W(_1)),
                     Ability(Q(Void)),
                     Attack,
                 ],
                 &[
                     Ability(Q(Void)),
                     Attack,
-                    Ability(W(Void)),
                     Ability(E(Void)),
+                    Ability(W(Void)),
                     Attack,
                 ],
                 &[

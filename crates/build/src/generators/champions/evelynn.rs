@@ -38,6 +38,7 @@ impl Generator for Evelynn {
             .limit(E(Void), Limit::health(CapPart::HealthRatio))?
             .limit(E(_1), Limit::health(CapPart::HealthRatio).minimum())?
             .limit(E(_1), Limit::health(CapPart::HealthRatio))?
+            .trigger(Q(_1), Trigger::NextAttacks(bonus_hits as u8))
             .combos([
                 &[
                     Ability(W(Void)),
@@ -49,6 +50,7 @@ impl Generator for Evelynn {
                 &[Ability(Q(Max)), Ability(E(Void)), Ability(R(Max))],
                 &[
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(W(Void)),
                     Ability(Q(Min)),
                     Ability(Q(Min)),
@@ -60,6 +62,7 @@ impl Generator for Evelynn {
                     Ability(W(Void)),
                     Ability(R(Max)),
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(Q(Min)),
                     Ability(E(Void)),
                     Attack,
@@ -68,6 +71,7 @@ impl Generator for Evelynn {
                 ],
                 &[
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(Q(Min)),
                     Ability(E(Void)),
                     Ability(Q(Min)),
@@ -76,6 +80,7 @@ impl Generator for Evelynn {
                 &[
                     Ability(W(Void)),
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(Q(Min)),
                     Ability(E(Void)),
                     Ability(Q(Min)),
@@ -86,6 +91,7 @@ impl Generator for Evelynn {
                 &[
                     Ability(W(Void)),
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(E(Void)),
                     Ability(Q(Min)),
                     Attack,
@@ -97,6 +103,7 @@ impl Generator for Evelynn {
                     Ability(W(Void)),
                     Ability(E(Void)),
                     Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Attack,
                     Ability(Q(Min)),
                     Ability(Q(Min)),

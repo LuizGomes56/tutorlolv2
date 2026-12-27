@@ -37,18 +37,19 @@ impl Generator for Viktor {
             .set(E(Max), f![laser + aftershock])
             // The initial hit and its ticks
             .set(R(Max), f![initial + ticks * tick])
+            .role(Q(Void), AttackRole::IsAttack)
             .combos([
                 &[
                     Ability(R(Void)),
-                    Ability(Q(Void)),
+                    Ability(Q(Min)),
                     Ability(E(Max)),
-                    Attack,
+                    Ability(Q(Void)),
                     Attack,
                     Attack,
                 ],
                 &[
+                    Ability(Q(Min)),
                     Ability(Q(Void)),
-                    Attack,
                     Ability(E(Max)),
                     Ability(R(Void)),
                     Attack,
@@ -56,8 +57,8 @@ impl Generator for Viktor {
                 ],
                 &[
                     Ability(R(Void)),
+                    Ability(Q(Min)),
                     Ability(Q(Void)),
-                    Attack,
                     Ability(E(Max)),
                     Attack,
                     Attack,
@@ -65,15 +66,15 @@ impl Generator for Viktor {
                 ],
                 &[
                     Attack,
+                    Ability(Q(Min)),
                     Ability(Q(Void)),
-                    Attack,
                     Ability(E(Max)),
                     Ability(R(Void)),
                     Attack,
                     Attack,
                     Attack,
                 ],
-                &[Ability(Q(Void)), Attack, Ability(E(Max))],
+                &[Ability(Q(Min)), Ability(Q(Void)), Ability(E(Max))],
             ])?
             .end()
     }

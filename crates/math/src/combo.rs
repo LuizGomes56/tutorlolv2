@@ -128,6 +128,8 @@ pub(crate) struct FightState {
     pub stacks: f32,
     /// A counter a hook may keep beside `stacks`, as Kalista's spears
     pub counter: u8,
+    /// The hits against the target so far, see [`HitCounters::passive_hits`]
+    pub hits: u32,
     /// The target is marked: the next attack strikes again, see
     /// [`ChampionId::marked_strike`]
     pub marked: bool,
@@ -198,13 +200,18 @@ impl ChampionId {
     /// ability step, independently of ordinary on-hit effects. Akshan's Q(Max)
     /// represents both the outward and returning hit; Vayne's E advances
     /// Silver Bolts, Vi's Q Denting Blows and Xin Zhao's W Determination
-    /// without applying ordinary on-hits.
+    /// without applying ordinary on-hits. Both passes of Ekko's Q add Resonance,
+    /// and Kai'Sa's W adds two stacks of Plasma.
     pub(crate) const fn ability_hits(self, id: AbilityId) -> u8 {
         match (self, id) {
             // Wind Becomes Lightning's slashes and thrust each add a stack
             (Self::Akshan, AbilityId::Q(AbilityName::Max))
+            | (Self::Ekko, AbilityId::Q(AbilityName::Void))
+            | (Self::Kaisa, AbilityId::W(_))
             | (Self::XinZhao, AbilityId::W(AbilityName::Max)) => 2,
             (Self::Akshan, AbilityId::Q(_) | AbilityId::E(_) | AbilityId::R(_))
+            | (Self::Braum, AbilityId::Q(_))
+            | (Self::Ekko, AbilityId::Q(_) | AbilityId::R(_))
             | (Self::Vayne, AbilityId::E(_))
             | (Self::Vi, AbilityId::Q(_))
             | (Self::XinZhao, AbilityId::W(_)) => 1,
@@ -214,6 +221,21 @@ impl ChampionId {
             {
                 1
             }
+            _ => 0,
+        }
+    }
+
+    /// Whether the abilities of the champion use what [`Trigger::NextAttacks`]
+    /// empowers, as the "next 3 basic attacks or abilities" of Nami's E
+    pub(crate) const fn empowers_abilities(self) -> bool {
+        matches!(self, Self::Evelynn | Self::Hwei | Self::Nami)
+    }
+
+    /// The hits of [`HitCounters::passive_hits`] a fight that starts with `stacks`
+    /// has, for the champions whose stacks those hits are, as Kai'Sa's Plasma
+    const fn starting_hits(self, stacks: f32) -> u32 {
+        match self {
+            Self::Kaisa => stacks as u32,
             _ => 0,
         }
     }
@@ -318,9 +340,8 @@ impl ChampionId {
                 fight.counter = 0;
                 fight.stacks = 0.0;
             }
-            // Plasma: one per hit, up to 4. The rupture consumes them
-            (ChampionId::Kaisa, Ability(AbilityId::P(AbilityName::_1))) => fight.stacks = 0.0,
-            (ChampionId::Kaisa, _) if onhit => fight.stacks = (fight.stacks + 1.0).min(4.0),
+            // Plasma: every hit adds a stack, and the fifth ruptures and consumes them
+            (ChampionId::Kaisa, _) => fight.stacks = (fight.hits % 5) as f32,
             // Zed's Death Mark and Yone's Soul Unbound store the damage dealt until
             // they pop. The whole combo before the popping ability is taken as
             // stored, so it pops with all of it, and nothing after it is stored
@@ -421,7 +442,8 @@ impl ComboSource<'_> {
     }
 
     /// Validates `combo` and normalizes empowered attacks first: an empowerment
-    /// binds to the following Attack or Crit, or inserts Attack if absent.
+    /// binds to the following Attack or Crit, or inserts Attack if absent. Different
+    /// empowerments in a row share one attack, as Shaco's Deceive and Backstab.
     /// Then inserts any attacks implied by manual procs (D14). The normalized
     /// combo is split in *attack groups*, runs of attacks and procs. A group has as
     /// many attacks as the most of what it lists: its attacks, or the repeats of
@@ -433,6 +455,8 @@ impl ComboSource<'_> {
     /// | `[Lich Bane]` | `[Attack, Lich Bane]` |
     /// | `[Empowerment, Crit]` | `[Empowerment, Crit]` |
     /// | `[Attack, Empowerment]` | `[Attack, Empowerment, Attack]` |
+    /// | `[Empowerment A, Empowerment B]` | `[Empowerment A, Empowerment B, Attack]` |
+    /// | `[Empowerment A, Empowerment A]` | `[Empowerment A, Attack, Empowerment A, Attack]` |
     /// | `[OnhitMin, OnhitMin]` | `[Attack, Attack, OnhitMin, OnhitMin]` |
     /// | `[Q, Lich Bane, W]` | `[Q, Attack, Lich Bane, W]` |
     pub fn expand(&self, combo: &[ComboStep]) -> Result<Box<[ComboStep]>, ComboError> {
@@ -442,6 +466,8 @@ impl ComboSource<'_> {
 
         let mut normalized = Vec::with_capacity(combo.len() * 2);
         let mut kinds = Vec::with_capacity(combo.len() * 2);
+        // Where the empowerments of the next attack start
+        let mut chain = 0;
 
         for (i, &step) in combo.iter().enumerate() {
             let kind = self.kind(step)?;
@@ -449,11 +475,24 @@ impl ComboSource<'_> {
             normalized.push(step);
             kinds.push(kind);
 
-            if kind == StepKind::Empowerment
-                && !matches!(combo.get(i + 1), Some(ComboStep::Attack | ComboStep::Crit))
-            {
+            if kind != StepKind::Empowerment {
+                chain = i + 1;
+                continue;
+            }
+
+            // Different empowerments share the attack that follows them
+            let shares_attack = match combo.get(i + 1) {
+                Some(ComboStep::Attack | ComboStep::Crit) => true,
+                Some(&next) => {
+                    self.kind(next)? == StepKind::Empowerment && !combo[chain..=i].contains(&next)
+                }
+                None => false,
+            };
+
+            if !shares_attack {
                 normalized.push(ComboStep::Attack);
                 kinds.push(StepKind::Attack);
+                chain = i + 1;
             }
         }
 
@@ -846,6 +885,7 @@ impl ComboSource<'_> {
         let mut fight = FightState {
             stacks: ctx.stacks,
             counter: 0,
+            hits: 0,
             marked: false,
         };
 
@@ -857,7 +897,10 @@ impl ComboSource<'_> {
         let mut health = state.current_stats.current_health;
         let mut total = 0.0;
         let mut kill_step = -1;
-        let mut counters = HitCounters::default();
+        let mut counters = HitCounters {
+            passive_hits: self.champion_id.starting_hits(ctx.stacks),
+            ..HitCounters::default()
+        };
         // Abilities turned on by the combo, by their index, see `Trigger::WhileActive`
         let mut active = 0u64;
         let mut i = 0;
@@ -928,8 +971,8 @@ impl ComboSource<'_> {
 
             // Parts of mixed values read them from the context
             let ctx = ctx.with_multipliers(modifiers.damages.multipliers());
-            // An empowered ability contributes bonus damage, but only its
-            // following Attack/Crit is an event. Both read this same context.
+            // Empowerments contribute bonus damage, but only the Attack/Crit that
+            // follows them is an event. All of them read this same context.
             let mut bonus = 0.0;
             let mut bonus_physical = false;
             let mut attack_step = match listed_proc {
@@ -937,16 +980,18 @@ impl ComboSource<'_> {
                 None => step,
             };
 
-            if attributes.is_some_and(|attrs| attrs.role().requires_attack())
-                && let Some(next @ (ComboStep::Attack | ComboStep::Crit)) =
-                    steps.get(i + 1).copied()
+            // [`Self::expand`] ends every chain of empowerments with an attack
+            while self
+                .step_attrs(attack_step)
+                .is_some_and(|attrs| attrs.role().requires_attack())
+                && let Some(&next) = steps.get(i + 1)
             {
                 let (damage, physical, _, _) =
-                    self.step_damage(step, &ctx, &modifiers, (extra_item, consumed));
+                    self.step_damage(attack_step, &ctx, &modifiers, (extra_item, consumed));
 
-                bonus = damage;
-                bonus_physical = physical && damage > 0.0;
-                out[i] = round(bonus);
+                bonus += damage;
+                bonus_physical |= physical && damage > 0.0;
+                out[i] = round(damage);
                 i += 1;
                 attack_step = next;
             }
@@ -1029,7 +1074,12 @@ impl ComboSource<'_> {
             }
 
             // Attacks the abilities listed before empower, see `Trigger::NextAttacks`
-            if is_attack {
+            let uses_charge = is_attack
+                || (self.champion_id.empowers_abilities()
+                    && matches!(attack_step, ComboStep::Ability(_))
+                    && damage > 0.0);
+
+            if uses_charge {
                 let (empowered, empowered_physical) =
                     self.sum_abilities(&ctx, &modifiers, |index, _, _| {
                         let charged = charges[index] != 0;
@@ -1137,6 +1187,7 @@ impl ComboSource<'_> {
                 armor_ratio = armor_values.modifier / base_armor;
             }
 
+            fight.hits = counters.passive_hits;
             self.champion_id
                 .after_step(attack_step, damage, onhit, &mut fight);
 

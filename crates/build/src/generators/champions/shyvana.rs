@@ -23,44 +23,24 @@ impl Generator for Shyvana {
             .damage_type(Q(Void), Physical)
             .damage_type(Q(_1), True)
             .edit(Q(Void), |q| f![q + monsters])
+            .role(Q(Void), AttackRole::IsAttack)
+            .role(Q(_1), AttackRole::IsAttack)
             .combos([
-                &[
-                    Ability(R(Void)),
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[
-                    Ability(W(Void)),
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
+                &[Ability(R(Void)), Ability(E(Void)), Ability(Q(Void))],
+                &[Ability(W(Void)), Ability(E(Void)), Ability(Q(Void))],
                 &[
                     Ability(W(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
                     Attack,
                 ],
-                &[
-                    Ability(E(Void)),
-                    Ability(W(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                ],
+                &[Ability(E(Void)), Ability(W(Void)), Attack, Ability(Q(Void))],
                 &[
                     Ability(W(Void)),
                     Ability(R(Void)),
                     Ability(E(Void)),
                     Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
                 ],
                 &[
                     Ability(R(Void)),
@@ -68,7 +48,6 @@ impl Generator for Shyvana {
                     Ability(W(Void)),
                     Attack,
                     Ability(Q(Void)),
-                    Attack,
                 ],
             ])?
             .end()

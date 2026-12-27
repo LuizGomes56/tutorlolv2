@@ -7,6 +7,7 @@ impl Generator for Thresh {
             .take("Minimum Bonus Magic Damage", E(_1Min))?
             .take("Maximum Bonus Magic Damage", E(_1Max))?
             .take("Magic Damage", R(Void))?
+            .trigger(E(_1Min), Trigger::EveryHit)
             .combos([
                 &[
                     Ability(Q(Void)),

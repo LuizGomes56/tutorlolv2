@@ -30,10 +30,12 @@ impl Generator for Jayce {
             .edit(Q(_1), |q| f![q + monsters])
             .edit(Q(Min), |q| f![q + monsters])
             .edit(Q(Max), |q| f![q + monsters])
+            .role(W(_1Min), AttackRole::IsAttack)
             .combos([
                 &[
-                    Ability(W(Max)),
-                    Attack,
+                    Ability(W(_1Min)),
+                    Ability(W(_1Min)),
+                    Ability(W(_1Min)),
                     Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
@@ -41,20 +43,20 @@ impl Generator for Jayce {
                 ],
                 &[Ability(Q(Max)), Attack, Ability(E(Void))],
                 &[
-                    Ability(Q(Min)),
-                    Ability(E(Void)),
+                    Ability(Q(Max)),
                     Attack,
-                    Ability(W(Max)),
-                    Ability(Q(Min)),
+                    Ability(W(_1Min)),
+                    Ability(W(_1Min)),
+                    Ability(W(_1Min)),
+                    Ability(Q(_1)),
                     Ability(W(Max)),
                     Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
                 ],
                 &[
-                    Ability(Q(Min)),
-                    Ability(E(Void)),
-                    Ability(Q(Min)),
+                    Ability(Q(Max)),
+                    Ability(Q(_1)),
                     Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),
@@ -62,7 +64,7 @@ impl Generator for Jayce {
                 &[
                     Attack,
                     Ability(Q(Min)),
-                    Ability(Q(Min)),
+                    Ability(Q(_1)),
                     Ability(R(Void)),
                     Attack,
                     Ability(E(Void)),

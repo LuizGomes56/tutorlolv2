@@ -20,6 +20,8 @@ impl Generator for Jhin {
             .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
             .edit(W(Void), |w| f![w * w_minions])
             .edit(E(Void), |e| f![e * e_minions])
+            // The last of his 4 rounds
+            .trigger(P(Void), Trigger::NthAttack(4))
             .combos([
                 &[
                     Attack,

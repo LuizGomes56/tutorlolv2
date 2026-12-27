@@ -8,19 +8,43 @@ impl Generator for Sona {
             .take("Bonus Magic Damage", Q(Void))?
             .take("Magic Damage", Q(_1))?
             .take("Magic Damage", R(Void))?
+            .role(P(Void), AttackRole::EmpowersAttack)
+            .role(P(_1), AttackRole::EmpowersAttack)
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(R(Void)),
+                    Ability(Q(_1)),
                     Ability(Q(Void)),
+                    Ability(P(_1)),
                     Attack,
                     Attack,
                     Attack,
                     Attack,
                 ],
-                &[Ability(R(Void)), Ability(Q(Void)), Attack, Attack],
-                &[Attack, Ability(Q(Void)), Attack],
-                &[Ability(R(Void)), Ability(Q(Void)), Attack],
-                &[Ability(Q(Void)), Attack],
+                &[
+                    Ability(R(Void)),
+                    Ability(Q(_1)),
+                    Ability(Q(Void)),
+                    Ability(P(_1)),
+                    Attack,
+                    Attack,
+                ],
+                &[
+                    Attack,
+                    Ability(Q(_1)),
+                    Ability(Q(Void)),
+                    Ability(P(_1)),
+                    Attack,
+                ],
+                &[
+                    Ability(R(Void)),
+                    Ability(Q(_1)),
+                    Ability(Q(Void)),
+                    Ability(P(_1)),
+                    Attack,
+                ],
+                &[Ability(Q(_1)), Ability(Q(Void)), Ability(P(_1)), Attack],
             ])?
             .end()
     }

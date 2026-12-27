@@ -2,16 +2,18 @@ use super::*;
 
 impl Generator for Ashe {
     fn generate(&mut self) -> MayFail {
-        self.take_nth("Innate", 0, P(Void))?
-            // A share by critical strike chance of the attack's damage
-            .edit(P(Void), |share| f![share * AttackDamage])
-            .damage_type(P(Void), Physical)
-            .comment(
-                P(Void),
-                "Bonus damage per basic attack, based on critical strike chance",
-            )
+        // Her attacks deal a share of their damage again, by critical strike chance,
+        // instead of critically striking for more
+        let share = self.value("Innate", Key::P)?;
+        let increase = f![1 + share];
+        let attack = increase.clone();
+        let increased = |q| f![q * increase];
+
+        self.basic_attack(f![AttackDamage * (attack) * PhysicalMultiplier])
             .take("Physical Damage Per Arrow", Q(Min))?
             .take("Total Damage Per Flurry", Q(Max))?
+            .edit(Q(Min), increased)
+            .edit(Q(Max), increased)
             // The flurry replaces the attack, and applies on-hit effects once
             .role(Q(Max), AttackRole::IsAttack)
             .take("Physical Damage", W(Void))?

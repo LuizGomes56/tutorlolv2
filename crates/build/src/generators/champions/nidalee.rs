@@ -15,46 +15,37 @@ impl Generator for Nidalee {
             .take("Magic Damage Per Tick", W(_1))?
             .take("Magic Damage", W(_2))?
             .take("Magic Damage", E(Void))?
+            .role(Q(_1Min), AttackRole::IsAttack)
+            .role(Q(_1Max), AttackRole::IsAttack)
+            .role(Q(_2Min), AttackRole::IsAttack)
+            .role(Q(_2Max), AttackRole::IsAttack)
             .combos([
                 &[
                     Ability(W(Void)),
                     Attack,
-                    Ability(E(Void)),
                     Ability(Q(Min)),
                     Ability(E(Void)),
-                    Ability(Q(Min)),
-                    Attack,
+                    Ability(Q(_2Min)),
                     Attack,
                 ],
-                &[Attack, Ability(E(Void)), Ability(Q(Max)), Ability(W(Void))],
-                &[Ability(W(Void)), Ability(Q(Max)), Attack],
-                &[Ability(E(Void)), Ability(W(Void)), Ability(Q(Max)), Attack],
+                &[Attack, Ability(Q(Max)), Ability(W(Void))],
+                &[Ability(W(Void)), Ability(Q(_2Min))],
                 &[
                     Ability(Q(Min)),
-                    Ability(W(Void)),
+                    Ability(W(_2)),
                     Ability(E(Void)),
-                    Ability(Q(Min)),
-                    Ability(E(Void)),
-                    Attack,
+                    Ability(Q(_2Min)),
                 ],
                 &[
                     Ability(Q(Min)),
                     Attack,
-                    Ability(E(Void)),
                     Attack,
-                    Ability(W(Void)),
+                    Ability(W(_2)),
                     Attack,
                     Ability(E(Void)),
-                    Ability(Q(Min)),
+                    Ability(Q(_2Min)),
                 ],
-                &[
-                    Ability(W(Void)),
-                    Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                    Attack,
-                ],
+                &[Ability(W(_2)), Ability(Q(_1Min)), Ability(E(Void)), Attack],
             ])?
             .end()
     }

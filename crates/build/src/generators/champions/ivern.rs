@@ -7,6 +7,8 @@ impl Generator for Ivern {
             .take("Ally Additional Magic Damage", W(_2))?
             .take("Magic Damage", E(Void))?
             .insert_pet(R(Void), "Daisy")?
+            // While he is in brush
+            .trigger(W(_1), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(W(_1)),

@@ -20,6 +20,8 @@ impl Generator for DrMundo {
             .limit(Q(Max), Limit::damage(CapPart::Damage))?
             .edit(E(Min), |e| f![e * minions * monsters])
             .edit(E(Max), |e| f![e * minions * monsters])
+            .role(E(Min), AttackRole::EmpowersAttack)
+            .role(E(Max), AttackRole::EmpowersAttack)
             .end()
     }
 }

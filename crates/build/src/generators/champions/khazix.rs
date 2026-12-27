@@ -9,6 +9,8 @@ impl Generator for Khazix {
             .take("Physical Damage", E(Void))?
             .damage_type(W(Void), Physical)
             .damage_type(E(Void), Physical)
+            // The first attack out of the sight of the enemy
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(W(Void)),

@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Hwei {
     fn generate(&mut self) -> MayFail {
+        let hits = self.empowered_attacks(Key::E, "Active - WE")?;
+
         let [minions, monsters] = self.description(Key::E, "Active - QE")?.capture(regex!(
             r"reduced to (\d+)% against minions and increased to (\d+)% against monsters"
         ))?;
@@ -40,6 +42,7 @@ impl Generator for Hwei {
             .edit(W(Max), |w| f![(w - base) * bolt])
             .limit(W(Max), Limit::damage(CapPart::Bonus))?
             .edit(W(Max), |w| f![base * bolt + w])
+            .trigger(E(_2), Trigger::NextAttacks(hits))
             .combos([
                 &[
                     Ability(E(_1)),

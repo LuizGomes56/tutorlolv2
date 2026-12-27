@@ -24,48 +24,55 @@ impl Generator for Caitlyn {
 
                 p
             })
+            // Five attacks charge a Headshot, and traps and nets grant others
+            .trigger(P(Void), Trigger::NthAttack(6))
             .combos([
                 &[
                     Ability(W(Void)),
                     Ability(Q(Max)),
                     Ability(E(Void)),
                     Ability(W(Void)),
-                    Attack,
-                    Attack,
+                    Ability(P(Void)),
+                    Ability(P(Void)),
                     Attack,
                 ],
                 &[
                     Ability(W(Void)),
                     Ability(Q(Max)),
-                    Attack,
+                    Ability(P(Void)),
                     Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
-                    Attack,
+                    Ability(P(Void)),
                     Ability(R(Void)),
                     Attack,
                 ],
-                &[Ability(E(Void)), Attack, Attack],
-                &[Ability(R(Void)), Ability(E(Void)), Ability(Q(Max)), Attack],
+                &[Ability(E(Void)), Ability(P(Void)), Attack],
                 &[
-                    Ability(Q(Max)),
+                    Ability(R(Void)),
                     Ability(E(Void)),
-                    Ability(W(Void)),
-                    Attack,
-                    Attack,
+                    Ability(Q(Max)),
+                    Ability(P(Void)),
                 ],
-                &[Ability(E(Void)), Ability(Q(Max)), Attack, Attack],
+                &[
+                    Ability(Q(Max)),
+                    Ability(E(Void)),
+                    Ability(W(Void)),
+                    Ability(P(Void)),
+                    Ability(P(Void)),
+                ],
+                &[Ability(E(Void)), Ability(Q(Max)), Ability(P(Void)), Attack],
                 &[
                     Ability(E(Void)),
                     Ability(W(Void)),
-                    Attack,
+                    Ability(P(Void)),
                     Ability(Q(Max)),
-                    Attack,
+                    Ability(P(Void)),
                 ],
                 &[Ability(E(Void)), Ability(Q(Max)), Ability(R(Void))],
                 &[
                     Ability(W(Void)),
-                    Attack,
+                    Ability(P(Void)),
                     Ability(E(Void)),
                     Ability(Q(Max)),
                     Ability(R(Void)),
@@ -75,11 +82,11 @@ impl Generator for Caitlyn {
                     Ability(W(Void)),
                     Ability(E(Void)),
                     Ability(Q(Max)),
-                    Attack,
-                    Attack,
+                    Ability(P(Void)),
+                    Ability(P(Void)),
                     Ability(R(Void)),
                 ],
-                &[Ability(E(Void)), Ability(Q(Max)), Attack],
+                &[Ability(E(Void)), Ability(Q(Max)), Ability(P(Void))],
             ])?
             .end()
     }
