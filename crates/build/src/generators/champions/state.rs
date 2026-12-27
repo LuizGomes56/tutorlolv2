@@ -733,6 +733,14 @@ impl ChampionGenerator {
         self
     }
 
+    /// The ability `id` deals no damage, but grants `attack_damage` for a while, as
+    /// Vayne's Final Hour. A combo may list it to raise the attack damage of the steps
+    /// after it. It has no column: the game already shows the current attack damage
+    pub fn attack_damage_buff(&mut self, id: AbilityId, attack_damage: Formula) -> &mut Self {
+        self.inner.buffs.insert(id, attack_damage.rust());
+        self
+    }
+
     /// When `id`'s damage happens relative to basic attacks, as Kai'Sa's passive on
     /// every hit. The wiki does not mark it for abilities
     pub fn trigger(&mut self, id: AbilityId, trigger: Trigger) -> &mut Self {
@@ -967,12 +975,14 @@ impl ChampionGenerator {
         self.inner.exception(name)
     }
 
-    /// Adds `combos`, Every ability of a combo must have been taken before
+    /// Adds `combos`. Every ability of a combo must have been taken before, or be an
+    /// [`Self::attack_damage_buff`]
     pub fn combos<const N: usize>(&mut self, combos: [&[ComboElement]; N]) -> MayFail<&mut Self> {
         for combo in combos {
             for element in combo {
                 if let ComboElement::Ability(id) = element
                     && !self.damages.contains_key(id)
+                    && !self.inner.buffs.contains_key(id)
                 {
                     let champion_id = self.champion_id();
                     return Err(format!("[{champion_id}] combo of {id:?}, never taken").into());

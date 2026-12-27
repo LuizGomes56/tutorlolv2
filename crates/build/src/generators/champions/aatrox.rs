@@ -9,8 +9,11 @@ impl Generator for Aatrox {
             .times(0.01)
             .against(Minions, Formula::Const(1.0));
 
+        let world_ender = self.value("Bonus Attack Damage", Key::R)?;
+
         // The bonus magic damage, then its cap against monsters
-        self.take_nth("Innate", 0, P(Void))?
+        self.attack_damage_buff(R(Void), world_ender)
+            .take_nth("Innate", 0, P(Void))?
             .take("First Cast Damage", Q(_1Min))?
             .take("First Sweetspot Damage", Q(_1Max))?
             .take("Second Cast Damage", Q(_2Min))?
@@ -49,8 +52,7 @@ impl Generator for Aatrox {
             self.edit(id, |q| f![q * q_minions + increase * monsters]);
         }
 
-        self
-            .role(P(Void), AttackRole::EmpowersAttack)
+        self.role(P(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(Q(_1Min)),
@@ -73,6 +75,16 @@ impl Generator for Aatrox {
                     Ability(W(Min)),
                     Ability(Q(_3Max)),
                     Attack,
+                ],
+                &[
+                    Ability(R(Void)),
+                    Ability(Q(_1Min)),
+                    Ability(W(Min)),
+                    Ability(P(Void)),
+                    Attack,
+                    Ability(Q(_2Min)),
+                    Attack,
+                    Ability(Q(_3Min)),
                 ],
             ])?
             .end()

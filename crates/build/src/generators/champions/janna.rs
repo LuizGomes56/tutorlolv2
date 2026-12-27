@@ -2,7 +2,11 @@ use super::*;
 
 impl Generator for Janna {
     fn generate(&mut self) -> MayFail {
-        self.take("Innate", P(Void))?
+        // The attack damage of the shield, on herself
+        let shield = self.value("Bonus Attack Damage", Key::E)?;
+
+        self.attack_damage_buff(E(Void), shield)
+            .take("Innate", P(Void))?
             .take("Bonus Damage Per Second", Q(_1))?
             .take("Minimum Magic Damage", Q(Min))?
             .take("Maximum Magic Damage", Q(Max))?
@@ -27,6 +31,7 @@ impl Generator for Janna {
                     Attack,
                 ],
                 &[
+                    Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
                     Attack,

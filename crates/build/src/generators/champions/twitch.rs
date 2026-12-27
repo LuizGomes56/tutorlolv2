@@ -2,7 +2,10 @@ use super::*;
 
 impl Generator for Twitch {
     fn generate(&mut self) -> MayFail {
-        self.take_nth("Deadly Venom", 0, P(Min))?
+        let spray_and_pray = self.value("Bonus Attack Damage", Key::R)?;
+
+        self.attack_damage_buff(R(Void), spray_and_pray)
+            .take_nth("Deadly Venom", 0, P(Min))?
             .take_nth("Deadly Venom", 1, P(Max))?
             .take_nth("Deadly Venom", 2, P(_1Min))?
             .take_nth("Deadly Venom", 3, P(_1Max))?
@@ -53,9 +56,24 @@ impl Generator for Twitch {
         .comment(E(Max), "Mixed Damage with every stack");
 
         self.combos([
-            &[Attack, Attack, Ability(E(Void)), Attack, Attack],
-            &[Attack, Attack, Attack, Ability(E(Void)), Attack, Attack],
-            &[Attack, Attack, Attack, Ability(E(Void))],
+            &[
+                Ability(R(Void)),
+                Attack,
+                Attack,
+                Ability(E(Void)),
+                Attack,
+                Attack,
+            ],
+            &[
+                Ability(R(Void)),
+                Attack,
+                Attack,
+                Attack,
+                Ability(E(Void)),
+                Attack,
+                Attack,
+            ],
+            &[Ability(R(Void)), Attack, Attack, Attack, Ability(E(Void))],
             &[
                 Attack,
                 Attack,
@@ -67,6 +85,15 @@ impl Generator for Twitch {
                 Attack,
             ],
             &[Attack, Attack, Attack, Attack, Ability(E(Void))],
+            &[Attack, Attack, Attack, Ability(E(Void))],
+            &[
+                Attack,
+                Attack,
+                Ability(R(Void)),
+                Attack,
+                Attack,
+                Ability(E(Void)),
+            ],
         ])?
         .end()
     }

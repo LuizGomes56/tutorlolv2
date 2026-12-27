@@ -5,7 +5,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    AbilityId, AbilityName, ChampionId, ItemId, L_MSTR,
+    AbilityId, AbilityName, ChampionId, GameMap, ItemId, L_MSTR,
     calculator::{calculator, calculator_with_combo},
     combo::ComboError,
     model::*,
@@ -113,4 +113,72 @@ fn the_calculator_drops_a_rejected_combo() {
 
     assert!(output.combo.is_empty());
     assert_eq!(output, calculator_with_combo(input, &[]).unwrap());
+}
+
+const FINAL_HOUR: AbilityId = AbilityId::R(AbilityName::Void);
+
+/// What Vayne's R adds to a basic attack of a combo against the first enemy, before
+/// its armor
+fn final_hour(input: InputGame<'_>) -> f32 {
+    use ComboStep::{Ability, Attack};
+
+    let output = calculator_with_combo(input, &[Attack, Ability(FINAL_HOUR), Attack]).unwrap();
+    let steps = output.damages.combo(0).unwrap().steps;
+    let multiplier = output.damages.row(0).ctx.physical_multiplier();
+
+    (steps[2] - steps[0]) as f32 / multiplier
+}
+
+#[test]
+fn buffs_raise_inferred_and_supplied_attack_damage_alike() {
+    let inferred = input(ChampionId::Vayne, &[ItemId::InfinityEdge]);
+    let mut supplied = inferred;
+    supplied.active_player.data.stats = Some(PlayerStats {
+        attack_damage: 200.0,
+        ..PlayerStats::default()
+    });
+
+    for input in [inferred, supplied] {
+        let granted = final_hour(input);
+        assert!((granted - 65.0).abs() <= 3.0, "{granted}");
+    }
+}
+
+#[test]
+fn buffs_change_no_row_of_the_calculator() {
+    use ComboStep::{Ability, Attack};
+
+    let inferred = input(ChampionId::Vayne, &[ItemId::InfinityEdge]);
+    let mut supplied = inferred;
+    supplied.active_player.data.stats = Some(PlayerStats {
+        attack_damage: 200.0,
+        ..PlayerStats::default()
+    });
+
+    for input in [inferred, supplied] {
+        let plain = calculator(input);
+        let output = calculator_with_combo(input, &[Ability(FINAL_HOUR), Attack]).unwrap();
+
+        assert_eq!(plain.current_player, output.current_player);
+        for r in 0..plain.damages.rows() {
+            assert_eq!(plain.damages.row(r), output.damages.row(r), "row {r}");
+        }
+    }
+}
+
+#[test]
+fn buffs_have_the_values_of_the_map() {
+    let mut arena = input(ChampionId::Vayne, &[]);
+    arena.game_map = GameMap::Arena;
+
+    let granted = final_hour(arena);
+    assert!((granted - 30.0).abs() <= 3.0, "{granted}");
+}
+
+#[test]
+fn an_unlearned_buff_grants_nothing() {
+    let mut input = input(ChampionId::Vayne, &[]);
+    input.active_player.abilities.r = 0;
+
+    assert_eq!(final_hour(input), 0.0);
 }

@@ -3,7 +3,9 @@
 //! attack share the same context and are resolved together, so they cannot
 //! apply on-hit effects or armor reduction twice.
 //! Steps can also change the fight: Black Cleaver's armor reduction and the
-//! stacks of some champions grow as the combo goes on, see [`FightState`]
+//! stacks of some champions grow as the combo goes on, see [`FightState`].
+//! Abilities of [`ChampionId::buffs`] raise the attack damage of the steps after
+//! them, for this combo alone: the rows keep the attack damage they were given
 //!
 //! Before evaluation, a combo is expanded with [`ComboSource::expand`]: procs
 //! listed without a basic attack get one inserted, see its documentation
@@ -375,6 +377,19 @@ impl ComboSource<'_> {
             .ok_or(ComboError::UnknownAbility(ability_id))
     }
 
+    /// The index in [`ChampionId::buffs`] of a step that deals no damage, but
+    /// raises the attack damage of the steps after it
+    fn buff_index(&self, step: ComboStep) -> Option<usize> {
+        match step {
+            ComboStep::Ability(id) => self
+                .champion_id
+                .buffs()
+                .iter()
+                .position(|&buff_id| buff_id == id),
+            _ => None,
+        }
+    }
+
     /// Static attributes of a listed effect, if it has any.
     fn step_attrs(&self, step: ComboStep) -> Option<Attrs> {
         match step {
@@ -400,6 +415,7 @@ impl ComboSource<'_> {
             ComboStep::Attack | ComboStep::Crit => Ok(StepKind::Attack),
             ComboStep::OnhitMin | ComboStep::OnhitMax => Ok(StepKind::Proc),
             ComboStep::Ignite => Ok(StepKind::Standalone),
+            ComboStep::Ability(_) if self.buff_index(step).is_some() => Ok(StepKind::Standalone),
             ComboStep::Ability(ability_id) => {
                 let index = self.ability_index(ability_id)?;
                 let attributes = self.data.abilities.metadata[index].attributes;
@@ -903,6 +919,8 @@ impl ComboSource<'_> {
         };
         // Abilities turned on by the combo, by their index, see `Trigger::WhileActive`
         let mut active = 0u64;
+        // Buffs cast by the combo, by their index: a second cast doesn't add up
+        let mut buffed = 0u8;
         let mut i = 0;
 
         while i < steps.len() {
@@ -910,6 +928,23 @@ impl ComboSource<'_> {
             let attributes = self.step_attrs(step);
 
             let trigger = attributes.map(Attrs::trigger);
+
+            // The row keeps its attack damage, which is the current one in a live
+            // game: `ctx` is a copy that only this combo reads. The buff lasts until
+            // the end of the combo, whose duration is unknown
+            if let Some(index) = self.buff_index(step)
+                && let ComboStep::Ability(id) = step
+            {
+                if buffed & (1 << index) == 0 && self.ability_available(id, &ctx) {
+                    ctx.attack_damage += self.champion_id.data().buff_closures[index](&ctx);
+                    buffed |= 1 << index;
+                }
+
+                out[i] = 0;
+                i += 1;
+
+                continue;
+            }
 
             // A periodic item or rune has no event of its own. A listed periodic
             // ability is an attack it procs on, see `HitCounters::align`

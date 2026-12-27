@@ -181,6 +181,13 @@ impl ChampionId {
         self.data().metadata
     }
 
+    /// Abilities that deal no damage but grant attack damage for a while, as Vayne's
+    /// Final Hour. They aren't in [`Self::metadata`] and have no column: only a combo
+    /// may list them, which raises the attack damage of the steps after them
+    pub const fn buffs(&self) -> &'static [AbilityId] {
+        self.data().buffs
+    }
+
     #[cfg(feature = "engine")]
     pub const fn eval(&self, ctx: &Ctx, kind: AbilityId) -> f32 {
         ability_const_eval(*self, ctx, kind)

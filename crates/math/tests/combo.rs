@@ -1691,3 +1691,123 @@ fn combos_empower_attacks_without_casting_e() {
         }
     }
 }
+
+/// Every ability that grants attack damage for a while without dealing damage, with
+/// what it grants in [`game`]: 200 attack damage, 100 ability power and every rank
+const BUFFS: [(ChampionId, AbilityId, f32); 7] = {
+    use AbilityId::*;
+    use AbilityName::Void;
+
+    [
+        (ChampionId::Aatrox, R(Void), 80.0),
+        (ChampionId::Janna, E(Void), 40.0),
+        (ChampionId::Naafiri, W(Void), 44.0),
+        (ChampionId::Olaf, R(Void), 80.0),
+        (ChampionId::Riven, R(Void), 40.0),
+        (ChampionId::Twitch, R(Void), 60.0),
+        (ChampionId::Vayne, R(Void), 65.0),
+    ]
+};
+
+#[test]
+fn buffs_raise_the_attack_damage_of_the_next_steps() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, granted) in BUFFS {
+        let input = game(champion.name(), &[]);
+        let out = with_combo(&input, &[Attack, Ability(id), Attack]).unwrap();
+        let [before, buff, after] = *combo_of(&out).steps else {
+            panic!("{champion:?}: {:?}", out.combo)
+        };
+        let raised = granted * out.enemy_damages(0).ctx.physical_multiplier();
+
+        assert_eq!(buff, 0, "{champion:?}");
+        close_damage(after - before, math::helpers::round(raised), 2);
+    }
+}
+
+#[test]
+fn buffs_raise_the_damage_of_abilities() {
+    use ComboStep::Ability;
+
+    let ki_burst = AbilityId::W(AbilityName::Void);
+    let input = game("Riven", &[]);
+    let blade = Ability(AbilityId::R(AbilityName::Void));
+    let out = with_combo(&input, &[blade, Ability(ki_burst)]).unwrap();
+
+    let mut ctx = out.enemy_damages(0).ctx;
+    ctx.attack_damage *= 1.2;
+    let expected = ChampionId::Riven.eval(&ctx, ki_burst) * ctx.physical_multiplier();
+
+    close_damage(combo_of(&out).steps[1], math::helpers::round(expected), 1);
+}
+
+#[test]
+fn a_buff_cast_twice_does_not_stack() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, _) in BUFFS {
+        let input = game(champion.name(), &[]);
+        let once = with_combo(&input, &[Ability(id), Attack]).unwrap();
+        let twice = with_combo(&input, &[Ability(id), Ability(id), Attack]).unwrap();
+
+        assert_eq!(
+            combo_of(&once).total,
+            combo_of(&twice).total,
+            "{champion:?}"
+        );
+    }
+}
+
+/// The game already shows the current attack damage, so listing a buff changes the
+/// combo alone. A column would also count in the total of the row, which the
+/// recommendations compare
+#[test]
+fn buffs_change_no_row() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, _) in BUFFS {
+        assert!(champion.buffs().contains(&id), "{champion:?}");
+        assert!(champion.index_of_ability(id).is_none(), "{champion:?}");
+
+        let input = game(champion.name(), &[ItemId::TrinityForce]);
+        let plain = with_combo(&input, &[]).unwrap();
+        let out = with_combo(&input, &[Ability(id), Attack]).unwrap();
+
+        assert_eq!(plain.damages.rows(), out.damages.rows());
+        for r in 0..plain.damages.rows() {
+            assert_eq!(plain.damages.row(r), out.damages.row(r), "{champion:?} {r}");
+        }
+    }
+}
+
+#[test]
+fn every_buff_is_tested() {
+    use strum::VariantArray;
+
+    let buffs = <ChampionId as VariantArray>::VARIANTS
+        .iter()
+        .flat_map(|champion| champion.buffs().iter().map(move |&id| (*champion, id)))
+        .collect::<Vec<_>>();
+
+    assert_eq!(buffs, BUFFS.map(|(champion, id, _)| (champion, id)));
+}
+
+/// Wind Slash is the second cast of Blade of the Exile, which grants the attack damage
+#[test]
+#[cfg(feature = "combos")]
+fn riven_casts_blade_of_the_exile_before_wind_slash() {
+    use types::ComboElement::Ability;
+
+    let blade = Ability(AbilityId::R(AbilityName::Void));
+
+    for combo in ChampionId::Riven.combos() {
+        let slash = combo.iter().position(
+            |step| matches!(step, Ability(AbilityId::R(name)) if *name != AbilityName::Void),
+        );
+
+        if let Some(slash) = slash {
+            assert!(combo[..slash].contains(&blade), "{combo:?}");
+        }
+    }
+}

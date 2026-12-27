@@ -104,6 +104,7 @@ const _: () = {
     while i < crate::ChampionId::COUNT {
         let champion = crate::ChampionId::DATA[i];
         assert!(champion.metadata.len() == champion.closures.len());
+        assert!(champion.buffs.len() == champion.buff_closures.len());
         i += 1;
     }
 };
@@ -151,7 +152,16 @@ const _: () = {
                 let element = combo[l];
 
                 if let ComboElement::Ability(ability_id) = element {
-                    assert!(champion_id.index_of_ability(ability_id).is_some());
+                    let buffs = champion_id.buffs();
+                    let mut is_buff = false;
+                    let mut b = 0;
+
+                    while b < buffs.len() {
+                        is_buff |= buffs[b].const_eq(ability_id);
+                        b += 1;
+                    }
+
+                    assert!(is_buff || champion_id.index_of_ability(ability_id).is_some());
                 }
 
                 l += 1;

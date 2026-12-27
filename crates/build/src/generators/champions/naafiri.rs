@@ -2,7 +2,10 @@ use super::*;
 
 impl Generator for Naafiri {
     fn generate(&mut self) -> MayFail {
-        self.insert_pet(P(Void), "Packmate")?
+        let hunt = self.value("Active", Key::W)?;
+
+        self.attack_damage_buff(W(Void), hunt)
+            .insert_pet(P(Void), "Packmate")?
             .map_change(P(Void), "Packmate attack damage bonus AD ratio")?
             .take("Minimum Total Physical Damage", Q(Min))?
             .take("Maximum Total Physical Damage", Q(Max))?
@@ -38,6 +41,7 @@ impl Generator for Naafiri {
             .combos([
                 &[
                     Ability(R(Void)),
+                    Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),
                     Ability(E(Max)),
@@ -54,6 +58,7 @@ impl Generator for Naafiri {
                 ],
                 &[
                     Ability(R(Void)),
+                    Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),
                     Attack,
@@ -63,6 +68,7 @@ impl Generator for Naafiri {
                     Attack,
                 ],
                 &[
+                    Ability(W(Void)),
                     Attack,
                     Ability(Q(Min)),
                     Ability(E(Max)),
@@ -73,6 +79,7 @@ impl Generator for Naafiri {
                 &[
                     Ability(Q(Min)),
                     Ability(Q(Min)),
+                    Ability(W(Void)),
                     Attack,
                     Ability(E(Max)),
                     Attack,

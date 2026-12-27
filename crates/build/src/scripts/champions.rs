@@ -55,6 +55,7 @@ impl Build for Champion {
             abilities,
             merge,
             constants,
+            buffs,
             ..
         } = &self;
 
@@ -124,6 +125,11 @@ impl Build for Champion {
 
                 {ENGINE_CFG}
                 basic_attack: {basic_attack},
+
+                buffs: {buff_ids},
+
+                {ENGINE_CFG}
+                buff_closures: &[{buff_fns}],
 
                 {COMBOS_CFG}
                 combos: &[{combos}],
@@ -201,6 +207,11 @@ impl Build for Champion {
                 Some(_) => "basic_attack",
                 None => "crate::libgen::basic_attack",
             },
+            buff_ids = buffs.keys().copied().collect::<Vec<_>>().as_slice().bake(),
+            buff_fns = (0..buffs.len())
+                .map(|i| format!("buff_{i}"))
+                .collect::<Vec<_>>()
+                .join(","),
         )?;
 
         if let Some(damage) = &self.basic_attack {
@@ -209,6 +220,16 @@ impl Build for Champion {
             write!(
                 rust,
                 "{ENGINE_CFG} pub const fn basic_attack({param}: &types::Ctx) -> f32 {{{rust_formula}}}",
+                param = ctx_param(&rust_formula)
+            )?;
+        }
+
+        for (i, attack_damage) in buffs.values().enumerate() {
+            let rust_formula = cast_f32(&format_formula(attack_damage))?;
+
+            write!(
+                rust,
+                "{ENGINE_CFG} pub const fn buff_{i}({param}: &types::Ctx) -> f32 {{{rust_formula}}}",
                 param = ctx_param(&rust_formula)
             )?;
         }

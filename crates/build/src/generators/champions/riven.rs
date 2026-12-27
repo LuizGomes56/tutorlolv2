@@ -4,7 +4,11 @@ impl Generator for Riven {
     fn generate(&mut self) -> MayFail {
         let monsters = self.bonus_against(Key::P, "monsters")?;
 
-        self.take_nth("Innate", 0, P(Void))?
+        // The first cast of R, before Wind Slash
+        let blade = self.value_nth("Active", 0, Key::R)?;
+
+        self.attack_damage_buff(R(Void), blade)
+            .take_nth("Innate", 0, P(Void))?
             .edit(P(Void), |p| f![p + monsters])
             .take("Physical Damage", Q(Min))?
             .take("Total Physical Damage", Q(Max))?
@@ -34,6 +38,7 @@ impl Generator for Riven {
                     Attack,
                 ],
                 &[
+                    Ability(R(Void)),
                     Ability(P(Void)),
                     Attack,
                     Ability(W(Void)),
@@ -46,6 +51,7 @@ impl Generator for Riven {
                 &[
                     Ability(Q(Min)),
                     Ability(Q(Min)),
+                    Ability(R(Void)),
                     Ability(Q(Min)),
                     Ability(P(Void)),
                     Attack,
@@ -78,8 +84,8 @@ impl Generator for Riven {
                     Attack,
                 ],
                 &[Ability(W(Void)), Ability(Q(Max))],
-                &[Ability(R(Max)), Ability(Q(Max))],
-                &[Ability(R(Max)), Ability(W(Void))],
+                &[Ability(R(Void)), Ability(R(Max)), Ability(Q(Max))],
+                &[Ability(R(Void)), Ability(R(Max)), Ability(W(Void))],
             ])?
             .end()
     }
