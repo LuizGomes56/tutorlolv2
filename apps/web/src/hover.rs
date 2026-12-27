@@ -117,7 +117,11 @@ impl ImageType {
     pub fn docs(self) -> Option<String> {
         let docs = match self {
             ImageType::Ability(champion, AbilityKind::Normal(ability)) => {
-                Docs::Champion(champion, ability)
+                match champion.index_of_ability(ability) {
+                    Some(_) => Docs::Champion(champion, ability),
+                    // Buffs have no damage to document, see `ChampionId::buffs`
+                    None => Docs::global(champion),
+                }
             }
             ImageType::Ability(champion, AbilityKind::Alias(merge)) => {
                 let abilities = champion.abilities();
@@ -311,6 +315,18 @@ mod tests {
         ] {
             for view in [DocView::Global, DocView::Function] {
                 check(Docs::Builtin(builtin, view));
+            }
+        }
+    }
+
+    /// Buffs have no damage column to document, so they show their champion's
+    #[test]
+    fn docs_of_every_buff_render() {
+        for &champion in ChampionId::VARIANTS {
+            for &buff in champion.buffs() {
+                let docs = ImageType::Ability(champion, buff.into()).docs().unwrap();
+
+                assert!(render("", &docs).unwrap().contains("<pre>"), "{champion:?}");
             }
         }
     }

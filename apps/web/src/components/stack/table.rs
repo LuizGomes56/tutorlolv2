@@ -85,6 +85,7 @@ pub fn StackTable<T: Victim + PartialEq + 'static>(props: &StackTableProps<T>) -
                                 StackValue::OnhitMin => damages.attacks.onhit_damage.minimum_damage,
                                 StackValue::OnhitMax => damages.attacks.onhit_damage.maximum_damage,
                                 StackValue::Ignite => ignite(level),
+                                StackValue::Buff(_) => 0,
                             })
                             .sum::<i32>());
 

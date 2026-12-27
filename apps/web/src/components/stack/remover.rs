@@ -132,7 +132,7 @@ pub fn StackRemover(props: &StackRemoverProps) -> Html {
         .iter()
         .map(|entry| {
             let (image_type, max) = match entry.value {
-                StackValue::Ability { ability_id, .. } => {
+                StackValue::Ability { ability_id, .. } | StackValue::Buff(ability_id) => {
                     (ImageType::Ability(champion_id, ability_id.into()), false)
                 }
                 StackValue::Item(i, item_id) => (

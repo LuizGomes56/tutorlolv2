@@ -899,6 +899,9 @@ impl ComboSource<'_> {
         let shojin = owns(ItemId::SpearOfShojin);
         // Abilities that dealt damage so far, each a stack of Focused Will
         let mut casts = 0u32;
+        // Abilities cast that will deal damage on a later step, by their index. Each
+        // counts as a cast on the first of them
+        let mut prepared = 0u64;
         let base_armor = state.armor_values.modifier;
 
         let mut armor_ratio = 1.0;
@@ -971,9 +974,12 @@ impl ComboSource<'_> {
             {
                 if let Ok(index) = self.ability_index(id) {
                     charges[index] = attacks;
+
+                    if step.is_cast() && self.ability_available(id, &ctx) {
+                        prepared |= 1 << index;
+                    }
                 }
 
-                casts += step.is_cast() as u32;
                 out[i] = 0;
                 i += 1;
 
@@ -987,7 +993,11 @@ impl ComboSource<'_> {
                 if let Ok(index) = self.ability_index(id) {
                     debug_assert!(index < u64::BITS as usize);
                     active ^= 1 << index;
-                    casts += (step.is_cast() && active & (1 << index) != 0) as u32;
+                    prepared &= !(1 << index);
+
+                    if step.is_cast() && self.ability_available(id, &ctx) {
+                        prepared |= active & (1 << index);
+                    }
                 }
 
                 out[i] = 0;
@@ -1132,12 +1142,16 @@ impl ComboSource<'_> {
                     && matches!(attack_step, ComboStep::Ability(_))
                     && damage > 0.0);
 
+            // Prepared abilities that deal damage on this step
+            let mut dealt = 0;
+
             if uses_charge {
                 let (empowered, empowered_physical) =
                     self.sum_abilities(&ctx, &modifiers, |index, _, _| {
                         let charged = charges[index] != 0;
 
                         charges[index] = charges[index].saturating_sub(1);
+                        dealt |= (charged as u64) << index;
                         charged as u32
                     });
 
@@ -1187,9 +1201,13 @@ impl ComboSource<'_> {
 
                 let (toggled, toggled_physical) = self.active_damage(&ctx, &modifiers, active);
 
+                dealt |= active;
                 damage += toggled * onhit_scale;
                 physical |= toggled_physical;
             }
+
+            casts += (prepared & dealt).count_ones();
+            prepared &= !dealt;
 
             // The share of a full application each on-hit of the step has
             let onhit_ratio = match onhits {

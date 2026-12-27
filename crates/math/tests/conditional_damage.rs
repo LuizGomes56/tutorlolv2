@@ -552,6 +552,78 @@ fn empowered_attacks_stack_spear_of_shojin() {
     stacked(&steps[..3], &[0, 0, 1]);
 }
 
+/// [`stacked`], for the damage that abilities add to the attacks of `steps`. The attacks
+/// themselves, which don't increase, deal what the plain combo `[Attack]` does
+#[track_caller]
+fn empowered(champion_id: ChampionId, steps: &[ComboStep], stacks: &[i32]) {
+    let attack = focused_will(champion_id, &[ComboStep::Attack])[0].0;
+    let bonuses = focused_will(champion_id, steps)
+        .into_iter()
+        .zip(steps)
+        .filter(|(_, step)| matches!(step, ComboStep::Attack))
+        .map(|((plain, damage), _)| (plain - attack, damage - attack))
+        .collect::<Vec<_>>();
+
+    assert!(bonuses.iter().all(|&(plain, _)| plain > 100), "{bonuses:?}");
+    stacked(&bonuses, stacks);
+}
+
+/// Preparing the next attacks deals nothing: the stack comes with the first of them,
+/// once for each cast
+#[test]
+fn prepared_attacks_stack_spear_of_shojin_once_they_hit() {
+    use ComboStep::{Ability, Attack};
+
+    let q = Ability(AbilityId::Q(AbilityName::Min));
+
+    empowered(ChampionId::Shen, &[q, Attack, Attack, Attack], &[0, 1, 1]);
+    empowered(ChampionId::Shen, &[q, q, q, q, Attack, Attack], &[0, 1]);
+    empowered(
+        ChampionId::Shen,
+        &[q, Attack, q, Attack, Attack],
+        &[0, 1, 2],
+    );
+}
+
+/// Same for abilities that stay on, however often they are turned on before a hit
+#[test]
+fn toggled_abilities_stack_spear_of_shojin_once_they_hit() {
+    use ComboStep::{Ability, Attack};
+
+    let w = Ability(AbilityId::W(AbilityName::Void));
+
+    empowered(ChampionId::KogMaw, &[w, Attack, Attack, Attack], &[0, 1, 1]);
+    empowered(ChampionId::KogMaw, &[w, w, w, Attack, Attack], &[0, 1]);
+    empowered(
+        ChampionId::KogMaw,
+        &[w, Attack, w, w, Attack, Attack],
+        &[0, 1, 2],
+    );
+}
+
+/// An ability that wasn't learned deals nothing, so it gives no stack
+#[test]
+fn unlearned_abilities_do_not_stack_spear_of_shojin() {
+    use ComboStep::{Ability, Attack};
+
+    let w = AbilityId::W(AbilityName::Void);
+    let steps = |items| {
+        let mut input = game(ChampionId::KogMaw, &[], &[]);
+        input.active_player.abilities.w = 0;
+        input.active_player.data.items = items;
+        input.active_player.data.stats = Some(PlayerStats {
+            ability_power: 1000.0,
+            ..PlayerStats::default()
+        });
+
+        let q = Ability(AbilityId::Q(AbilityName::Void));
+        let output = calculator_with_combo(input, &[Ability(w), Attack, q]).unwrap();
+        output.damages.combo(0).unwrap().steps[2]
+    };
+
+    stacked(&[(steps(&[]), steps(&[ItemId::SpearOfShojin]))], &[0]);
+}
+
 /// The exception holds the stacks before the combo, which adds its own up to 4
 #[test]
 fn the_exception_of_spear_of_shojin_holds_its_stacks() {

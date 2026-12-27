@@ -91,12 +91,8 @@ impl Stack {
                     .get(i)
                     .into_iter()
                     .flat_map(|list| list.iter())
-                    .filter_map(|&element| match element {
-                        ComboElement::Ability(ability_id) => champion_id
-                            .index_of_ability(ability_id)
-                            .map(|slot| TrayEntry::new(StackValue::Ability { slot, ability_id })),
-                        ComboElement::Attack => Some(TrayEntry::new(StackValue::BasicAttack)),
-                    })
+                    .map(|&element| StackValue::from_element(champion_id, element))
+                    .map(TrayEntry::new)
                     .chain(
                         Self::default_metadata_values(items_meta, StackValue::Item)
                             .map(TrayEntry::new),
@@ -130,6 +126,9 @@ impl Stack {
                         champion_id == self.champion_id
                             && champion_id.index_of_ability(ability_id) == Some(slot)
                     }
+                    StackValue::Buff(ability_id) => {
+                        champion_id == self.champion_id && champion_id.buffs().contains(&ability_id)
+                    }
                     _ => true,
                 }
         };
@@ -161,7 +160,10 @@ impl Reducible for Stack {
 
 #[derive(Clone, Copy, Debug, Decode, Encode, PartialEq)]
 pub enum StackValue {
-    Ability { slot: usize, ability_id: AbilityId },
+    Ability {
+        slot: usize,
+        ability_id: AbilityId,
+    },
     Item(usize, ItemId),
     Rune(usize, RuneId),
     BasicAttack,
@@ -169,9 +171,24 @@ pub enum StackValue {
     OnhitMin,
     OnhitMax,
     Ignite,
+    /// An ability that deals no damage but increases that of the steps after it, see
+    /// [`ChampionId::buffs`]. Last, as saved stacks hold the position of each variant
+    Buff(AbilityId),
 }
 
 impl StackValue {
+    /// The value of a step of a champion's combo: an ability is a column of the damage
+    /// table, or else one of [`ChampionId::buffs`], which have none
+    fn from_element(champion_id: ChampionId, element: ComboElement) -> Self {
+        match element {
+            ComboElement::Ability(ability_id) => match champion_id.index_of_ability(ability_id) {
+                Some(slot) => Self::Ability { slot, ability_id },
+                None => Self::Buff(ability_id),
+            },
+            ComboElement::Attack => Self::BasicAttack,
+        }
+    }
+
     /// Whether the value may be in the stack. Every-hit items and runes apply on
     /// each attack by themselves, so the stack doesn't offer them, see
     /// [`ComboStep::is_listable`]
@@ -183,7 +200,9 @@ impl StackValue {
     /// step: the engine evaluates the strongest proc
     pub fn step(self) -> ComboStep {
         match self {
-            Self::Ability { ability_id, .. } => ComboStep::Ability(ability_id),
+            Self::Ability { ability_id, .. } | Self::Buff(ability_id) => {
+                ComboStep::Ability(ability_id)
+            }
             Self::Item(_, item) => ComboStep::Item(item),
             Self::Rune(_, rune) => ComboStep::Rune(rune),
             Self::BasicAttack => ComboStep::Attack,
@@ -198,6 +217,7 @@ impl StackValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use strum::VariantArray;
 
     #[test]
     fn unchanged_reconciliation_shares_values_and_changed_metadata_removes_stale_entries() {
@@ -222,5 +242,60 @@ mod tests {
         assert_eq!(changed.values(), &[StackValue::BasicAttack]);
         assert_eq!(changed.iter().next().unwrap().id, 10);
         assert_eq!(stack.len(), 2);
+    }
+
+    /// Buffs, as Riven's Blade of the Exile, have no damage column but are steps too
+    #[test]
+    fn every_step_of_a_default_combo_is_kept() {
+        let mut buffs = 0;
+
+        for &champion_id in ChampionId::VARIANTS {
+            for combo in champion_id.combos() {
+                let values = combo
+                    .iter()
+                    .map(|&element| StackValue::from_element(champion_id, element))
+                    .collect::<Vec<_>>();
+                let steps = combo
+                    .iter()
+                    .map(|&element| ComboStep::from(element))
+                    .collect::<Vec<_>>();
+
+                let stack = Stack {
+                    champion_id,
+                    values: values.iter().collect(),
+                };
+                let kept = stack.reconcile(champion_id, &[], &[]);
+
+                assert_eq!(kept.values(), values, "{champion_id:?}");
+                assert_eq!(kept.combo(), steps, "{champion_id:?}");
+                buffs += values
+                    .iter()
+                    .filter(|value| matches!(value, StackValue::Buff(_)))
+                    .count();
+            }
+        }
+
+        assert!(buffs > 0);
+    }
+
+    #[test]
+    fn buffs_of_another_champion_are_removed() {
+        let buff = StackValue::Buff(ChampionId::Riven.buffs()[0]);
+        let stack = Stack {
+            champion_id: ChampionId::Riven,
+            values: [buff, StackValue::BasicAttack].iter().collect(),
+        };
+
+        assert_eq!(
+            stack.reconcile(ChampionId::Vayne, &[], &[]).values(),
+            [StackValue::BasicAttack]
+        );
+
+        let invalid = Stack {
+            champion_id: ChampionId::Garen,
+            values: [buff].iter().collect(),
+        };
+
+        assert_eq!(invalid.reconcile(ChampionId::Garen, &[], &[]).len(), 0);
     }
 }
