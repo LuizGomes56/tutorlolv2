@@ -527,6 +527,9 @@ fn eval<'a>(
 
                 modifiers.damages.magic_mod *= shadowflame;
                 modifiers.damages.true_mod *= shadowflame;
+                modifiers
+                    .damages
+                    .amplify(full_state.giant_slayer_modifier(&owned_items));
 
                 let modifiers = modifiers.against(&full_state, adaptive_type);
                 let ctx = self_state.ctx(&full_state, game_map);
@@ -580,6 +583,15 @@ fn eval<'a>(
 
                 buffs.damages.magic_mod *= shadowflame;
                 buffs.damages.true_mod *= shadowflame;
+
+                let giant_slayer_items: &[ItemId] = match siml_items[k] {
+                    ItemId::LordDominiksRegards => &[ItemId::LordDominiksRegards],
+                    _ => owned,
+                };
+
+                buffs
+                    .damages
+                    .amplify(target.giant_slayer_modifier(giant_slayer_items));
 
                 let modifiers = buffs.against(&target, state.adaptive_type);
                 let ctx = ctx.with_multipliers(modifiers.damages.multipliers());

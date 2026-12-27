@@ -59,8 +59,10 @@ impl RuneId {
         mmax || rmax
     }
 
+    /// Runes of the current player that need stacks, or a condition to be met, see
+    /// [`ValueException`](crate::model::ValueException)
     #[cfg(feature = "client-data")]
-    pub const EXCEPTIONS: [Self; 14] = [
+    pub const EXCEPTIONS: [Self; 15] = [
         Self::AbsorbLife,
         Self::Conqueror,
         Self::DeepWard,
@@ -74,6 +76,7 @@ impl RuneId {
         Self::LegendBloodline,
         Self::LegendHaste,
         Self::ManaflowBand,
+        Self::PressTheAttack,
         Self::ZombieWard,
     ];
 

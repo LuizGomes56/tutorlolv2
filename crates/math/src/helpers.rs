@@ -46,12 +46,8 @@ impl Modifiers {
     pub(crate) const fn apply_item(&mut self, item: ItemId) {
         match item {
             ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
-            ItemId::SpearOfShojin => {
-                self.abilities.q *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.w *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.e *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.r *= formulas::SHOJIN_BONUS_DAMAGE;
-            }
+            // Fully stacked, but a combo counts its stacks, see `ComboSource::eval`
+            ItemId::SpearOfShojin => self.abilities.amplify(formulas::SHOJIN_BONUS_DAMAGE),
             _ => {}
         }
     }
@@ -79,6 +75,80 @@ impl Modifiers {
         while i < runes.len() {
             self.apply_rune(runes[i], stats);
             i += 1;
+        }
+    }
+
+    /// Conditional effects that the user marks as active and that increase the
+    /// damage to every target, see [`ValueException`]
+    pub(crate) const fn apply_conditions(&mut self, item_exceptions: &[ValueException]) {
+        let mut i = 0;
+
+        while i < item_exceptions.len() {
+            let exception = item_exceptions[i];
+            i += 1;
+
+            if exception.stacks() == 0 {
+                continue;
+            }
+
+            let bonus_damage = match exception.get_item_id() {
+                Some(ItemId::LiandrysTorment) => items::liandrys_torment::SUFFERING_MAX_DAMAGE,
+                Some(ItemId::HauntingGuise) => items::haunting_guise::MADNESS_MAX_DAMAGE,
+                Some(ItemId::ImmortalPath) => items::immortal_path::NOW_AND_FOREVER_BONUS_DAMAGE,
+                _ => continue,
+            };
+
+            self.damages.amplify(1.0 + bonus_damage);
+        }
+    }
+
+    /// Same as [`Self::apply_conditions`], for the effects that only increase the
+    /// damage to champions
+    pub(crate) const fn apply_champion_conditions(
+        &mut self,
+        item_exceptions: &[ValueException],
+        rune_exceptions: &[ValueException],
+        attack_type: AttackType,
+    ) {
+        let mut i = 0;
+
+        while i < item_exceptions.len() {
+            let exception = item_exceptions[i];
+            i += 1;
+
+            if exception.stacks() == 0 {
+                continue;
+            }
+
+            let bonus_damage = match exception.get_item_id() {
+                Some(ItemId::AbyssalMask) => {
+                    self.damages.magic_mod *= 1.0 + items::abyssal_mask::UNMAKE_BONUS_MAGIC_DAMAGE;
+                    continue;
+                }
+                Some(ItemId::HorizonFocus) => items::horizon_focus::HYPERSHOT_BONUS_DAMAGE,
+                Some(ItemId::ImperialMandate) => items::imperial_mandate::COMMAND_BONUS_DAMAGE,
+                Some(ItemId::Bloodsong) => match attack_type {
+                    AttackType::Melee => items::bloodsong::EXPOSE_WEAKNESS_MELEE_DAMAGE,
+                    AttackType::Ranged => items::bloodsong::EXPOSE_WEAKNESS_RANGED_DAMAGE,
+                },
+                _ => continue,
+            };
+
+            self.damages.amplify(1.0 + bonus_damage);
+        }
+
+        i = 0;
+
+        while i < rune_exceptions.len() {
+            let exception = rune_exceptions[i];
+            i += 1;
+
+            if exception.stacks() != 0
+                && let Some(RuneId::PressTheAttack) = exception.get_rune_id()
+            {
+                self.damages
+                    .amplify(1.0 + crate::runes::press_the_attack::BONUS_DAMAGE);
+            }
         }
     }
 
@@ -1468,6 +1538,25 @@ impl EnemyFullState {
         } = self.current_stats;
 
         (current_health / max_health.max(1.0)).clamp(0.0, 1.0)
+    }
+
+    /// Multiplier of [`ItemId::LordDominiksRegards`] on every damage, which grows with
+    /// the bonus health of an enemy champion. Monsters are not affected
+    pub const fn giant_slayer_modifier(&self, owned_items: &[ItemId]) -> f32 {
+        use crate::libgen::items::lord_dominiks_regards::*;
+
+        let mut i = 0;
+
+        while i < owned_items.len() {
+            if matches!(owned_items[i], ItemId::LordDominiksRegards) {
+                let ratio = self.bonus_stats.max_health / GIANT_SLAYER_MAX_BONUS_HEALTH;
+                return 1.0 + GIANT_SLAYER_MAX_DAMAGE * ratio.clamp(0.0, 1.0);
+            }
+
+            i += 1;
+        }
+
+        1.0
     }
 
     /// Multiplier of [`ItemId::Shadowflame`] on magic and true damage. Cinderbloom

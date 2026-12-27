@@ -51,6 +51,15 @@ impl ComboStep {
         )
     }
 
+    /// Whether the step is an ability the player casts, and not a passive
+    #[cfg(feature = "engine")]
+    pub(crate) const fn is_cast(&self) -> bool {
+        matches!(
+            self,
+            Self::Ability(AbilityId::Q(_) | AbilityId::W(_) | AbilityId::E(_) | AbilityId::R(_))
+        )
+    }
+
     /// The steps of `steps` that may be listed, at most
     /// [`MAX_COMBO_STEPS`] of them: what the apps send of a stack
     pub fn listable(steps: impl IntoIterator<Item = Self>) -> ::alloc::vec::Vec<Self> {

@@ -1803,7 +1803,22 @@ export type TypeMetadata<T> = { kind: T, damage_type: DamageType, attributes: At
 /**
  * Wrapper around the type [`u32`], whose first [`Self::DISC_BITS`] are used to
  * identify the enum type of the current value, which is either [`ItemId`] or [`RuneId`],
- * and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held
+ * and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held.
+ *
+ * Effects that depend on a condition read the stacks as a boolean: any value but zero
+ * means that it is active, since the start of the combo if there is one.
+ *
+ * | Exception | While active |
+ * |---|---|
+ * | [`ItemId::AbyssalMask`] | 12% more magic damage to champions |
+ * | [`ItemId::Bloodsong`] | 8% more damage to champions, 5% if ranged |
+ * | [`ItemId::HauntingGuise`] | 6% more damage |
+ * | [`ItemId::HorizonFocus`] | 10% more damage to champions |
+ * | [`ItemId::ImmortalPath`] | 4% more damage |
+ * | [`ItemId::ImperialMandate`] | 7% more damage to champions |
+ * | [`ItemId::LiandrysTorment`] | 6% more damage |
+ * | [`ItemId::Terminus`] | 30% penetration, only if the stats are inferred |
+ * | [`RuneId::PressTheAttack`] | 8% more damage to champions |
  */
 export type ValueException = number;
 

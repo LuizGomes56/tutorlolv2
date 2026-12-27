@@ -505,6 +505,20 @@ impl PlayerStats {
                                 * stacks,
                         )
                     }
+                    // The penetration is a condition, not stacks. Its resistances are
+                    // left out
+                    ItemId::Terminus if stacks != 0.0 => {
+                        let penetration = items::terminus::juxtaposition_max_penetration(mode);
+
+                        self.armor_penetration_percent = formulas::compose_percentage(
+                            self.armor_penetration_percent,
+                            penetration,
+                        );
+                        self.magic_penetration_percent = formulas::compose_percentage(
+                            self.magic_penetration_percent,
+                            penetration,
+                        );
+                    }
                     ItemId::Hubris => {
                         use items::hubris::*;
 
@@ -809,6 +823,13 @@ pub fn calculator_with_combo(
 
     let attack_type = current_player_champion_id.effective_attack_type(is_mega_gnar);
 
+    // They are not stats, so supplied ones don't include them
+    modifiers.apply_conditions(item_exceptions);
+
+    let mut champion_modifiers = modifiers;
+
+    champion_modifiers.apply_champion_conditions(item_exceptions, rune_exceptions, attack_type);
+
     // Everything up to this point was const-evaluable. The functions below require
     // heap allocation, therefore they're not constant qualified
 
@@ -876,7 +897,7 @@ pub fn calculator_with_combo(
         enemy_players,
         &self_state,
         &eval_data,
-        modifiers,
+        champion_modifiers,
         shred,
         game.dragons.enemy_earth_dragons,
         EnemyMap {
@@ -1024,6 +1045,11 @@ impl DamageTable {
                 let ctx = full_state.ctx(self_state, game_map);
                 let map_mod = champion_id.map_damage_modifier(&e_champion_id, game_map);
                 let shadowflame = full_state.shadowflame_modifier(items);
+                let mut modifiers = modifiers;
+
+                modifiers
+                    .damages
+                    .amplify(full_state.giant_slayer_modifier(items));
 
                 let modifiers = Modifiers {
                     damages: DamageModifiers {

@@ -76,6 +76,14 @@ pub const ROCKSOLID_PROTECTION: f32 = Ctx::ROCKSOLID_PROTECTION;
 /// Item [`ItemId::SpearOfShojin`] bonus damage to abilities at maximum stacks
 pub const SHOJIN_BONUS_DAMAGE: f32 = 1.0 + items::spear_of_shojin::FOCUSED_WILL_MAX_DAMAGE;
 
+/// Item [`ItemId::SpearOfShojin`] multiplier of the damage of abilities after `casts` of
+/// them, each a stack up to the maximum of [`SHOJIN_BONUS_DAMAGE`]
+pub const fn get_focused_will(casts: u32) -> f32 {
+    use items::spear_of_shojin::{FOCUSED_WILL_DAMAGE_PER_STACK, FOCUSED_WILL_MAX_DAMAGE};
+
+    1.0 + (FOCUSED_WILL_DAMAGE_PER_STACK * casts as f32).min(FOCUSED_WILL_MAX_DAMAGE)
+}
+
 /// Item [`ItemId::Shadowflame`] critical strike damage of magic and true damage
 pub const SHADOWFLAME_BONUS_DAMAGE: f32 = items::shadowflame::CINDERBLOOM_CRIT_DAMAGE;
 

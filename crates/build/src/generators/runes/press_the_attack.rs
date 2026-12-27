@@ -6,6 +6,14 @@ impl Generator for PressTheAttack {
             let damage = self.native("description", attack, SourceForm::Base)?;
             self.assign(attack, Min, &damage);
         }
-        self.damage_type(Adaptive).end()
+
+        // After the third stack
+        let [bonus_damage] = self
+            .description("description")?
+            .capture(regex!(r"(\d+)% increased damage against champions"))?;
+
+        self.constant("BONUS_DAMAGE", bonus_damage / 100.0)?
+            .damage_type(Adaptive)
+            .end()
     }
 }

@@ -894,6 +894,9 @@ impl ComboSource<'_> {
 
         let guinsoo = owns(ItemId::GuinsoosRageblade);
         let cleaver = owns(ItemId::BlackCleaver);
+        let shojin = owns(ItemId::SpearOfShojin);
+        // Abilities that dealt damage so far, each a stack of Focused Will
+        let mut casts = 0u32;
         let base_armor = state.armor_values.modifier;
 
         let mut armor_ratio = 1.0;
@@ -968,6 +971,7 @@ impl ComboSource<'_> {
                     charges[index] = attacks;
                 }
 
+                casts += step.is_cast() as u32;
                 out[i] = 0;
                 i += 1;
 
@@ -981,6 +985,7 @@ impl ComboSource<'_> {
                 if let Ok(index) = self.ability_index(id) {
                     debug_assert!(index < u64::BITS as usize);
                     active ^= 1 << index;
+                    casts += (step.is_cast() && active & (1 << index) != 0) as u32;
                 }
 
                 out[i] = 0;
@@ -1004,6 +1009,14 @@ impl ComboSource<'_> {
             damages.true_mod *= shadowflame;
             damages.physical_mod *= armor_ratio;
 
+            // The row's modifiers hold it fully stacked. An ability doesn't increase
+            // its own damage
+            if shojin {
+                modifiers
+                    .abilities
+                    .amplify(formulas::get_focused_will(casts) / formulas::SHOJIN_BONUS_DAMAGE);
+            }
+
             // Parts of mixed values read them from the context
             let ctx = ctx.with_multipliers(modifiers.damages.multipliers());
             // Empowerments contribute bonus damage, but only the Attack/Crit that
@@ -1026,6 +1039,7 @@ impl ComboSource<'_> {
 
                 bonus += damage;
                 bonus_physical |= physical && damage > 0.0;
+                casts += (damage > 0.0 && attack_step.is_cast()) as u32;
                 out[i] = round(damage);
                 i += 1;
                 attack_step = next;
@@ -1038,6 +1052,8 @@ impl ComboSource<'_> {
             };
 
             let mut physical = (physical && damage > 0.0) || bonus_physical;
+
+            casts += (damage > 0.0 && attack_step.is_cast()) as u32;
 
             let ability_hits = match attack_step {
                 ComboStep::Ability(id)
