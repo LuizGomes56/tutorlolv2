@@ -46,6 +46,11 @@ impl Calculator {
         Ok(Self(self.0.with_map(from_js(game_map)?)))
     }
 
+    /// See [`crate::model::OwnedInputGame::with_monsters`]
+    pub fn with_monsters(self, monsters: bool) -> Calculator {
+        Self(self.0.with_monsters(monsters))
+    }
+
     /// See [`crate::model::OwnedInputGame::calculate`]. A combo it rejects is dropped
     pub fn calculate(&self) -> OutputGame {
         OutputGame::from(self.0.calculate())

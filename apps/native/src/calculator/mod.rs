@@ -491,7 +491,7 @@ impl Render for Calculator {
     }
 }
 
-/// The stack's totals use the enemy rows, after the monster rows.
+/// The stack's totals use the enemy rows, the first ones.
 impl StackGame for OutputGame {
     fn champion_id(&self) -> ChampionId {
         self.current_player.champion_id
@@ -517,15 +517,13 @@ impl StackGame for OutputGame {
                 (
                     enemy.champion_id,
                     enemy.current_stats.max_health,
-                    self.damages.row(math::L_MSTR + i),
+                    self.damages.row(i),
                 )
             })
             .collect()
     }
 
     fn combo_total(&self, target: usize) -> Option<i32> {
-        self.damages
-            .combo(math::L_MSTR + target)
-            .map(|combo| combo.total)
+        self.damages.combo(target).map(|combo| combo.total)
     }
 }

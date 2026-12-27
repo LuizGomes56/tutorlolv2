@@ -57,6 +57,10 @@ fn batch_combos_preserve_order_and_stop_at_the_first_invalid_ability() {
         champion.inner.combo.last().unwrap(),
         &[Attack, Attack, Attack]
     );
+
+    // A buff has no damage to take, but a combo may cast it
+    champion.attack_damage_buff(Q(Void), wiki::wikitext::Formula::Const(10.0));
+    champion.combos([&[Ability(Q(Void)), Attack]]).unwrap();
 }
 
 #[test]

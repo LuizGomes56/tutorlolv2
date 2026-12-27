@@ -2,10 +2,15 @@ use super::*;
 
 impl Generator for Vayne {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.value("Monster Damage", Key::W)?;
+
         // W's damage never goes below its minimum
         let w_minimum = self.value("Minimum Bonus Damage", Key::W)?;
 
-        self.take("Bonus Physical Damage", Q(Void))?
+        let final_hour = self.value("Bonus Attack Damage", Key::R)?;
+
+        self.attack_damage_buff(R(Void), final_hour)
+            .take("Bonus Physical Damage", Q(Void))?
             .role(Q(Void), AttackRole::EmpowersAttack)
             .take("Bonus True Damage", W(Void))?
             .edit(W(Void), |w| w.max(w_minimum.clone()))
@@ -13,41 +18,22 @@ impl Generator for Vayne {
             .take("Bonus Physical Damage", E(Void))?
             .take("Physical Damage", E(Min))?
             .take("Total Physical Damage", E(Max))?
+            .edit(W(Void), |w| monsters.clone().against(Monsters, w))
             .combos([
+                &[Ability(E(Void)), Attack, Ability(Q(Void)), Attack, Attack],
                 &[
+                    Ability(R(Void)),
+                    Ability(Q(Void)),
+                    Attack,
                     Ability(E(Void)),
+                    Attack,
                     Attack,
                     Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
                     Attack,
                 ],
-                &[
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                    Attack,
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[
-                    Attack,
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                ],
-                &[
-                    Attack,
-                    Ability(E(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
-                &[Attack, Ability(Q(Void)), Ability(E(Void)), Attack, Attack],
+                &[Attack, Ability(Q(Void)), Attack, Ability(E(Void))],
+                &[Attack, Ability(E(Void)), Ability(Q(Void)), Attack],
+                &[Attack, Ability(Q(Void)), Attack, Attack],
             ])?
             .end()
     }

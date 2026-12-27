@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Diana {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::P, "monsters")?;
+
         self.take("Innate - Moonsilver Blade", P(Void))?
             .trigger(P(Void), Trigger::NthOnhit(3))
             .take("Magic Damage", Q(_1))?
@@ -11,6 +13,7 @@ impl Generator for Diana {
             .take("Bonus Damage Per Champion", R(_1))?
             .take("Magic Damage", R(Min))?
             .take("Total Damage Vs. 5 Champions", R(Max))?
+            .edit(P(Void), |p| f![p * monsters])
             .combos([
                 &[
                     Ability(R(Max)),

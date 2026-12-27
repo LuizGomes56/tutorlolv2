@@ -113,12 +113,19 @@ pub fn StackInsert(props: &StackInsertProps) -> Html {
             .map(|(slot, metadata)| {
                 let ability_id = metadata.kind;
 
+                (ability_id, StackValue::Ability { slot, ability_id })
+            })
+            .chain(
+                champion_id
+                    .buffs()
+                    .iter()
+                    .map(|&ability_id| (ability_id, StackValue::Buff(ability_id))),
+            )
+            .map(|(ability_id, value)| {
                 let onclick = {
                     let callback = callback.clone();
 
-                    Callback::from(move |_| {
-                        callback.emit(StackValue::Ability { slot, ability_id });
-                    })
+                    Callback::from(move |_| callback.emit(value))
                 };
 
                 button(

@@ -43,19 +43,6 @@ pub(crate) const fn has_item<const N: usize>(origin: &BitSet, check_for: [ItemId
 }
 
 impl Modifiers {
-    pub(crate) const fn apply_item(&mut self, item: ItemId) {
-        match item {
-            ItemId::Riftmaker => self.damages.global_mod *= formulas::RIFTMAKER_BONUS_DAMAGE,
-            ItemId::SpearOfShojin => {
-                self.abilities.q *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.w *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.e *= formulas::SHOJIN_BONUS_DAMAGE;
-                self.abilities.r *= formulas::SHOJIN_BONUS_DAMAGE;
-            }
-            _ => {}
-        }
-    }
-
     pub(crate) const fn apply_rune(&mut self, rune: RuneId, stats: &PlayerStats) {
         match rune {
             RuneId::AxiomArcanist => self.abilities.r *= formulas::AXIOM_ARCANIST_BONUS_DAMAGE,
@@ -66,19 +53,96 @@ impl Modifiers {
         }
     }
 
-    pub const fn apply_loadout(&mut self, items: &[ItemId], runes: &[RuneId], stats: &PlayerStats) {
+    /// Runes that increase the damage to every target. Items that need stacks or a
+    /// condition are never assumed active, see [`Self::apply_conditions`]
+    pub const fn apply_runes(&mut self, runes: &[RuneId], stats: &PlayerStats) {
         let mut i = 0;
-
-        while i < items.len() {
-            self.apply_item(items[i]);
-            i += 1;
-        }
-
-        i = 0;
 
         while i < runes.len() {
             self.apply_rune(runes[i], stats);
             i += 1;
+        }
+    }
+
+    /// Conditional effects that the user marks as active, or gives the stacks of, and
+    /// that increase the damage to every target, see [`ValueException`]
+    pub(crate) const fn apply_conditions(&mut self, item_exceptions: &[ValueException]) {
+        let mut i = 0;
+
+        while i < item_exceptions.len() {
+            let exception = item_exceptions[i];
+            i += 1;
+
+            if exception.stacks() == 0 {
+                continue;
+            }
+
+            let bonus_damage = match exception.get_item_id() {
+                Some(ItemId::SpearOfShojin) => {
+                    self.abilities
+                        .amplify(formulas::get_focused_will(exception.stacks()));
+                    continue;
+                }
+                Some(ItemId::Riftmaker) => {
+                    self.damages.global_mod *= formulas::get_void_corruption(exception.stacks());
+                    continue;
+                }
+                Some(ItemId::LiandrysTorment) => items::liandrys_torment::SUFFERING_MAX_DAMAGE,
+                Some(ItemId::HauntingGuise) => items::haunting_guise::MADNESS_MAX_DAMAGE,
+                Some(ItemId::ImmortalPath) => items::immortal_path::NOW_AND_FOREVER_BONUS_DAMAGE,
+                _ => continue,
+            };
+
+            self.damages.global_mod *= 1.0 + bonus_damage;
+        }
+    }
+
+    /// Same as [`Self::apply_conditions`], for the effects that only increase the
+    /// damage to champions
+    pub(crate) const fn apply_champion_conditions(
+        &mut self,
+        item_exceptions: &[ValueException],
+        rune_exceptions: &[ValueException],
+        attack_type: AttackType,
+    ) {
+        let mut i = 0;
+
+        while i < item_exceptions.len() {
+            let exception = item_exceptions[i];
+            i += 1;
+
+            if exception.stacks() == 0 {
+                continue;
+            }
+
+            let bonus_damage = match exception.get_item_id() {
+                Some(ItemId::AbyssalMask) => {
+                    self.damages.magic_mod *= 1.0 + items::abyssal_mask::UNMAKE_BONUS_MAGIC_DAMAGE;
+                    continue;
+                }
+                Some(ItemId::HorizonFocus) => items::horizon_focus::HYPERSHOT_BONUS_DAMAGE,
+                Some(ItemId::ImperialMandate) => items::imperial_mandate::COMMAND_BONUS_DAMAGE,
+                Some(ItemId::Bloodsong) => match attack_type {
+                    AttackType::Melee => items::bloodsong::EXPOSE_WEAKNESS_MELEE_DAMAGE,
+                    AttackType::Ranged => items::bloodsong::EXPOSE_WEAKNESS_RANGED_DAMAGE,
+                },
+                _ => continue,
+            };
+
+            self.damages.global_mod *= 1.0 + bonus_damage;
+        }
+
+        i = 0;
+
+        while i < rune_exceptions.len() {
+            let exception = rune_exceptions[i];
+            i += 1;
+
+            if exception.stacks() != 0
+                && let Some(RuneId::PressTheAttack) = exception.get_rune_id()
+            {
+                self.damages.global_mod *= 1.0 + crate::runes::press_the_attack::BONUS_DAMAGE;
+            }
         }
     }
 
@@ -599,7 +663,7 @@ impl PlayerStats {
         let mut added = PlayerStats::default();
 
         // A simulated purchase keeps the observed movement speed
-        added.get_item_bonus_stats(&[item], &mut Modifiers::default(), &mut 0.0, game_map);
+        added.get_item_bonus_stats(&[item], &mut 0.0, game_map);
 
         let this = match consumed.len() {
             0 => *self,
@@ -623,7 +687,7 @@ impl PlayerStats {
     ) -> Self {
         let mut removed = PlayerStats::default();
 
-        removed.get_item_bonus_stats(items, &mut Modifiers::default(), &mut 0.0, game_map);
+        removed.get_item_bonus_stats(items, &mut 0.0, game_map);
 
         Self {
             ability_power: self.ability_power - removed.ability_power * fire,
@@ -787,7 +851,7 @@ pub const fn get_damaging_items(input: &[ItemId]) -> BitSet {
 /// the closures of the current champion. Champion and item specific bonus stats
 /// are applied in this function
 impl EnemyState<'_> {
-    pub const fn full_state(&self, shred: ResistShred, accept_negatives: bool) -> EnemyFullState {
+    pub const fn full_state(&self, shred: ResistShred) -> EnemyFullState {
         let EnemyState {
             current_stats,
             base_stats,
@@ -798,6 +862,7 @@ impl EnemyState<'_> {
             level,
             item_exceptions,
             game_map,
+            target_kind,
         } = *self;
 
         // Health granted by the map is base health, so it is part of the base
@@ -838,36 +903,32 @@ impl EnemyState<'_> {
                 let mut has_warmogs = false;
                 let mut i = 0;
 
-                while i < item_exceptions.len() {
-                    if let Some(item_id) = item_exceptions[i].get_item_id() {
-                        match item_id {
-                            ItemId::WintersApproach => {
-                                core::hint::cold_path();
+                while i < items.len() {
+                    match items[i] {
+                        ItemId::WintersApproach => {
+                            core::hint::cold_path();
 
-                                let awe =
-                                    items::winters_approach::awe_bonus_mana_ratio(game_map.mode())
-                                        * bonus_mana;
+                            let awe =
+                                items::winters_approach::awe_bonus_mana_ratio(game_map.mode())
+                                    * bonus_mana;
 
-                                e_default_stats.max_health += awe;
-                                item_health += awe;
-                            }
-                            ItemId::Fimbulwinter => {
-                                core::hint::cold_path();
-
-                                let awe =
-                                    items::fimbulwinter::awe_bonus_mana_ratio(game_map.mode())
-                                        * bonus_mana;
-
-                                e_default_stats.max_health += awe;
-                                item_health += awe;
-                            }
-                            ItemId::WarmogsArmor => {
-                                core::hint::cold_path();
-
-                                has_warmogs = true
-                            }
-                            _ => {}
+                            e_default_stats.max_health += awe;
+                            item_health += awe;
                         }
+                        ItemId::Fimbulwinter => {
+                            core::hint::cold_path();
+
+                            let awe = items::fimbulwinter::awe_bonus_mana_ratio(game_map.mode())
+                                * bonus_mana;
+
+                            e_default_stats.max_health += awe;
+                            item_health += awe;
+                        }
+                        ItemId::WarmogsArmor => {
+                            core::hint::cold_path();
+                            has_warmogs = true
+                        }
+                        _ => {}
                     }
 
                     i += 1;
@@ -980,14 +1041,14 @@ impl EnemyState<'_> {
             armor_penetration_percent,
             armor_penetration_flat,
             e_current_stats.armor,
-            accept_negatives,
+            target_kind.accepts_negative_resists(),
         );
 
         let magic_values = ResistValue::new(
             magic_penetration_percent,
             magic_penetration_flat,
             e_current_stats.magic_resist,
-            accept_negatives,
+            target_kind.accepts_negative_resists(),
         );
 
         let e_bonus_stats = e_current_stats.bonus_stats(base_stats);
@@ -1008,7 +1069,7 @@ impl EnemyState<'_> {
             steelcaps: has_item(&origin, [ItemId::PlatedSteelcaps, ItemId::ArmoredAdvance]),
             rocksolid: has_item(&origin, [ItemId::WardensMail]),
             randuin: has_item(&origin, [ItemId::RanduinsOmen]),
-            accept_negatives,
+            target_kind,
         }
     }
 }
@@ -1408,7 +1469,9 @@ impl SelfState {
 }
 
 impl EnemyFullState {
-    pub(crate) const fn with_shred(mut self, shred: ResistShred, accept_negatives: bool) -> Self {
+    pub(crate) const fn with_shred(mut self, shred: ResistShred) -> Self {
+        let accept_negatives = self.target_kind.accepts_negative_resists();
+
         self.armor_values = ResistValue::new(
             shred.armor_penetration_percent,
             shred.armor_penetration_flat,
@@ -1423,7 +1486,6 @@ impl EnemyFullState {
             accept_negatives,
         );
 
-        self.accept_negatives = accept_negatives;
         self
     }
 
@@ -1436,6 +1498,10 @@ impl EnemyFullState {
     /// [`RuneId::CutDown`] above it. Monsters are not affected by these runes
     pub const fn rune_damage_modifier(&self, owned_runes: &[RuneId]) -> f32 {
         use crate::libgen::runes::{coup_de_grace, cut_down};
+
+        if !matches!(self.target_kind, crate::TargetKind::Champion) {
+            return 1.0;
+        }
 
         let health_ratio = self.health_ratio();
         let mut modifier = 1.0;
@@ -1470,6 +1536,25 @@ impl EnemyFullState {
         } = self.current_stats;
 
         (current_health / max_health.max(1.0)).clamp(0.0, 1.0)
+    }
+
+    /// Multiplier of [`ItemId::LordDominiksRegards`] on every damage, which grows with
+    /// the bonus health of an enemy champion. Monsters are not affected
+    pub const fn giant_slayer_modifier(&self, owned_items: &[ItemId]) -> f32 {
+        use crate::libgen::items::lord_dominiks_regards::*;
+
+        let mut i = 0;
+
+        while i < owned_items.len() {
+            if matches!(owned_items[i], ItemId::LordDominiksRegards) {
+                let ratio = self.bonus_stats.max_health / GIANT_SLAYER_MAX_BONUS_HEALTH;
+                return 1.0 + GIANT_SLAYER_MAX_DAMAGE * ratio.clamp(0.0, 1.0);
+            }
+
+            i += 1;
+        }
+
+        1.0
     }
 
     /// Multiplier of [`ItemId::Shadowflame`] on magic and true damage. Cinderbloom
@@ -1512,7 +1597,7 @@ impl EnemyFullState {
             steelcaps,
             rocksolid,
             randuin,
-            accept_negatives,
+            target_kind,
             ..
         } = *self;
 
@@ -1522,7 +1607,7 @@ impl EnemyFullState {
             enemy_current_health,
             enemy_max_health,
             enemy_magic_resist,
-            flags: CtxFlags::target(steelcaps, randuin, rocksolid, accept_negatives),
+            flags: CtxFlags::target(steelcaps, randuin, rocksolid, target_kind),
         }
     }
 }
@@ -1544,9 +1629,15 @@ impl Modifiers {
 impl Attacks {
     /// Evaluates the damage of basic attacks, onhit damages and critical strikes.
     /// `basic_attack` is the champion's, see [`Champion::basic_attack`], and reads
-    /// the multipliers of `ctx`. A critical strike multiplies the whole attack
-    pub fn new(ctx: &Ctx, mut onhit_damage: RangeDamage, basic_attack: Closure) -> Self {
-        let basic_attack = basic_attack(ctx);
+    /// the multipliers of `ctx`, which don't include `global_mod`, see
+    /// [`DamageModifiers`]. A critical strike multiplies the whole attack
+    pub fn new(
+        ctx: &Ctx,
+        mut onhit_damage: RangeDamage,
+        basic_attack: Closure,
+        global_mod: f32,
+    ) -> Self {
+        let basic_attack = basic_attack(ctx) * global_mod;
 
         // The target's items reduce each hit as a whole, after the crit multiplier
         let critical_strike =
@@ -1660,7 +1751,7 @@ impl DamageTable {
             |rune_id| data.rune_stacks.get(rune_id),
         );
 
-        let a = Attacks::new(&ctx, onhit, data.basic_attack);
+        let a = Attacks::new(&ctx, onhit, data.basic_attack, modifiers.damages.global_mod);
 
         *row.attacks = [
             a.basic_attack,
@@ -1672,9 +1763,12 @@ impl DamageTable {
         row
     }
 
+    /// Fills a row per monster, from `first_row` on. The rows before it must be
+    /// filled already, as a table is filled in order
     #[allow(clippy::too_many_arguments)]
     pub fn fill_monster_damages(
         &mut self,
+        first_row: usize,
         self_state: &SelfState,
         eval_data: &DamageEvalData,
         shred: ResistShred,
@@ -1684,21 +1778,24 @@ impl DamageTable {
         monster_level: u8,
     ) {
         self.fill_monster_damages_with(
+            first_row,
             self_state,
             shred,
             modifiers,
             game_map,
             monster_level,
-            |damages, i, ctx, _, modifiers| {
-                damages.fill_batch(i, ctx, eval_data, modifiers, batch);
+            |damages, r, ctx, _, modifiers| {
+                damages.fill_batch(r, ctx, eval_data, modifiers, batch);
             },
         );
     }
 
     /// [`Self::fill_monster_damages`], filling each monster's row with `fill_row`,
     /// which also receives the monster's state, as a combo reads it
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn fill_monster_damages_with(
         &mut self,
+        first_row: usize,
         self_state: &SelfState,
         shred: ResistShred,
         modifiers: Modifiers,
@@ -1709,14 +1806,15 @@ impl DamageTable {
         for (i, &monster) in Monster::VARIANTS.iter().enumerate() {
             let full_state = EnemyState {
                 base_stats: monster.stats(monster_level),
+                target_kind: monster.kind(),
                 ..Default::default()
             }
-            .full_state(shred, true);
+            .full_state(shred);
 
             let ctx = self_state.ctx(&full_state, game_map);
             let modifiers = modifiers.against(&full_state, self_state.adaptive_type);
 
-            fill_row(self, i, ctx, &full_state, modifiers);
+            fill_row(self, first_row + i, ctx, &full_state, modifiers);
         }
     }
 

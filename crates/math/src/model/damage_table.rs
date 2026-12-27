@@ -255,15 +255,15 @@ impl DamageTable {
         &self.values[r * stride..(r + 1) * stride]
     }
 
-    /// The monster rows, the first [`L_MSTR`] of the table, with the monsters whose
-    /// damages are the same in every column merged into one group, in the order
-    /// their first monster appears
-    pub fn monster_groups(&self) -> alloc::vec::Vec<MonsterGroup> {
+    /// The monster rows, those from `first_row` on, with the monsters whose damages
+    /// are the same in every column merged into one group, in the order their first
+    /// monster appears. In an [`OutputGame`] they come after its enemies, see
+    /// [`OutputGame::monster_groups`]
+    pub fn monster_groups(&self, first_row: usize) -> alloc::vec::Vec<MonsterGroup> {
         let mut groups = alloc::vec::Vec::<MonsterGroup>::new();
 
-        for (r, &monster) in <crate::Monster as strum::VariantArray>::VARIANTS
-            .iter()
-            .enumerate()
+        for (r, &monster) in
+            (first_row..self.rows()).zip(<crate::Monster as strum::VariantArray>::VARIANTS)
         {
             match groups
                 .iter_mut()

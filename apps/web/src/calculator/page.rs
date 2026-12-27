@@ -91,6 +91,7 @@ async fn game_fetch(
         // Summoner's Rift until the page lets players pick a map
         game_map: **game_map,
         combo,
+        monsters: true,
     })
     .await?;
 
@@ -263,7 +264,7 @@ pub fn Calculator() -> Html {
                                 {
                                     enemies.iter().enumerate().map(|(i, enemy)| {
                                         let damages = DamageRenderer::new(
-                                            damage_table.row(math::L_MSTR + i),
+                                            damage_table.row(i),
                                             current_player.champion_id,
                                             current_player.adaptive_type,
                                             items_meta,
@@ -279,7 +280,7 @@ pub fn Calculator() -> Html {
                                                 <td
                                                     data_idents={hover::encode_idents(
                                                         &CtxVar::ENEMY_VARS,
-                                                        &damage_table.row(math::L_MSTR + i).ctx,
+                                                        &damage_table.row(i).ctx,
                                                     )}
                                                     data_docs={Docs::global(enemy_id).encode()}
                                                     class={classes!("w-12")}
@@ -324,7 +325,7 @@ pub fn Calculator() -> Html {
                             />
                             <tbody>
                                 {
-                                    damage_table.monster_groups().into_iter().map(|group| {
+                                    damage_table.monster_groups(enemies.len()).into_iter().map(|group| {
                                         let damage = damage_table.row(group.row);
                                         let damages = DamageRenderer::new(
                                             damage,
@@ -401,7 +402,6 @@ pub fn Calculator() -> Html {
                             <div class={classes!("overflow-auto")}>
                                 <StackTable<OutputEnemy>
                                     damages={damage_table}
-                                    row_offset={math::L_MSTR}
                                     callback={{
                                         let enemy_index = enemy_index.clone();
 

@@ -12,6 +12,7 @@ impl Generator for Vi {
             .damage_type(Q(Min), Physical)
             .damage_type(Q(Max), Physical)
             .damage_type(E(Void), Physical)
+            .limit(W(Void), Limit::damage(CapPart::Bonus))?
             .combos([
                 &[
                     Ability(Q(Max)),

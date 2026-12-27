@@ -6,6 +6,8 @@ impl Generator for Braum {
             .take_nth("Innate", 2, P(_1))?
             .take("Magic Damage", Q(Void))?
             .take("Magic Damage", R(Void))?
+            // Attacks and Winter's Bite add a stack, and the fourth deals it
+            .trigger(P(Void), Trigger::NthHit(4))
             .combos([
                 &[Ability(Q(Void)), Ability(R(Void))],
                 &[Ability(Q(Void)), Attack, Attack, Attack],

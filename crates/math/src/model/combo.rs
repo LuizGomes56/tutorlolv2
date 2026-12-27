@@ -10,6 +10,9 @@ use super::*;
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub enum ComboStep {
     /// An ability's intrinsic damage, or the bonus part of an empowered attack.
+    /// One of [`crate::ChampionId::buffs`] deals nothing, and raises the attack
+    /// damage of the next steps. When it is already active, as it may be in a live
+    /// game, the attack damage includes it: leave it out of the combo
     Ability(AbilityId),
     /// Basic attack. Owned every-hit items apply on it automatically
     Attack,
@@ -45,6 +48,15 @@ impl ComboStep {
         !matches!(
             attributes.trigger(),
             types::Trigger::EveryHit | types::Trigger::EveryCrit
+        )
+    }
+
+    /// Whether the step is an ability the player casts, and not a passive
+    #[cfg(feature = "engine")]
+    pub(crate) const fn is_cast(&self) -> bool {
+        matches!(
+            self,
+            Self::Ability(AbilityId::Q(_) | AbilityId::W(_) | AbilityId::E(_) | AbilityId::R(_))
         )
     }
 

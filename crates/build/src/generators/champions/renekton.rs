@@ -32,8 +32,6 @@ impl Generator for Renekton {
             .combos([
                 &[
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Attack,
                     Ability(R(Max)),
                     Ability(E(Min)),
                     Attack,
@@ -43,8 +41,6 @@ impl Generator for Renekton {
                 ],
                 &[
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Attack,
                     Ability(R(Max)),
                     Ability(E(Min)),
                     Ability(Q(Max)),
@@ -57,8 +53,6 @@ impl Generator for Renekton {
                     Ability(E(Min)),
                     Ability(Q(Max)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Attack,
                     Attack,
                 ],
                 &[
@@ -81,8 +75,6 @@ impl Generator for Renekton {
                 &[
                     Ability(E(Min)),
                     Ability(W(Max)),
-                    Ability(E(Min)),
-                    Attack,
                     Attack,
                     Ability(Q(Max)),
                     Attack,

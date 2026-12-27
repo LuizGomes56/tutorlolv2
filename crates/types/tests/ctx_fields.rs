@@ -1,7 +1,7 @@
 //! [`CtxFields`] builds a [`Ctx`] from plain values, and its serde form needs only
 //! the fields a formula reads
 
-use types::{AdaptiveType, Ctx, CtxFields, CtxFlags};
+use types::{AdaptiveType, Ctx, CtxFields, CtxFlags, TargetKind};
 
 #[test]
 fn default_is_level_one_with_base_crit_damage() {
@@ -28,6 +28,7 @@ fn build_packs_fields_and_derives_multipliers() {
         adaptive_type: AdaptiveType::Magic,
         infinity_edge: true,
         steelcaps: true,
+        target_kind: TargetKind::Minion,
         ..CtxFields::DEFAULT
     }
     .build();
@@ -41,6 +42,8 @@ fn build_packs_fields_and_derives_multipliers() {
     assert!(ctx.flags.contains(CtxFlags::INFINITY_EDGE));
     assert!(ctx.flags.contains(CtxFlags::STEELCAPS));
     assert!(!ctx.flags.contains(CtxFlags::RANDUIN));
+    assert_eq!(ctx.flags.target_kind(), TargetKind::Minion);
+    assert_eq!(Ctx::DEFAULT.flags.target_kind(), TargetKind::Champion);
 }
 
 #[test]

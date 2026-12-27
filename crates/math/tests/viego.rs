@@ -7,7 +7,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    AbilityId, AbilityName, ChampionId, ItemId, L_MSTR, calculator::calculator_with_combo, model::*,
+    AbilityId, AbilityName, ChampionId, ItemId, calculator::calculator_with_combo, model::*,
 };
 
 const ATTACK_DAMAGE: f32 = 62.0;
@@ -62,7 +62,7 @@ const Q_ONLY: AbilityLevels = AbilityLevels {
 fn steps(abilities: AbilityLevels, combo: &[ComboStep]) -> Vec<i32> {
     let output = calculator_with_combo(input(abilities), combo).unwrap();
 
-    output.damages.combo(L_MSTR).unwrap().steps.to_vec()
+    output.damages.combo(0).unwrap().steps.to_vec()
 }
 
 /// The damage of `id` in the enemy's table
@@ -70,7 +70,7 @@ fn ability(id: AbilityId) -> i32 {
     let output = calculator_with_combo(input(Q_ONLY), &[]).unwrap();
     let index = ChampionId::Viego.index_of_ability(id).unwrap();
 
-    output.damages.row(L_MSTR).abilities[index]
+    output.damages.row(0).abilities[index]
 }
 
 fn close(actual: i32, expected: i32, tolerance: i32) {

@@ -28,8 +28,10 @@ fn f_builds_formulas_with_precedence() {
 use {
     build::generators::champions::ChampionGenerator,
     build::generators::parser::champions::Champion,
+    build::generators::parser::monster_caps::{CapPart, Limit},
     types::AbilityId::*,
     types::AbilityName::*,
+    types::{Key, TargetKind},
     wiki::{
         champions::WikiChampion,
         wikitext::{ChampionModel, Lookup},
@@ -342,4 +344,306 @@ fn insert_adds_a_damage_no_effect_has() {
 
     let champion = c.finish().unwrap();
     assert_eq!(champion.abilities[&R(_1)].name, "Tibbers");
+}
+
+/// Values of `id` against a champion and a monster of 10000 health, at rank 1
+fn against(c: &ChampionGenerator, id: types::AbilityId) -> [f64; 2] {
+    [TargetKind::Champion, TargetKind::Monster].map(|kind| {
+        let sample = Sample::new([(QLevel, 1.0), (EnemyMaxHealth, 10_000.0)]).against(kind);
+        c.damage(id).unwrap().eval(&sample).unwrap()
+    })
+}
+
+#[test]
+fn limits_apply_the_caps_of_the_wiki_to_the_damage_or_to_its_part_of_health() {
+    let generator = |id| {
+        let effects = "|leveling = {{st|Magic Damage|{{ap|10 to 50}} {{as|(+ 5% of target's '''maximum''' health)}}}}\
+            {{st|Monster Percent Health Damage Cap|{{ap|150 to 350}}}}\
+            {{st|Monster Damage Cap Per Tick|{{ap|60 to 100}}}}\
+            {{st|Minimum Monster Damage Per Tick|{{ap|5 to 10}}}}";
+        let mut c = champion_v2(id, &[("Q0", data_named("Q", "Breath", effects))]);
+        c.take("Magic Damage", Q(Void)).unwrap();
+        c
+    };
+
+    let mut c = generator("LimitsHealth");
+    c.limit(Q(Void), Limit::health(CapPart::HealthRatio))
+        .unwrap();
+    assert_eq!(against(&c, Q(Void)), [510.0, 160.0]);
+
+    // The cap of each tick, not its minimum, on a total of 4 ticks
+    let mut c = generator("LimitsDamage");
+    c.limit(Q(Void), Limit::damage(CapPart::PerTick).times(4.0))
+        .unwrap();
+    assert_eq!(against(&c, Q(Void)), [510.0, 240.0]);
+
+    // A damage that adds the one of another ability has its cap
+    let mut c = champion_v2(
+        "LimitsOtherKey",
+        &[
+            (
+                "Q0",
+                data_named(
+                    "Q",
+                    "Breath",
+                    "|leveling = {{st|Capped Monster Damage|{{ap|100 to 300}}}}",
+                ),
+            ),
+            (
+                "R0",
+                data_named(
+                    "R",
+                    "Needles",
+                    "|leveling = {{st|Magic Damage|{{ap|700 to 900}}}}",
+                ),
+            ),
+        ],
+    );
+    c.take("Magic Damage", R(Void))
+        .unwrap()
+        .set(R(Void), wiki::wikitext::Formula::Const(700.0));
+    assert!(c.limit(R(Void), Limit::damage(CapPart::Damage)).is_err());
+    c.limit(R(Void), Limit::damage(CapPart::Damage).of(Key::Q))
+        .unwrap();
+    assert_eq!(against(&c, R(Void)), [700.0, 100.0]);
+
+    // No such cap, and a damage that was never taken
+    let mut c = generator("LimitsErrors");
+    assert!(c.limit(Q(Void), Limit::damage(CapPart::Bonus)).is_err());
+    assert!(c.limit(Q(Max), Limit::damage(CapPart::PerTick)).is_err());
+}
+
+#[test]
+fn a_cap_written_twice_is_the_same_one_or_an_error() {
+    let generator = |id, second| {
+        let page = |name: &str, cap: &str| {
+            let effects = format!(
+                "|leveling = {{{{st|{name} Damage|{{{{ap|500 to 900}}}}}}}}{{{{st|Capped Monster Damage|{{{{ap|{cap}}}}}}}}}"
+            );
+            data_named("Q", name, &effects)
+        };
+        let mut c = champion_v2(
+            id,
+            &[
+                ("Q0", page("First", "100 to 300")),
+                ("Q1", page("Second", second)),
+            ],
+        );
+        c.take("First Damage", Q(Void)).unwrap();
+        c
+    };
+
+    let mut same = generator("LimitsSame", "100 to 300");
+    same.limit(Q(Void), Limit::damage(CapPart::Damage)).unwrap();
+    assert_eq!(against(&same, Q(Void)), [500.0, 100.0]);
+
+    let mut different = generator("LimitsDifferent", "200 to 400");
+    assert!(
+        different
+            .limit(Q(Void), Limit::damage(CapPart::Damage))
+            .is_err()
+    );
+}
+
+/// A generator with a damage of 100 on Q, whose description is `text`
+fn described(id: &str, text: &str) -> ChampionGenerator {
+    let fields = format!(
+        "|leveling = {{{{st|Magic Damage|{{{{ap|100 to 500}}}}}}}}\n|description = {{{{sbc|Active:}}}} {text}"
+    );
+    let mut c = champion_v2(id, &[("Q0", data_named("Q", "Breath", &fields))]);
+    c.take("Magic Damage", Q(Void)).unwrap();
+    c
+}
+
+/// Against a champion, a minion, a monster and an epic monster
+fn kinds(formula: &wiki::wikitext::Formula) -> [f64; 4] {
+    [
+        TargetKind::Champion,
+        TargetKind::Minion,
+        TargetKind::Monster,
+        TargetKind::EpicMonster,
+    ]
+    .map(|kind| formula.eval(&Sample::default().against(kind)).unwrap())
+}
+
+#[test]
+fn ratios_against_targets_are_read_from_the_descriptions() {
+    for (i, (text, targets, expected)) in [
+        (
+            "Breath deals 160% damage against monsters.",
+            "monsters",
+            [1.0, 1.0, 1.6, 1.6],
+        ),
+        (
+            "Breath deals 200% damage to monsters, and heals.",
+            "monsters",
+            [1.0, 1.0, 2.0, 2.0],
+        ),
+        (
+            "Deals 270% damage per tick to monsters.",
+            "monsters",
+            [1.0, 1.0, 2.7, 2.7],
+        ),
+        (
+            "Against monsters, his attacks deal 165% damage and slow.",
+            "monsters",
+            [1.0, 1.0, 1.65, 1.65],
+        ),
+        (
+            "Damage is reduced to 60% against minions and increased to 135% against monsters.",
+            "monsters",
+            [1.0, 1.0, 1.35, 1.35],
+        ),
+        (
+            "Damage is reduced to 60% against minions and increased to 135% against monsters.",
+            "minions",
+            [1.0, 0.6, 1.0, 1.0],
+        ),
+        (
+            "Damage is reduced to 80% against monsters and to 70% against minions.",
+            "minions",
+            [1.0, 0.7, 1.0, 1.0],
+        ),
+        (
+            "Voidlings deal magic damage, reduced by 20% against epic monsters.",
+            "epic monsters",
+            [1.0, 1.0, 1.0, 0.8],
+        ),
+        (
+            "Non-epic monsters take 50% damage from Breath.",
+            "non-epic monsters",
+            [1.0, 1.0, 0.5, 1.0],
+        ),
+        (
+            "Deals 110% damage against minions and monsters.",
+            "minions and monsters",
+            [1.0, 1.1, 1.1, 1.1],
+        ),
+        (
+            "Damage reduced to 80% against non-champions.",
+            "non-champions",
+            [1.0, 0.8, 0.8, 0.8],
+        ),
+        (
+            "Bolt deals 50% damage to minions and non-epic monsters.",
+            "minions and non-epic monsters",
+            [1.0, 0.5, 0.5, 1.0],
+        ),
+        (
+            "Deals magic damage to nearby enemies, reduced by 30% against minion, and slows.",
+            "minions",
+            [1.0, 0.7, 1.0, 1.0],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("Ratio{i}"), text);
+        let ratio = c.ratio_against(Key::Q, targets).unwrap();
+        for (value, expected) in kinds(&ratio).into_iter().zip(expected) {
+            assert!((value - expected).abs() < 1e-9, "{text}: {ratio}");
+        }
+    }
+
+    // Another target, a heal, two different values, or an unknown group
+    for (i, (text, targets)) in [
+        ("Deals 50% damage against epic monsters.", "monsters"),
+        (
+            "Heals for a portion of the damage dealt, reduced to 45% against monsters.",
+            "monsters",
+        ),
+        (
+            "Deals 50% damage against monsters. Deals 70% damage against monsters.",
+            "monsters",
+        ),
+        ("Deals 50% damage against turrets.", "turrets"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("RatioError{i}"), text);
+        assert!(c.ratio_against(Key::Q, targets).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn flat_bonuses_against_targets_are_read_from_the_descriptions() {
+    for (i, (text, targets, expected)) in [
+        (
+            "Void Surge deals 70 bonus physical damage to monsters.",
+            "monsters",
+            [0.0, 0.0, 70.0, 70.0],
+        ),
+        (
+            "Against monsters, Sweep deals 75 bonus physical damage and more.",
+            "monsters",
+            [0.0, 0.0, 75.0, 75.0],
+        ),
+        (
+            "Both deal 40 bonus physical damage against minion and monster.",
+            "minions and monsters",
+            [0.0, 40.0, 40.0, 40.0],
+        ),
+        (
+            "Against monsters, it also deals 50 additional bonus physical damage.",
+            "monsters",
+            [0.0, 0.0, 50.0, 50.0],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let c = described(&format!("Flat{i}"), text);
+        let bonus = c.bonus_against(Key::Q, targets).unwrap();
+        assert_eq!(kinds(&bonus), expected, "{text}");
+    }
+
+    let c = described(
+        "FlatError",
+        "Deals 100 to 200 bonus magic damage to monsters.",
+    );
+    assert!(c.bonus_against(Key::Q, "monsters").is_err());
+}
+
+#[test]
+fn a_cap_is_chosen_by_the_heading_of_its_description() {
+    let mut c = described("CapHeading", "Deals damage, capped at 50 against monsters.");
+    let cap = Limit::damage(CapPart::Damage);
+    assert!(c.limit(Q(Void), cap.described_in("Passive")).is_err());
+    c.limit(Q(Void), cap.described_in("Active")).unwrap();
+    assert_eq!(
+        kinds(
+            &c.damage(Q(Void))
+                .unwrap()
+                .replace_var(QLevel, &wiki::wikitext::Formula::Const(1.0))
+        )[2],
+        50.0
+    );
+}
+
+#[test]
+fn a_minimum_is_applied_to_its_targets_and_keeps_the_cap() {
+    let text = "Deals a minimum of 150 and is capped at 300 against monsters.";
+    let damages = |rank: f64, limits: &[Limit]| {
+        let mut c = described(&format!("Minimum{rank}{}", limits.len()), text);
+        for &limit in limits {
+            c.limit(Q(Void), limit).unwrap();
+        }
+        kinds(
+            &c.damage(Q(Void))
+                .unwrap()
+                .replace_var(QLevel, &wiki::wikitext::Formula::Const(rank)),
+        )
+    };
+    let cap = Limit::damage(CapPart::Damage);
+    let both = [cap.minimum(), cap];
+
+    assert_eq!(damages(1.0, &both), [100.0, 100.0, 150.0, 150.0]);
+    assert_eq!(damages(2.0, &both), [200.0; 4]);
+    assert_eq!(damages(5.0, &both), [500.0, 500.0, 300.0, 300.0]);
+    assert_eq!(damages(5.0, &both[..1]), [500.0; 4]);
+
+    // A cap isn't a minimum
+    let mut c = described("MinimumNone", "Capped at 300 against monsters.");
+    assert!(c.limit(Q(Void), cap.minimum()).is_err());
 }

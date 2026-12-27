@@ -62,6 +62,19 @@ fn max_is_math_max() {
 }
 
 #[test]
+fn caps_are_infinite_against_other_targets() {
+    assert_eq!(
+        render("(0.9 * ctx.bonus_ad).min(ctx.non_champion_cap(100))"),
+        "Math.min(0.9 * ctx.bonus_ad, ctx.target_kind !== \"Champion\" ? 100 : Infinity)"
+    );
+    assert_eq!(
+        render("5 + (0.9 * ctx.bonus_ad).min(ctx.monster_cap(20 * ctx.level))"),
+        "5 + Math.min(0.9 * ctx.bonus_ad, ctx.target_kind === \"Monster\" \
+         || ctx.target_kind === \"EpicMonster\" ? 20 * ctx.level : Infinity)"
+    );
+}
+
+#[test]
 fn ranges_switch_on_true() {
     assert_eq!(
         render("match ctx.level { ..8 => 35, 8..14 => 62, 14.. => 122 }"),
@@ -129,4 +142,17 @@ fn other_formulas_are_called_with_ctx() {
 fn rust_is_unchanged() {
     // The default language, as the apps render it
     assert_eq!(Language::default(), Language::Rust);
+}
+
+#[test]
+fn values_against_some_targets_are_conditions() {
+    assert_eq!(
+        render("5 * ctx.against_minions(0.6, 1)"),
+        "5 * (ctx.target_kind === \"Minion\" ? 0.6 : 1)"
+    );
+    assert_eq!(
+        render("ctx.against_monsters(3 * ctx.level, 0)"),
+        "(ctx.target_kind === \"Monster\" || ctx.target_kind === \"EpicMonster\" \
+         ? 3 * ctx.level : 0)"
+    );
 }

@@ -57,8 +57,8 @@ pub async fn calculator(input: InputGame<'_>) -> Result<OutputGame, Error> {
     }
 }
 
-/// Calculates a viewer frame with `combo` evaluated on every row, and with simulated
-/// purchases consuming their owned components if `consume_components`, see
+/// Calculates a viewer frame with `combo` evaluated on every row, and with the simulated
+/// purchases, consuming their owned components if `consume_components`, see
 /// [`RealtimeRequest`]
 pub async fn realtime(
     #[cfg(not(feature = "tauri"))] bytes: &[u8],
@@ -79,6 +79,7 @@ pub async fn realtime(
         let output = math::realtime::RealtimeBuilder::new(&input)
             .with_combo(combo)
             .with_consume_components(consume_components)
+            .with_purchases(true)
             .eval()
             .map_err(|error| error.to_string())?;
 
@@ -96,6 +97,7 @@ pub async fn realtime(
             frame: decode_realtime_input(bytes)?,
             combo: combo.into(),
             consume_components,
+            purchases: true,
         };
 
         let response = WebClient::public()
@@ -120,6 +122,7 @@ pub async fn realtime_from(
         Ok(math::realtime::RealtimeBuilder::new(input)
             .with_combo(combo)
             .with_consume_components(consume_components)
+            .with_purchases(true)
             .eval()
             .map_err(|e| format!("Unable to calculate frame: {e:?}"))?
             .into())
@@ -132,6 +135,7 @@ pub async fn realtime_from(
             frame: input.clone(),
             combo: combo.into(),
             consume_components,
+            purchases: true,
         };
 
         let response = WebClient::public()

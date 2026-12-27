@@ -25,6 +25,8 @@ impl Generator for Mordekaiser {
             .derive(Q(Max), Q(Min), |q| f![q * (1 + isolated / 100)])?
             .comment(Q(Max), "Isolated target")
             .take("Magic Damage", E(Void))?
+            // The cap is per second, as the damage
+            .limit(P(Void), Limit::damage(CapPart::PerTick))?
             .combos([
                 &[Ability(E(Void)), Ability(Q(Max)), Attack, Attack],
                 &[Ability(Q(Max)), Attack, Attack, Ability(E(Void)), Attack],

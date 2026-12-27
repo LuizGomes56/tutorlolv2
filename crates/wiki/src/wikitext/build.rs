@@ -1704,7 +1704,14 @@ impl ChampionModel {
         let ability_keys = pages
             .iter()
             .filter_map(|(_, src)| AbilityModel::new(src, &names).ok()??.into())
-            .map(|(key, ability): (Key, AbilityModel)| (ability.name, key))
+            // One page may name both forms, as Elise's "Spider Form / Human Form"
+            .flat_map(|(key, ability): (Key, AbilityModel)| {
+                ability
+                    .name
+                    .split(" / ")
+                    .map(|name| (name.to_string(), key))
+                    .collect::<Vec<_>>()
+            })
             .collect();
 
         let context = PageContext {

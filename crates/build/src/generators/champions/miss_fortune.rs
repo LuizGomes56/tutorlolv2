@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for MissFortune {
     fn generate(&mut self) -> MayFail {
+        let minions = self.value_nth("Innate", 1, Key::P)?;
+
         self.take_nth("Innate", 0, P(Void))?
             .comment(P(Void), "Love Tap bonus damage against unmarked enemies")
             .take("Physical Damage", Q(Void))?
@@ -43,6 +45,9 @@ impl Generator for MissFortune {
         };
 
         self.map_ratio(R(Max), mode, &[AbilityPower], waves)?
+            .edit(P(Void), |p| minions.clone().against(Minions, p))
+            // Unmarked targets only
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(E(Max)),

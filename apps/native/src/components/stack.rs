@@ -50,9 +50,24 @@ pub enum StackValue {
     OnhitMin,
     OnhitMax,
     Ignite,
+    /// An ability that deals no damage but increases that of the steps after it, see
+    /// [`ChampionId::buffs`]. Last, as saved stacks hold the position of each variant
+    Buff(AbilityId),
 }
 
 impl StackValue {
+    /// The value of a step of a champion's combo: an ability is a column of the damage
+    /// table, or else one of [`ChampionId::buffs`], which have none
+    fn from_element(champion_id: ChampionId, element: ComboElement) -> Self {
+        match element {
+            ComboElement::Ability(ability_id) => match champion_id.index_of_ability(ability_id) {
+                Some(slot) => Self::Ability { slot, ability_id },
+                None => Self::Buff(ability_id),
+            },
+            ComboElement::Attack => Self::BasicAttack,
+        }
+    }
+
     /// Whether the value may be in the stack. Every-hit items and runes apply on each attack
     /// by themselves, so the stack doesn't offer them, see [`ComboStep::is_listable`].
     pub fn is_listable(self) -> bool {
@@ -79,9 +94,18 @@ impl StackValue {
                     .is_some_and(|metadata| metadata.kind == rune)
                     && (index % 2 == 0 || rune.deals_max_damage())
             }
-            StackValue::Ability { slot, ability_id } => {
-                game.champion_id().index_of_ability(ability_id) == Some(slot)
+            _ => self.belongs_to(game.champion_id()),
+        }
+    }
+
+    /// Whether an ability or buff is one of `champion_id`, at the same slot. Any champion
+    /// may have the other values
+    fn belongs_to(self, champion_id: ChampionId) -> bool {
+        match self {
+            Self::Ability { slot, ability_id } => {
+                champion_id.index_of_ability(ability_id) == Some(slot)
             }
+            Self::Buff(ability_id) => champion_id.buffs().contains(&ability_id),
             _ => true,
         }
     }
@@ -90,7 +114,9 @@ impl StackValue {
     /// the engine evaluates the strongest proc.
     pub fn step(self) -> ComboStep {
         match self {
-            Self::Ability { ability_id, .. } => ComboStep::Ability(ability_id),
+            Self::Ability { ability_id, .. } | Self::Buff(ability_id) => {
+                ComboStep::Ability(ability_id)
+            }
             Self::Item(_, item) => ComboStep::Item(item),
             Self::Rune(_, rune) => ComboStep::Rune(rune),
             Self::BasicAttack => ComboStep::Attack,
@@ -114,6 +140,7 @@ impl StackValue {
             Self::OnhitMin => damages.attacks.onhit_damage.minimum_damage,
             Self::OnhitMax => damages.attacks.onhit_damage.maximum_damage,
             Self::Ignite => ignite(level),
+            Self::Buff(_) => 0,
         }
     }
 
@@ -128,9 +155,11 @@ impl StackValue {
 
     fn icon(self, champion_id: ChampionId) -> AnyElement {
         match self {
-            Self::Ability { ability_id, .. } => ability_image(champion_id, ability_id)
-                .size_full()
-                .into_any_element(),
+            Self::Ability { ability_id, .. } | Self::Buff(ability_id) => {
+                ability_image(champion_id, ability_id)
+                    .size_full()
+                    .into_any_element()
+            }
             Self::Item(_, item) => image(item.image_source()).size_full().into_any_element(),
             Self::Rune(_, rune) => image(rune.image_source()).size_full().into_any_element(),
             Self::BasicAttack => asset_image("other/basic_attack.png")
@@ -151,6 +180,8 @@ impl StackValue {
     fn docs(self, champion_id: ChampionId) -> Docs {
         match self {
             Self::Ability { ability_id, .. } => Docs::Champion(champion_id, ability_id),
+            // Buffs have no damage to document
+            Self::Buff(_) => Docs::global(champion_id),
             Self::Item(_, item) => Docs::global(item),
             Self::Rune(_, rune) => Docs::global(rune),
             Self::BasicAttack => Docs::Builtin(Builtin::BasicAttack, DocView::Global),
@@ -241,12 +272,7 @@ fn default_values(game: &dyn StackGame, combo_index: usize) -> Tray<StackValue> 
     combo
         .into_iter()
         .flat_map(|combo| combo.iter())
-        .filter_map(|&element| match element {
-            ComboElement::Ability(ability_id) => champion_id
-                .index_of_ability(ability_id)
-                .map(|slot| StackValue::Ability { slot, ability_id }),
-            ComboElement::Attack => Some(StackValue::BasicAttack),
-        })
+        .map(|&element| StackValue::from_element(champion_id, element))
         .chain(metadata_values(game.items_meta(), StackValue::Item))
         .chain(metadata_values(game.runes_meta(), StackValue::Rune))
         .collect()
@@ -371,12 +397,12 @@ impl StackPanel {
             .abilities()
             .iter()
             .enumerate()
-            .map(|(slot, metadata)| {
-                button(StackValue::Ability {
-                    slot,
-                    ability_id: metadata.kind,
-                })
+            .map(|(slot, metadata)| StackValue::Ability {
+                slot,
+                ability_id: metadata.kind,
             })
+            .chain(champion_id.buffs().iter().copied().map(StackValue::Buff))
+            .map(&mut button)
             .collect::<Vec<_>>();
 
         let mut items = Vec::new();
@@ -771,6 +797,7 @@ mod tests {
 
     use super::*;
     use std::collections::HashMap;
+    use strum::VariantArray;
 
     #[test]
     fn stack_values_keep_the_web_encoding_order() {
@@ -779,6 +806,10 @@ mod tests {
 
         assert_eq!(encode(StackValue::BasicAttack), 3);
         assert_eq!(encode(StackValue::Ignite), 7);
+        assert_eq!(
+            encode(StackValue::Buff(AbilityId::R(math::AbilityName::Void))),
+            8
+        );
 
         let values = vec![
             StackValue::Item(1, ItemId::default()),
@@ -791,5 +822,31 @@ mod tests {
             bincode::decode_from_slice(&bytes, config).unwrap();
 
         assert_eq!(decoded[&ChampionId::default()], values);
+    }
+
+    /// Buffs, as Riven's Blade of the Exile, have no damage column but are steps too
+    #[test]
+    fn every_step_of_a_default_combo_is_kept() {
+        let mut buffs = 0;
+
+        for &champion_id in ChampionId::VARIANTS {
+            for &element in champion_id.combos().iter().copied().flatten() {
+                let value = StackValue::from_element(champion_id, element);
+
+                assert_eq!(value.step(), ComboStep::from(element), "{champion_id:?}");
+                assert!(value.belongs_to(champion_id), "{champion_id:?} {value:?}");
+                buffs += matches!(value, StackValue::Buff(_)) as usize;
+            }
+        }
+
+        assert!(buffs > 0);
+    }
+
+    #[test]
+    fn buffs_belong_to_their_champion() {
+        let buff = StackValue::Buff(ChampionId::Riven.buffs()[0]);
+
+        assert!(buff.belongs_to(ChampionId::Riven));
+        assert!(!buff.belongs_to(ChampionId::Garen));
     }
 }

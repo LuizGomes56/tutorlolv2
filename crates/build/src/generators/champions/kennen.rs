@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Kennen {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.ratio_against(Key::E, "non-champions")?;
+
         self.take("Magic Damage", Q(Void))?
             .take("Magic Damage", W(Void))?
             .take("Bonus Magic Damage", W(_1))?
@@ -9,6 +11,7 @@ impl Generator for Kennen {
             .take("Magic Damage Per Bolt", R(Min))?
             .take("Total Single-Target Damage", R(Max))?
             .trigger(W(_1), Trigger::NthAttack(5))
+            .edit(E(Void), |e| f![e * non_champions])
             .combos([
                 &[
                     Ability(E(Void)),

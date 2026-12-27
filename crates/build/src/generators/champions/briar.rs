@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Briar {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.ratio_against(Key::W, "minions and monsters")?;
+
         self.take_nth("Innate", 1, P(Void))?
             .comment(P(Void), "Crimson Curse bleed")
             .take("Physical Damage", Q(Void))?
@@ -15,17 +17,20 @@ impl Generator for Briar {
             .take("Total Magic Damage", E(_2))?
             .take("Magic Damage", R(Void))?
             .role(Q(Void), AttackRole::AppliesOnhit)
+            .edit(W(Void), |w| f![w * non_champions])
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
+            .role(W(Void), AttackRole::EmpowersAttack)
+            // Every hit renews the bleed, whose first stack counts
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(R(Void)),
                     Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(W(Void)),
                     Ability(E(Max)),
                 ],
                 &[Ability(W(Void)), Ability(Q(Void)), Ability(E(Max))],
                 &[
-                    Ability(W(Void)),
                     Ability(Q(Void)),
                     Ability(W(Void)),
                     Ability(E(Max)),
@@ -34,35 +39,15 @@ impl Generator for Briar {
                 &[
                     Ability(Q(Void)),
                     Ability(W(Void)),
-                    Ability(W(Void)),
                     Ability(E(Max)),
                     Attack,
                     Attack,
                 ],
-                &[
-                    Ability(R(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Ability(W(Void)),
-                    Ability(E(Max)),
-                ],
-                &[
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Max)),
-                ],
-                &[
-                    Ability(Q(Void)),
-                    Ability(E(Max)),
-                    Ability(W(Void)),
-                    Ability(W(Void)),
-                ],
+                &[Ability(Q(Void)), Ability(E(Max)), Ability(W(Void))],
                 &[
                     Ability(E(Max)),
                     Ability(Q(Void)),
                     Attack,
-                    Ability(W(Void)),
                     Ability(W(Void)),
                     Attack,
                 ],

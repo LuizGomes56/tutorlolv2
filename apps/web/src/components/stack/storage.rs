@@ -77,6 +77,7 @@ mod tests {
             StackValue::OnhitMin,
             StackValue::OnhitMax,
             StackValue::Ignite,
+            StackValue::Buff(ChampionId::Riven.buffs()[0]),
         ];
         let root = HashMap::from([(champion, values), (other, vec![StackValue::Ignite])]);
         let encoded = encode_record(COMBO_KIND, &root).unwrap();

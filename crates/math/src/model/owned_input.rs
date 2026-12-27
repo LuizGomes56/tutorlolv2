@@ -13,6 +13,8 @@ pub struct OwnedInputGame {
     pub game_map: GameMap,
     #[cfg_attr(feature = "serde", serde(default))]
     pub combo: Box<[ComboStep]>,
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub monsters: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, PartialOrd)]
@@ -103,6 +105,7 @@ pub struct PreparedInputGame<'a> {
     dragons: Dragons,
     game_map: GameMap,
     combo: &'a [ComboStep],
+    monsters: bool,
 }
 
 impl OwnedInputGame {
@@ -117,6 +120,7 @@ impl OwnedInputGame {
             dragons: self.dragons,
             game_map: self.game_map,
             combo: &self.combo,
+            monsters: self.monsters,
         }
     }
 }
@@ -129,6 +133,7 @@ impl PreparedInputGame<'_> {
             dragons: self.dragons,
             game_map: self.game_map,
             combo: self.combo,
+            monsters: self.monsters,
         }
     }
 }
@@ -230,8 +235,14 @@ impl OwnedInputGame {
         self
     }
 
-    /// Damages against every monster and enemy, see [`crate::calculator::calculator`].
-    /// A combo it rejects is dropped
+    /// Evaluates every monster too, see [`InputGame::monsters`]. Off by default
+    pub fn with_monsters(mut self, monsters: bool) -> Self {
+        self.monsters = monsters;
+        self
+    }
+
+    /// Damages against every enemy, and every monster with [`Self::with_monsters`],
+    /// see [`crate::calculator::calculator`]. A combo it rejects is dropped
     #[cfg(feature = "engine")]
     pub fn calculate(&self) -> OutputGame {
         crate::calculator::calculator(self.prepare().as_input())

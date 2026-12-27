@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Teemo {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::E, "monsters")?;
+        let changed = |e| f![e * monsters];
+
         self.take("Magic Damage", Q(Void))?
             .take("Magic Damage On-Hit", E(Void))?
             .trigger(E(Void), Trigger::EveryHit)
@@ -11,6 +14,9 @@ impl Generator for Teemo {
             .trigger(E(Max), Trigger::FirstHit)
             .take("Magic Damage per Tick", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .edit(E(Void), changed)
+            .edit(E(Min), changed)
+            .edit(E(Max), changed)
             .combos([
                 &[
                     Ability(R(Max)),

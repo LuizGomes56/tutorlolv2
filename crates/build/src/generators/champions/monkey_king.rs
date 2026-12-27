@@ -33,6 +33,11 @@ impl Generator for MonkeyKing {
             .damage_type(R(Max), Physical)
             .damage_type(R(_1Max), Physical)
             .edit(W(Void), |ratio| f![ratio * AttackDamage])
+            // The cap is per second
+            .limit(R(Min), Limit::damage(CapPart::PerTick).times(every))?
+            .limit(R(Max), Limit::damage(CapPart::PerTick).times(duration))?
+            .limit(R(_1Max), Limit::damage(CapPart::PerTick).times(casts * duration))?
+            .role(Q(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(E(Void)),

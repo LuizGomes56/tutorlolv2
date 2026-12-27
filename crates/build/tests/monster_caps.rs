@@ -3,7 +3,7 @@ use build::generators::parser::monster_caps::{
     CapBound, CapMonsters, CapPart, CapSource, MonsterCap,
 };
 use std::collections::BTreeMap;
-use types::{CtxVar, DamageType, Key};
+use types::{CtxVar, DamageType, Key, TargetGroup};
 use wiki::{
     items::item_parser::{ItemEffect, ItemEffects},
     wikitext::{AbilityModel, ChampionModel, EffectModel, Formula, Sample},
@@ -267,6 +267,101 @@ fn items_read_their_caps_from_the_wikitext_of_each_effect() {
                 CapPart::Damage,
                 Some(Formula::Const(100.0))
             ),
+        ]
+    );
+}
+
+#[test]
+fn a_cap_knows_whether_it_covers_minions() {
+    let covers_minions = |text| match &caps(text, vec![], vec![])[..] {
+        [cap] => cap.minions,
+        caps => panic!("{caps:?}"),
+    };
+
+    assert!(covers_minions(
+        "Deals damage, with a maximum of 100 against minions and monsters."
+    ));
+    assert!(covers_minions(
+        "Against minions and monsters, the damage is capped at 100."
+    ));
+    assert!(!covers_minions(
+        "Deals damage, capped at 100 against monsters."
+    ));
+    assert!(!covers_minions(
+        "Kills minions. Deals damage, capped at 100 against monsters."
+    ));
+}
+
+#[test]
+fn a_cap_limits_the_damage_against_its_targets() {
+    let damage = Formula::Var(CtxVar::EnemyMaxHealth);
+    let cap = |text| caps(text, vec![], vec![]).remove(0);
+
+    assert_eq!(
+        cap("Damage capped at 100 against minions and monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage
+            .clone()
+            .capped(TargetGroup::NonChampions, Formula::Const(100.0))
+    );
+    assert_eq!(
+        cap("Damage capped at 100 against monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage
+            .clone()
+            .capped(TargetGroup::Monsters, Formula::Const(100.0))
+    );
+
+    for (text, targets) in [
+        (
+            "Damage capped at 100 against epic monsters.",
+            TargetGroup::EpicMonsters,
+        ),
+        (
+            "Damage capped at 100 against non-epic monsters.",
+            TargetGroup::NonEpicMonsters,
+        ),
+    ] {
+        assert_eq!(
+            cap(text).limit(damage.clone()).unwrap(),
+            damage.clone().capped(targets, Formula::Const(100.0))
+        );
+    }
+
+    // A minimum gives nothing to the others
+    assert_eq!(
+        cap("Deals a minimum of 100 against monsters.")
+            .limit(damage.clone())
+            .unwrap(),
+        damage.max(Formula::Const(100.0).against(TargetGroup::Monsters, Formula::Const(0.0)))
+    );
+}
+
+#[test]
+fn a_cap_against_non_champions_covers_minions_and_monsters() {
+    let found = caps(
+        "Deals 8% of the target's current health, with a minimum threshold of 20 and capped at 400 \
+         against non-champion targets. Deals more, capped against non-champions.",
+        vec![
+            effect("Maximum Non-Champion Damage", Formula::Const(100.0)),
+            effect("Non-Champion Damage", Formula::Const(50.0)),
+        ],
+        vec![],
+    );
+
+    let summary = found
+        .iter()
+        .map(|cap| (cap.bound, cap.monsters, cap.minions, at_level(cap, 1.0)))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        summary,
+        [
+            (CapBound::Max, CapMonsters::All, true, 100.0),
+            (CapBound::Min, CapMonsters::All, true, 20.0),
+            (CapBound::Max, CapMonsters::All, true, 400.0),
         ]
     );
 }

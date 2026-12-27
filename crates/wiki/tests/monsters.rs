@@ -1,3 +1,4 @@
+use types::TargetKind;
 use wiki::{
     monsters::{MonsterData, MonsterStat},
     wikitext::Nodes,
@@ -111,5 +112,33 @@ fn camp_pages_hold_every_infobox() {
             .map(|(name, _)| name.as_str())
             .collect::<Vec<_>>(),
         ["Krug", "Mini Krug"]
+    );
+}
+
+#[test]
+fn units_without_a_monster_type_are_minions() {
+    let unit = |name: &str, monster_type: &str| {
+        format!("{{{{Infobox unit|name={name}|hp=100|armor=0|magicresist=0{monster_type}}}}}")
+    };
+    let page = [
+        unit("Baron Nashor", "|monstertype = Epic, Large"),
+        unit("Gromp", "|monstertype = Large"),
+        unit("Melee Minion", ""),
+    ]
+    .concat();
+
+    let kinds: Vec<_> = MonsterData::from_page(&page)
+        .unwrap()
+        .into_iter()
+        .map(|(_, data)| data.kind)
+        .collect();
+
+    assert_eq!(
+        kinds,
+        [
+            TargetKind::EpicMonster,
+            TargetKind::Monster,
+            TargetKind::Minion
+        ]
     );
 }

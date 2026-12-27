@@ -9,11 +9,10 @@ impl Generator for Zac {
             .take("Reduced Damage Per Hit", R(Void))?
             .take("Magic Damage Per Hit", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .limit(W(Void), Limit::health(CapPart::HealthRatio))?
             .combos([
                 &[
                     Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Ability(R(Void)),
@@ -23,8 +22,6 @@ impl Generator for Zac {
                 &[
                     Ability(E(Void)),
                     Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
                     Ability(W(Void)),
                     Ability(R(Void)),
                     Ability(W(Void)),
@@ -34,34 +31,21 @@ impl Generator for Zac {
                 &[
                     Ability(Q(Max)),
                     Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
                     Ability(R(Void)),
                     Ability(W(Void)),
                 ],
                 &[
                     Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
                     Ability(R(Void)),
                     Ability(W(Void)),
                     Ability(E(Void)),
                     Attack,
                     Ability(W(Void)),
                 ],
-                &[
-                    Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(E(Void)),
-                    Ability(W(Void)),
-                    Attack,
-                ],
+                &[Ability(Q(Max)), Ability(E(Void)), Ability(W(Void)), Attack],
                 &[
                     Ability(E(Void)),
                     Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
                     Attack,
                     Ability(W(Void)),
                     Attack,
@@ -70,8 +54,6 @@ impl Generator for Zac {
                     Ability(E(Void)),
                     Ability(W(Void)),
                     Ability(Q(Max)),
-                    Ability(E(Void)),
-                    Attack,
                     Attack,
                     Ability(R(Void)),
                     Ability(W(Void)),

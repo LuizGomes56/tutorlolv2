@@ -24,6 +24,11 @@ impl Generator for Poppy {
             .take("Total Physical Damage", E(Max))?
             .take("Increased Damage", R(Min))?
             .take("Physical Damage", R(Max))?
+            // Hammer Shock hits twice
+            .limit(Q(Min), Limit::health(CapPart::HealthRatio))?
+            .limit(Q(Max), Limit::health(CapPart::HealthRatio).times(2.0))?
+            // Periodically
+            .trigger(P(Void), Trigger::FirstHit)
             .combos([
                 &[
                     Ability(Q(Max)),

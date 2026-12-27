@@ -25,6 +25,7 @@ fn prepared_views_borrow_nested_collections_without_layout_casts() {
         dragons: Dragons::default(),
         game_map: GameMap::Unknown,
         combo: vec![ComboStep::Attack].into_boxed_slice(),
+        monsters: true,
     };
     let prepared = request.prepare();
     let input = prepared.as_input();
@@ -56,6 +57,7 @@ fn decoded_owned_request_is_usable_by_calculator() {
             ..Default::default()
         }]
         .into_boxed_slice(),
+        monsters: true,
         ..Default::default()
     };
     let bytes = bincode::encode_to_vec(&request, types::BINCODE_CONFIG).unwrap();
@@ -66,7 +68,7 @@ fn decoded_owned_request_is_usable_by_calculator() {
     let output = crate::calculator::calculator(prepared.as_input());
     assert_eq!(output.enemies.len(), 1);
     assert_eq!(output.enemies[0].champion_id, ChampionId::Aatrox);
-    assert_eq!(output.damages.rows(), crate::L_MSTR + 1);
+    assert_eq!(output.damages.rows(), 1 + crate::L_MSTR);
     assert_eq!(
         output.enemy_damages(0).abilities.len(),
         decoded.active_player.data.champion_id.number_of_abilities()

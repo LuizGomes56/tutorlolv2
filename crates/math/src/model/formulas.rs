@@ -73,14 +73,24 @@ pub const RANDUIN_CRIT_PROTECTION: f32 = Ctx::RANDUIN_CRIT_PROTECTION;
 /// up to this maximum percentage, which is the only part that is modeled
 pub const ROCKSOLID_PROTECTION: f32 = Ctx::ROCKSOLID_PROTECTION;
 
-/// Item [`ItemId::SpearOfShojin`] bonus damage to abilities at maximum stacks
-pub const SHOJIN_BONUS_DAMAGE: f32 = 1.0 + items::spear_of_shojin::FOCUSED_WILL_MAX_DAMAGE;
+/// Item [`ItemId::SpearOfShojin`] multiplier of the damage of abilities at `stacks`,
+/// where each ability cast is one, up to a maximum
+pub const fn get_focused_will(stacks: u32) -> f32 {
+    use items::spear_of_shojin::{FOCUSED_WILL_DAMAGE_PER_STACK, FOCUSED_WILL_MAX_DAMAGE};
+
+    1.0 + (FOCUSED_WILL_DAMAGE_PER_STACK * stacks as f32).min(FOCUSED_WILL_MAX_DAMAGE)
+}
 
 /// Item [`ItemId::Shadowflame`] critical strike damage of magic and true damage
 pub const SHADOWFLAME_BONUS_DAMAGE: f32 = items::shadowflame::CINDERBLOOM_CRIT_DAMAGE;
 
-/// Item [`ItemId::Riftmaker`] bonus damage at maximum stacks
-pub const RIFTMAKER_BONUS_DAMAGE: f32 = 1.0 + items::riftmaker::VOID_CORRUPTION_MAX_DAMAGE;
+/// Item [`ItemId::Riftmaker`] multiplier of every damage after `seconds` in combat, up
+/// to a maximum
+pub const fn get_void_corruption(seconds: u32) -> f32 {
+    use items::riftmaker::{VOID_CORRUPTION_DAMAGE_PER_SECOND, VOID_CORRUPTION_MAX_DAMAGE};
+
+    1.0 + (VOID_CORRUPTION_DAMAGE_PER_SECOND * seconds as f32).min(VOID_CORRUPTION_MAX_DAMAGE)
+}
 
 /// Rune [`RuneId::CoupDeGrace`] bonus damage against low health champions
 pub const COUP_DE_GRACE_BONUS_DAMAGE: f32 = 1.0 + runes::coup_de_grace::BONUS_DAMAGE;

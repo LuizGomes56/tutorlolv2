@@ -33,16 +33,26 @@ impl Generator for Zoe {
                 f![(dmg) * MagicMultiplier + (dmg) * MagicMultiplier * TrueMultiplier]
             })?
             .damage_type(E(Max), Mixed)
+            .role(P(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[Ability(E(Max)), Ability(Q(Min)), Ability(Q(Min))],
-                &[Ability(Q(Min)), Ability(Q(Min)), Attack],
+                &[Ability(Q(Min)), Ability(Q(Min)), Ability(P(Void)), Attack],
                 &[Ability(Q(Min)), Ability(Q(Min))],
-                &[Ability(Q(Min)), Attack, Ability(Q(Min)), Attack],
+                &[
+                    Ability(Q(Min)),
+                    Ability(P(Void)),
+                    Attack,
+                    Ability(Q(Min)),
+                    Ability(P(Void)),
+                    Attack,
+                ],
                 &[
                     Ability(E(Max)),
+                    Ability(P(Void)),
                     Attack,
                     Ability(Q(Min)),
                     Ability(Q(Min)),
+                    Ability(P(Void)),
                     Attack,
                 ],
             ])?

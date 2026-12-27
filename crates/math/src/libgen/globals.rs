@@ -78,6 +78,13 @@ pub struct Champion {
     #[cfg(feature = "engine")]
     pub basic_attack: Closure,
 
+    /// See [`ChampionId::buffs`]
+    pub buffs: &'static [AbilityId],
+
+    /// Attack damage that each of [`Self::buffs`] grants
+    #[cfg(feature = "engine")]
+    pub buff_closures: &'static [Closure],
+
     #[cfg(feature = "engine")]
     pub ability_batch: AbilityBatch,
 }

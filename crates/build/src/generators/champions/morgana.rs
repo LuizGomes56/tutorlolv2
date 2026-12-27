@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Morgana {
     fn generate(&mut self) -> MayFail {
+        let monsters = self.ratio_against(Key::W, "monsters")?;
+        let changed = |w| f![w * monsters];
+
         self.take("Magic Damage", Q(Void))?
             .take("Minimum Total Damage", W(Min))?
             .take("Minimum Damage Per Tick", W(_1Min))?
@@ -9,6 +12,10 @@ impl Generator for Morgana {
             .take("Maximum Damage Per Tick", W(_1Max))?
             .take("Magic Damage", R(Min))?
             .take("Total Magic Damage", R(Max))?
+            .edit(W(Min), changed)
+            .edit(W(Max), changed)
+            .edit(W(_1Min), changed)
+            .edit(W(_1Max), changed)
             .combos([
                 &[
                     Ability(Q(Void)),

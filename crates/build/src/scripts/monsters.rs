@@ -13,12 +13,14 @@ pub fn monsters_code(monsters: &Monsters) -> MayFail<String> {
     let mut variants = String::new();
     let mut data = String::new();
     let mut names = String::new();
+    let mut kinds = String::new();
 
     for (name, monster) in monsters {
         let variant = name.to_upper_camel_case();
 
         writeln!(variants, "/// {name}\n{variant},")?;
         writeln!(names, "{name:?},")?;
+        writeln!(kinds, "TargetKind::{:?},", monster.kind)?;
         writeln!(
             data,
             "MonsterStats {{ health: {}, armor: {}, magic_resist: {} }},",
@@ -31,6 +33,7 @@ pub fn monsters_code(monsters: &Monsters) -> MayFail<String> {
     Ok(format!(
         "pub mod monsters_code {{
             use crate::model::{{MonsterStat, MonsterStats}};
+            use types::TargetKind;
 
             /// Every monster and minion read from the wiki, sorted by name
             #[derive(
@@ -47,9 +50,16 @@ pub fn monsters_code(monsters: &Monsters) -> MayFail<String> {
                 /// Name of each monster on the wiki, as `Cloud Drake`
                 const NAMES: [&str; <Self as strum::EnumCount>::COUNT] = [{names}];
 
+                const KINDS: [TargetKind; <Self as strum::EnumCount>::COUNT] = [{kinds}];
+
                 /// Name of the monster on the wiki, as `Cloud Drake`
                 pub const fn name(self) -> &'static str {{
                     Self::NAMES[self as usize]
+                }}
+
+                /// Whether it is a minion, a monster or an epic monster
+                pub const fn kind(self) -> TargetKind {{
+                    Self::KINDS[self as usize]
                 }}
             }}
         }}"

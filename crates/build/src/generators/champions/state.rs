@@ -24,14 +24,15 @@ use {
             constants::{Constant, WithConstants},
             parser::{
                 champions::{Ability, Champion},
-                monster_caps::MonsterCap,
+                monster_caps::{CapSource, Limit, MonsterCap},
             },
         },
     },
-    lazy_regex::regex,
+    lazy_regex::{Regex, regex},
     std::{collections::BTreeMap, path::Path, sync::LazyLock},
     types::{
-        AbilityId, AttackRole, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode, Trigger,
+        AbilityId, AttackRole, Attrs, ComboElement, CtxVar, DamageType, Key, MapMode, TargetGroup,
+        Trigger,
     },
     wiki::{
         JsonRead,
@@ -409,10 +410,7 @@ impl ChampionGenerator {
                 });
 
             for change in changes {
-                if change
-                    .subject()
-                    .is_some_and(|part| part.eq_ignore_ascii_case(subject))
-                {
+                if change.is_of(subject) {
                     bullets.push((single_mode(&module.maps, subject)?, change));
                 }
             }
@@ -661,6 +659,56 @@ impl ChampionGenerator {
         Ok(self)
     }
 
+    /// Limits `id` by the maximum against monsters, or the [`Limit::minimum`], that the
+    /// wiki gives to `limit.part` of its key, or of `limit.key`. Fails unless there is
+    /// exactly one, or the same one on many pages
+    pub fn limit(&mut self, id: AbilityId, limit: Limit) -> MayFail<&mut Self> {
+        let Limit {
+            part,
+            bound,
+            key,
+            only_health,
+            times,
+            heading,
+        } = limit;
+
+        let error = |problem: String| format!("[{}] {id:?}: {problem}", self.champion_id());
+        let key = key.unwrap_or(id.as_key());
+        let mut caps = MonsterCap::extract(&self.model)
+            .into_iter()
+            .filter(|cap| {
+                let described = match (heading, &cap.source) {
+                    (None, _) => true,
+                    (Some(heading), CapSource::Description(source)) => heading == source,
+                    (Some(_), CapSource::Effect) => false,
+                };
+
+                described && cap.key == Some(key) && cap.part == part && cap.bound == bound
+            })
+            .map(|cap| cap.value())
+            .collect::<MayFail<Vec<_>>>()?;
+
+        caps.dedup();
+
+        let [(targets, cap)] = <[_; 1]>::try_from(caps).map_err(|caps| {
+            error(format!(
+                "expected one {part:?} {bound:?} limit of {key:?}, found {}",
+                caps.len()
+            ))
+        })?;
+
+        let cap = cap.times(times);
+        let damage = self.damage(id)?;
+        let damage = match only_health {
+            true => damage
+                .edit_health(&|health| bound.limit(health, targets, cap.clone()))
+                .ok_or_else(|| error("no single term of the target's health to limit".into()))?,
+            false => bound.limit(damage, targets, cap),
+        };
+
+        Ok(self.set(id, damage))
+    }
+
     pub fn comment(&mut self, id: AbilityId, comment: &str) -> &mut Self {
         self.damage_mut(id).comment = comment.to_string();
         self
@@ -682,6 +730,14 @@ impl ChampionGenerator {
     /// strike multiplies the whole attack
     pub fn basic_attack(&mut self, damage: Formula) -> &mut Self {
         self.inner.basic_attack = Some(damage.rust());
+        self
+    }
+
+    /// The ability `id` deals no damage, but grants `attack_damage` for a while, as
+    /// Vayne's Final Hour. A combo may list it to raise the attack damage of the steps
+    /// after it. It has no column: the game already shows the current attack damage
+    pub fn attack_damage_buff(&mut self, id: AbilityId, attack_damage: Formula) -> &mut Self {
+        self.inner.buffs.insert(id, attack_damage.rust());
         self
     }
 
@@ -733,13 +789,146 @@ impl ChampionGenerator {
         }
     }
 
+    /// The factor that the descriptions of `key` give the damage against `targets`, named
+    /// as in them: 1.6 for the `monsters` of "deals 160% damage against monsters", and 1
+    /// against the rest. Fails unless they give exactly one
+    pub fn ratio_against(&self, key: Key, targets: &str) -> MayFail<Formula> {
+        const VALUE: &str = r"([\d.]+)(\*100)?%";
+
+        let share = |text: &str, pattern: &str| {
+            Regex::new(pattern).map(|pattern| {
+                pattern
+                    .captures(text)
+                    // The share that a heal takes from the damage is not one of it
+                    .filter(|found| !text[..found.get(0).map_or(0, |m| m.start())].contains("heal"))
+                    .and_then(|found| Some((found[1].parse::<f64>().ok()?, found.get(2).is_some())))
+                    .map(|(value, is_ratio)| match is_ratio {
+                        true => value,
+                        false => value / 100.0,
+                    })
+            })
+        };
+
+        let words = Self::target_words(targets);
+
+        self.value_against(key, targets, Formula::Const(1.0), |sentence| {
+            // "reduced by 50%", unlike "reduced to 50%"
+            let reduced = format!(r"reduced by {VALUE} (?:to|against) {words}\b");
+
+            if let Some(reduction) = share(sentence, &reduced)? {
+                return Ok(Some(1.0 - reduction));
+            }
+
+            for pattern in [
+                format!(r"{VALUE}(?: damage)?(?: per tick)? (?:to|against) {words}\b"),
+                format!(r"(?:^|: )against {words}, [^.]*?deals? {VALUE} damage"),
+                format!(r"(?:^|: ){words} take {VALUE} damage"),
+            ] {
+                if let Some(ratio) = share(sentence, &pattern)? {
+                    return Ok(Some(ratio));
+                }
+            }
+
+            Ok(None)
+        })
+    }
+
+    /// The flat damage that the descriptions of `key` add against `targets`, named as in
+    /// [`Self::ratio_against`]: 70 for "70 bonus physical damage to monsters", and 0
+    /// against the rest. Fails unless they give exactly one number
+    pub fn bonus_against(&self, key: Key, targets: &str) -> MayFail<Formula> {
+        const VALUE: &str = r"([\d.]+) (?:additional )?bonus (?:physical|magic|true) damage";
+
+        let words = Self::target_words(targets);
+
+        self.value_against(key, targets, Formula::Const(0.0), |sentence| {
+            for pattern in [
+                format!(r"{VALUE} (?:to|against) {words}\b"),
+                format!(r"(?:^|: )against {words}, [^.]*?deals? {VALUE}"),
+            ] {
+                if let Some(found) = Regex::new(&pattern)?.captures(sentence) {
+                    // Not the end of a range, as "125 to 250 bonus physical damage"
+                    let before = &sentence[..found.get(1).map_or(0, |m| m.start())];
+
+                    return Ok(match before.ends_with(" to ") {
+                        true => None,
+                        false => found[1].parse::<f64>().ok(),
+                    });
+                }
+            }
+
+            Ok(None)
+        })
+    }
+
+    /// Pattern of the targets named `targets`, which the wiki also writes in singular, as
+    /// "against minion and monster"
+    fn target_words(targets: &str) -> String {
+        targets
+            .replace("minions", "minions?")
+            .replace("monsters", "monsters?")
+    }
+
+    /// The only value that `read` finds in the lowercase sentences of `key` about damage,
+    /// against the targets named `targets`, else `other`
+    fn value_against(
+        &self,
+        key: Key,
+        targets: &str,
+        other: Formula,
+        read: impl Fn(&str) -> MayFail<Option<f64>>,
+    ) -> MayFail<Formula> {
+        let error = |problem: &str| format!("[{}] {key:?}: {problem}", self.champion_id());
+
+        let group = match targets {
+            "monsters" => TargetGroup::Monsters,
+            "minions" => TargetGroup::Minions,
+            "epic monsters" => TargetGroup::EpicMonsters,
+            "non-epic monsters" => TargetGroup::NonEpicMonsters,
+            "non-champions" | "minions and monsters" => TargetGroup::NonChampions,
+            "minions and non-epic monsters" => TargetGroup::MinionsAndNonEpics,
+            _ => return Err(error(&format!("unknown targets {targets:?}")).into()),
+        };
+
+        let mut values = Vec::new();
+
+        for text in self
+            .model
+            .abilities
+            .get(&key)
+            .into_iter()
+            .flatten()
+            .flat_map(|page| page.descriptions.values())
+        {
+            let text = text.replace("<br>", "\n").to_lowercase();
+
+            for sentence in regex!(r"\.\s+|\n").split(&text) {
+                if sentence.contains("damage")
+                    && let Some(value) = read(sentence.trim())?
+                    && !values.contains(&value)
+                {
+                    values.push(value);
+                }
+            }
+        }
+
+        match values[..] {
+            [value] => Ok(Formula::Const(value).against(group, other)),
+            _ => Err(error(&format!(
+                "expected one value against {targets}, found {values:?}"
+            ))
+            .into()),
+        }
+    }
+
     /// The basic attacks the description under `heading` of `key` empowers, written
-    /// "next 3 basic attacks" or "next three basic attacks", as Shen's Q
+    /// "next 3 basic attacks" or "next three basic attacks", as Shen's Q. The wiki may
+    /// link them, as in "next 3 [[basic attack]]s"
     pub fn empowered_attacks(&self, key: Key, heading: &str) -> MayFail<u8> {
         const WORDS: [&str; 5] = ["one", "two", "three", "four", "five"];
 
         let text = self.description(key, heading)?;
-        let count = regex!(r"next (\w+) basic attacks")
+        let count = regex!(r"next (\w+) (?:\[\[)?basic attack")
             .captures(text)
             .and_then(|captures| {
                 let count = &captures[1];
@@ -786,12 +975,14 @@ impl ChampionGenerator {
         self.inner.exception(name)
     }
 
-    /// Adds `combos`, Every ability of a combo must have been taken before
+    /// Adds `combos`. Every ability of a combo must have been taken before, or be an
+    /// [`Self::attack_damage_buff`]
     pub fn combos<const N: usize>(&mut self, combos: [&[ComboElement]; N]) -> MayFail<&mut Self> {
         for combo in combos {
             for element in combo {
                 if let ComboElement::Ability(id) = element
                     && !self.damages.contains_key(id)
+                    && !self.inner.buffs.contains_key(id)
                 {
                     let champion_id = self.champion_id();
                     return Err(format!("[{champion_id}] combo of {id:?}, never taken").into());

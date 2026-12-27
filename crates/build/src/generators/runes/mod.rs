@@ -17,6 +17,7 @@ crate::decl_runes!(
     GraspOfTheUndying,
     HailOfBlades,
     LastStand,
+    LegendAlacrity,
     LethalTempo,
     Predator,
     PressTheAttack,

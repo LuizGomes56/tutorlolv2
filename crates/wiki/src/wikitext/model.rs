@@ -10,7 +10,7 @@ use {
         fmt,
         ops::{Add, Div, Mul, Neg, Sub},
     },
-    types::{Attrs, CtxVar, DamageType, Key, MapMode},
+    types::{Attrs, CtxVar, DamageType, Key, MapMode, TargetGroup, TargetKind},
 };
 
 /// Abilities of a champion, by key. The `Vec` is ordered by the page files
@@ -122,6 +122,21 @@ pub enum Formula {
     Pow(Box<Formula>, u8),
     /// The greater of both, as a damage with a minimum: `(a).max(b)`
     Max(Box<Formula>, Box<Formula>),
+    /// `value`, at most `cap` against `targets`, as "capped at 100 against
+    /// monsters": `(value).min(ctx.monster_cap(cap))`
+    Capped {
+        value: Box<Formula>,
+        targets: TargetGroup,
+        cap: Box<Formula>,
+    },
+    /// `value` against `targets`, and `other` against the rest:
+    /// `ctx.against_monsters(value, other)`. A multiplier when `other` is 1, as "deals
+    /// 160% damage against monsters", and a flat bonus when it is 0
+    Against {
+        targets: TargetGroup,
+        value: Box<Formula>,
+        other: Box<Formula>,
+    },
     /// Expression kept as written, from a `f![...]` override
     Raw(String),
     /// A value that game modes change: `default` everywhere else, and each arm's
@@ -132,11 +147,12 @@ pub enum Formula {
     },
 }
 
-/// Values of the variables a [`Formula`] is evaluated with, and the map
+/// Values of the variables a [`Formula`] is evaluated with, the map and the target
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sample {
     pub vars: BTreeMap<CtxVar, f64>,
     pub map: MapMode,
+    pub target_kind: TargetKind,
 }
 
 /// An exclusive slice of level samples sharing one constant or growth rule.
@@ -147,17 +163,26 @@ struct LevelRun {
 }
 
 impl Sample {
-    /// Sample with `vars`, on the default map
+    /// Sample with `vars`, on the default map and against a champion
     pub fn new(vars: impl IntoIterator<Item = (CtxVar, f64)>) -> Self {
         Self {
             vars: vars.into_iter().collect(),
             map: MapMode::Default,
+            target_kind: TargetKind::Champion,
         }
     }
 
     /// The same sample on `map`
     pub fn on(self, map: MapMode) -> Self {
         Self { map, ..self }
+    }
+
+    /// The same sample against `target_kind`
+    pub fn against(self, target_kind: TargetKind) -> Self {
+        Self {
+            target_kind,
+            ..self
+        }
     }
 
     /// Value of `var`, or 0 if the sample does not have it
@@ -216,6 +241,35 @@ impl Formula {
                     .collect(),
             },
             other => f(other),
+        }
+    }
+
+    /// The formula with its tables by level kept at their last value on the levels after
+    /// it, as Senna's "1% * level, capped at level 10". Without it they keep growing
+    pub fn stop_at_last_level(self) -> Formula {
+        let stop = |terms: Vec<Formula>| terms.into_iter().map(Self::stop_at_last_level).collect();
+
+        match self {
+            Formula::Table {
+                var: CtxVar::Level,
+                mut keys,
+                mut values,
+            } => {
+                // One more level with the same value ends the growth
+                if let (Some(&key), Some(&value)) = (keys.last(), values.last()) {
+                    keys.push(key + 1);
+                    values.push(value);
+                }
+
+                Formula::Table {
+                    var: CtxVar::Level,
+                    keys,
+                    values,
+                }
+            }
+            Formula::Sum(terms) => Formula::Sum(stop(terms)),
+            Formula::Product(factors) => Formula::Product(stop(factors)),
+            other => other,
         }
     }
 
@@ -405,6 +459,22 @@ impl Formula {
             Formula::Neg(value) => -value.eval(sample)?,
             Formula::Pow(base, power) => base.eval(sample)?.powi(i32::from(*power)),
             Formula::Max(lhs, rhs) => lhs.eval(sample)?.max(rhs.eval(sample)?),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => match targets.contains(sample.target_kind) {
+                true => value.eval(sample)?.min(cap.eval(sample)?),
+                false => value.eval(sample)?,
+            },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => match targets.contains(sample.target_kind) {
+                true => value.eval(sample)?,
+                false => other.eval(sample)?,
+            },
             Formula::Raw(_) => return None,
             Formula::ByMap { default, maps } => maps
                 .iter()
@@ -684,14 +754,133 @@ impl Formula {
         f.write_str(" }")
     }
 
-    /// Whether the formula displays without parentheses around it
     /// The greater of `self` and `other`, see [`Formula::Max`]
     pub fn max(self, other: Formula) -> Formula {
         Formula::Max(Box::new(self), Box::new(other))
     }
 
+    /// `self`, at most `cap` against `targets`, see [`Formula::Capped`]
+    pub fn capped(self, targets: TargetGroup, cap: Formula) -> Formula {
+        Formula::Capped {
+            value: Box::new(self),
+            targets,
+            cap: Box::new(cap),
+        }
+    }
+
+    /// `self` against `targets`, else `other`, see [`Formula::Against`]
+    pub fn against(self, targets: TargetGroup, other: Formula) -> Formula {
+        Formula::Against {
+            targets,
+            value: Box::new(self),
+            other: Box::new(other),
+        }
+    }
+
+    /// `self` against a target below `percent` of its maximum health, else nothing, as
+    /// the attacks of Ekko "against enemies below 30% of their maximum health"
+    pub fn below_health(self, percent: f64) -> Formula {
+        let missing = Formula::Var(CtxVar::EnemyMissingHealthFlat);
+        let maximum = Formula::Var(CtxVar::EnemyMaxHealth);
+
+        let is_below = Formula::NumericTable {
+            axis: Box::new(Formula::Const(100.0) * (missing / maximum)),
+            keys: vec![0.0, 100.0 - percent],
+            values: vec![0.0, 1.0],
+            interpolated: false,
+        };
+
+        is_below * self
+    }
+
+    /// [`Self::capped`], limiting only the damage that scales with the target's health,
+    /// see [`Self::edit_health`]
+    pub fn capped_health(self, targets: TargetGroup, cap: Formula) -> Option<Formula> {
+        self.edit_health(&|health| health.capped(targets, cap.clone()))
+    }
+
+    /// Changes only the damage that scales with the target's health, as the 7% in
+    /// `20 + 7% of their maximum health`. The factors of the whole damage, as in
+    /// `1.5 * (20 + 7% …)`, multiply it before `f`. `None` unless exactly one term
+    /// scales with it
+    pub fn edit_health(self, f: &impl Fn(Formula) -> Formula) -> Option<Formula> {
+        if self.is_health() {
+            return Some(f(self));
+        }
+
+        match self {
+            Formula::ByMap { default, maps } => Some(Formula::ByMap {
+                default: Box::new(default.edit_health(f)?),
+                maps: maps
+                    .into_iter()
+                    .map(|(mode, value)| Some((mode, value.edit_health(f)?)))
+                    .collect::<Option<_>>()?,
+            }),
+            Formula::Sum(mut terms) => {
+                let mut scaling = terms.iter_mut().filter(|term| term.reads_enemy_health());
+                let (Some(term), None) = (scaling.next(), scaling.next()) else {
+                    return None;
+                };
+
+                *term = term.clone().edit_health(f)?;
+                Some(Formula::Sum(terms))
+            }
+            // The damage with its health, multiplied by the other factors
+            Formula::Product(mut factors) => {
+                let mut scaling = (0..factors.len()).filter(|&i| factors[i].reads_enemy_health());
+                let (Some(i), None) = (scaling.next(), scaling.next()) else {
+                    return None;
+                };
+                let Formula::Sum(terms) = factors.remove(i) else {
+                    return None;
+                };
+                let (health, rest) = terms
+                    .into_iter()
+                    .partition::<Vec<_>, _>(Formula::reads_enemy_health);
+                let [health] = <[_; 1]>::try_from(health).ok()?;
+                let factors = Formula::Product(factors);
+                let health = (health * factors.clone()).edit_health(f)?;
+
+                Some(match rest.is_empty() {
+                    true => health,
+                    false => Formula::Sum(rest) * factors + health,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the value is only the health of the target, with its ratios and limits
+    fn is_health(&self) -> bool {
+        match self {
+            Formula::Var(_) => self.reads_enemy_health(),
+            Formula::Product(factors) => {
+                let mut scaling = factors.iter().filter(|factor| factor.reads_enemy_health());
+                matches!((scaling.next(), scaling.next()), (Some(health), None) if health.is_health())
+            }
+            Formula::Max(value, _) | Formula::Capped { value, .. } => value.is_health(),
+            _ => false,
+        }
+    }
+
+    /// Whether the value depends on the health of the target. `Raw` is never read
+    fn reads_enemy_health(&self) -> bool {
+        [
+            CtxVar::EnemyBonusHealth,
+            CtxVar::EnemyCurrentHealth,
+            CtxVar::EnemyMaxHealth,
+            CtxVar::EnemyMissingHealthFlat,
+        ]
+        .into_iter()
+        .any(|var| self.replace_var(var, &Formula::Const(0.0)) != *self)
+    }
+
+    /// Whether the formula displays without parentheses around it
     fn is_atom(&self) -> bool {
-        matches!(self, Formula::Const(_) | Formula::Var(_))
+        matches!(
+            self,
+            Formula::Const(_) | Formula::Var(_) | Formula::Against { .. }
+        )
     }
 
     /// The formula written as the generated code evaluates it: as [`fmt::Display`],
@@ -735,6 +924,24 @@ impl Formula {
             Formula::Neg(value) => Formula::Neg(on(value)),
             Formula::Pow(base, power) => Formula::Pow(on(base), *power),
             Formula::Max(lhs, rhs) => Formula::Max(on(lhs), on(rhs)),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => Formula::Capped {
+                value: on(value),
+                targets: *targets,
+                cap: on(cap),
+            },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => Formula::Against {
+                targets: *targets,
+                value: on(value),
+                other: on(other),
+            },
             other => other.clone(),
         }
     }
@@ -790,6 +997,24 @@ impl Formula {
             Formula::Neg(value) => Formula::Neg(go(value)),
             Formula::Pow(base, power) => Formula::Pow(go(base), *power),
             Formula::Max(lhs, rhs) => Formula::Max(go(lhs), go(rhs)),
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => Formula::Capped {
+                value: go(value),
+                targets: *targets,
+                cap: go(cap),
+            },
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => Formula::Against {
+                targets: *targets,
+                value: go(value),
+                other: go(other),
+            },
             Formula::ByMap { default, maps } => Formula::ByMap {
                 default: go(default),
                 maps: maps
@@ -811,8 +1036,17 @@ impl Formula {
             | Formula::NumericTable { values, .. } => values.iter().all(|value| *value == 0.0),
             Formula::Sum(terms) => terms.iter().all(Formula::is_zero),
             Formula::Product(factors) => factors.iter().any(Formula::is_zero),
-            Formula::Div(lhs, _) | Formula::Neg(lhs) | Formula::Pow(lhs, _) => lhs.is_zero(),
-            Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => lhs.is_zero() && rhs.is_zero(),
+            Formula::Div(value, _)
+            | Formula::Neg(value)
+            | Formula::Pow(value, _)
+            | Formula::Capped { value, .. } => value.is_zero(),
+            Formula::Sub(lhs, rhs)
+            | Formula::Max(lhs, rhs)
+            | Formula::Against {
+                value: lhs,
+                other: rhs,
+                ..
+            } => lhs.is_zero() && rhs.is_zero(),
             Formula::ByMap { default, maps } => {
                 default.is_zero() && maps.iter().all(|(_, value)| value.is_zero())
             }
@@ -840,7 +1074,19 @@ impl Formula {
             Formula::Sum(formulas) | Formula::Product(formulas) => {
                 formulas.iter().for_each(|f| f.collect_modes(modes))
             }
-            Formula::Div(lhs, rhs) | Formula::Sub(lhs, rhs) | Formula::Max(lhs, rhs) => {
+            Formula::Div(lhs, rhs)
+            | Formula::Sub(lhs, rhs)
+            | Formula::Max(lhs, rhs)
+            | Formula::Capped {
+                value: lhs,
+                cap: rhs,
+                ..
+            }
+            | Formula::Against {
+                value: lhs,
+                other: rhs,
+                ..
+            } => {
                 lhs.collect_modes(modes);
                 rhs.collect_modes(modes);
             }
@@ -1027,6 +1273,28 @@ impl Formula {
                 lhs.write(f, syntax)?;
                 f.write_str(").max(")?;
                 rhs.write(f, syntax)?;
+                f.write_str(")")
+            }
+            Formula::Capped {
+                value,
+                targets,
+                cap,
+            } => {
+                f.write_str("(")?;
+                value.write(f, syntax)?;
+                write!(f, ").min(ctx.{}(", targets.cap_method())?;
+                cap.write(f, syntax)?;
+                f.write_str("))")
+            }
+            Formula::Against {
+                targets,
+                value,
+                other,
+            } => {
+                write!(f, "ctx.{}(", targets.against_method())?;
+                value.write(f, syntax)?;
+                f.write_str(", ")?;
+                other.write(f, syntax)?;
                 f.write_str(")")
             }
             Formula::Raw(text) => write!(f, "({text})"),

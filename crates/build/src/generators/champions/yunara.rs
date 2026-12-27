@@ -2,6 +2,15 @@ use super::*;
 
 impl Generator for Yunara {
     fn generate(&mut self) -> MayFail {
+        // A percentage by level
+        let minions = self
+            .value_nth("Active", 0, Key::W)?
+            .times(0.01)
+            .against(Minions, Formula::Const(1.0));
+
+        let reduced = |w| f![w * minions];
+        let arc_of_ruin = self.value_nth("Active", 1, Key::W)?;
+
         // The spread attacks apply on-hit effects at a reduced effectiveness, see
         // `ChampionId::onhits`
         let [spread_onhit] = self
@@ -26,8 +35,14 @@ impl Generator for Yunara {
                 "[[File: Yunara Arc of Ruin.png|20px|border|link=]] Arc of Ruin Base Damage",
                 R(Void),
             )?
+            // Whose ratios are only in the description of the ability
+            .set(R(Void), arc_of_ruin)
+            .comment(R(Void), "Arc of Ruin")
             .damage_type(Q(Void), Magic)
             .damage_type(R(Void), Magic)
+            .edit(W(Void), reduced)
+            .edit(W(_1), reduced)
+            .edit(W(_2), reduced)
             .combos([
                 &[
                     Ability(W(Void)),

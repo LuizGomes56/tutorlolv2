@@ -54,7 +54,15 @@ impl Generator for Heimerdinger {
         .edit(W(_1Min), |w| w.on(MapMode::Default));
 
         let initial = self.damage(W(Min))?;
-        let subsequent = self.value("Subsequent Rocket Magic Damage", Key::W)?;
+        let subsequent = self
+            .value("Subsequent Rocket Minion Damage", Key::W)?
+            .against(
+                Minions,
+                self.value("Subsequent Rocket Magic Damage", Key::W)?,
+            );
+
+        // Of the empowered rockets, after the total of the basic ones
+        let swarm_minions = self.value_nth("Combined Total Minion Damage", 1, Key::W)?;
 
         // The initial rocket and the subsequent ones of its wave
         let [rockets] = self
@@ -108,6 +116,7 @@ impl Generator for Heimerdinger {
                 &[Ability(E(Void)), Ability(Q(Void)), Ability(W(Max)), Attack],
                 &[Ability(E(Void)), Ability(W(Max)), Ability(Q(Void)), Attack],
             ])?
+            .edit(W(_1Max), |w| swarm_minions.clone().against(Minions, w))
             .end()
     }
 }

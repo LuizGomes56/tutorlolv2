@@ -6,6 +6,9 @@ impl Generator for Kaisa {
             r"releases a swarm of (\d+) missiles.*?take ([\d.]+)\*100% damage from missiles beyond their first"
         ))?;
 
+        // Minions take the full damage of every missile
+        let next = Formula::Const(1.0).against(Minions, Formula::Const(subsequent));
+
         let [evolved] = self
             .description(Key::Q, "Evolution")?
             .capture(regex!(r"instead fires (\d+) missiles"))?;
@@ -36,15 +39,17 @@ impl Generator for Kaisa {
             // All missiles, and the evolved ones, on one target: the first one deals
             // full damage, the next ones a share of it
             .derive(Q(Max), Q(Min), |q| {
-                q.scale(1.0 + (missiles - 1.0) * subsequent)
+                f![q * (1 + (missiles - 1) * next)]
             })?
             .comment(Q(Max), "Total Single-Target Damage")
             .derive(Q(_1), Q(Min), |q| {
-                q.scale(1.0 + (evolved - 1.0) * subsequent)
+                f![q * (1 + (evolved - 1) * next)]
             })?
             .comment(Q(_1), "Total Evolved Single-Target Damage")
             .take("Magic Damage", W(Void))?
             .trigger(P(Void), Trigger::EveryHit)
+            .limit(P(_1), Limit::damage(CapPart::HealthRatio))?
+            .trigger(P(_1), Trigger::NthHit(5))
             .combos([
                 &[Ability(W(Void)), Ability(Q(Max)), Attack, Attack, Attack],
                 &[

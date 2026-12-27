@@ -48,12 +48,16 @@ pub struct Champion {
     /// champion uses `crate::libgen::basic_attack`
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_attack: Option<String>,
+    /// Rust source of the attack damage that each ability grants for a while, for the
+    /// abilities that deal no damage. Only combos read it, so they have no column
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub buffs: BTreeMap<AbilityId, String>,
     #[serde(default, skip_serializing_if = "Constants::is_empty")]
     pub constants: Constants,
     /// Codec source written from the same structured tree as each damage.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub docs: BTreeMap<AbilityId, String>,
-    /// Damage caps against monsters, read from the wiki but not applied yet
+    /// Damage caps against monsters, read from the wiki. The generator applies them
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub monster_caps: Vec<super::monster_caps::MonsterCap>,
 }
@@ -140,6 +144,7 @@ impl TryFrom<WikiChampion> for Champion {
             champion_id: data.champion_id.clone(),
             abilities: Default::default(),
             basic_attack: Default::default(),
+            buffs: Default::default(),
             merge: Default::default(),
             combo: Default::default(),
             constants: Default::default(),

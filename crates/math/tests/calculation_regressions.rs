@@ -59,7 +59,7 @@ fn purchase_and_context_helpers_are_const_callable() {
         steelcaps: false,
         rocksolid: false,
         randuin: false,
-        accept_negatives: false,
+        target_kind: types::TargetKind::Champion,
     };
     const SELF_CTX: math::Ctx = PURCHASE.ctx(&ENEMY, GameMap::SummonersRift);
     const ENEMY_CTX: math::Ctx = ENEMY.ctx(&PURCHASE, GameMap::SummonersRift);
@@ -83,7 +83,7 @@ fn inferred_stats(champion_id: ChampionId, level: u8, stacks: u32, items: &[Item
         },
         ..Default::default()
     }
-    .full_state(ResistShred::new(&PlayerStats::default()), false)
+    .full_state(ResistShred::new(&PlayerStats::default()))
     .current_stats
 }
 
@@ -172,16 +172,14 @@ fn supplied_enemy_stats_skip_inference_in_const_context() {
         earth_dragons: 3,
         level: NonZeroU8::MIN,
         game_map: GameMap::Unknown,
+        target_kind: types::TargetKind::Champion,
     }
-    .full_state(
-        ResistShred {
-            armor_penetration_flat: 10.0,
-            armor_penetration_percent: 25.0,
-            magic_penetration_flat: 5.0,
-            magic_penetration_percent: 50.0,
-        },
-        false,
-    );
+    .full_state(ResistShred {
+        armor_penetration_flat: 10.0,
+        armor_penetration_percent: 25.0,
+        magic_penetration_flat: 5.0,
+        magic_penetration_percent: 50.0,
+    });
     assert_eq!(FULL.current_stats, SUPPLIED);
     assert_eq!(FULL.current_stats.missing_health_ratio(), 0.25);
     assert_eq!(
@@ -226,12 +224,12 @@ fn supplied_and_inferred_enemies_keep_defensive_effects_and_item_flags() {
             ..Default::default()
         };
         let shred = ResistShred::default();
-        let inferred = enemy.full_state(shred, false);
+        let inferred = enemy.full_state(shred);
         let supplied = EnemyState {
             current_stats: Some(inferred.current_stats),
             ..enemy
         }
-        .full_state(shred, false);
+        .full_state(shred);
         for state in [inferred, supplied] {
             close(state.modifiers.magic_mod, 0.9);
             assert_eq!(
@@ -325,6 +323,7 @@ fn game<'a>(
             ..Default::default()
         },
         enemy_players: enemies,
+        monsters: true,
         ..Default::default()
     }
 }
@@ -509,8 +508,9 @@ fn level_255_with_waterwalking_does_not_overflow() {
     assert!(out.current_player.current_stats.attack_damage.is_finite());
 }
 
+/// The purchase counts with its stats, but its stacks are unknown in a live game
 #[test]
-fn simulated_purchase_applies_ability_modifiers() {
+fn simulated_purchase_does_not_assume_stacks() {
     let input = live_game();
     let out = simulate(&input);
     let sim = out.siml_damages(0, sim_index(ItemId::SpearOfShojin));
@@ -527,12 +527,8 @@ fn simulated_purchase_applies_ability_modifiers() {
         &mut without_buff,
     );
 
-    assert!(
-        sim.abilities
-            .iter()
-            .zip(&without_buff)
-            .any(|(actual, plain)| actual > plain)
-    );
+    assert!(without_buff.iter().any(|&damage| damage > 0));
+    assert_eq!(*sim.abilities, *without_buff);
 }
 
 #[test]
@@ -780,7 +776,7 @@ fn coup_de_grace_and_cut_down_depend_on_enemy_health() {
             }),
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
     };
 
     const BOTH: &[RuneId] = &[RuneId::CoupDeGrace, RuneId::CutDown];
@@ -817,7 +813,7 @@ fn shadowflame_only_applies_below_its_health_threshold() {
             }),
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
     };
 
     for (health_ratio, expected) in [(0.2, 1.2), (0.39, 1.2), (0.4, 1.0), (1.0, 1.0)] {
@@ -831,8 +827,7 @@ fn shadowflame_only_applies_below_its_health_threshold() {
 #[test]
 fn health_dependent_runes_no_longer_buff_every_target() {
     let mut modifiers = Modifiers::default();
-    modifiers.apply_loadout(
-        &[],
+    modifiers.apply_runes(
         &[RuneId::CoupDeGrace, RuneId::CutDown],
         &PlayerStats::default(),
     );
@@ -948,16 +943,10 @@ fn warmogs_vitality_amplifies_health_converted_by_awe() {
 #[test]
 fn inferred_warmogs_vitality_amplifies_health_converted_by_awe() {
     let enemy = |items: &[ItemId]| {
-        let exceptions = items
-            .iter()
-            .map(|&item_id| ValueException::pack_item_id(item_id, 0))
-            .collect::<Vec<_>>();
-
         EnemyState {
             champion_id: ChampionId::Garen,
             level: NonZeroU8::new(18).unwrap(),
             items,
-            item_exceptions: &exceptions,
             base_stats: SimpleStats {
                 armor: 100.0,
                 magic_resist: 100.0,
@@ -965,7 +954,7 @@ fn inferred_warmogs_vitality_amplifies_health_converted_by_awe() {
             },
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
         .current_stats
         .max_health
     };
@@ -1009,27 +998,70 @@ fn inferred_dragonheart_multiplies_health_after_warmogs_vitality() {
             },
             ..Default::default()
         }
-        .full_state(ResistShred::new(&PlayerStats::default()), false)
+        .full_state(ResistShred::new(&PlayerStats::default()))
         .current_stats
     };
 
-    let warmogs = ValueException::pack_item_id(ItemId::WarmogsArmor, 0);
+    // 25% from Demon King's Crown applies to Warmog's bonus too
+    close(
+        enemy(&[ValueException::pack_item_id(ItemId::DemonKingsCrown, 25)]).max_health,
+        (1000.0 + 1000.0 * 1.12) * 1.25,
+    );
+}
 
-    // In either order, 25% from Demon King's Crown applies to Warmog's bonus too
-    for exceptions in [
-        [
-            ValueException::pack_item_id(ItemId::DemonKingsCrown, 25),
-            warmogs,
-        ],
-        [
-            warmogs,
-            ValueException::pack_item_id(ItemId::DemonKingsCrown, 25),
-        ],
+/// Enemies infer the health passives of their items as the player does, from
+/// the items alone: a live game has no exceptions
+#[test]
+fn enemies_infer_the_health_passives_of_their_items() {
+    for item in [
+        ItemId::WarmogsArmor,
+        ItemId::Fimbulwinter,
+        ItemId::WintersApproach,
     ] {
+        let items = [item];
+        let enemies = [InputMinData {
+            items: &items,
+            level: NonZeroU8::new(18).unwrap(),
+            champion_id: ChampionId::Ahri,
+            ..Default::default()
+        }];
+        let mut input = game(&items, &[], &enemies);
+        input.active_player.data.champion_id = ChampionId::Ahri;
+        input.active_player.data.level = NonZeroU8::new(18).unwrap();
+
+        let output = calculator(input);
+
         close(
-            enemy(&exceptions).max_health,
-            (1000.0 + 1000.0 * 1.12) * 1.25,
+            output.enemies[0].current_stats.max_health,
+            output.current_player.current_stats.max_health,
         );
+    }
+}
+
+/// 3% bonus attack speed when owned, and 1.5% for each of up to 10 stacks
+#[test]
+fn legend_alacrity_grants_attack_speed_by_stacks() {
+    let runes = [RuneId::LegendAlacrity];
+    let attack_speed = |runes: &[RuneId], exceptions: &[ValueException]| {
+        let mut input = game(&[], runes, &[]);
+        input.active_player.rune_exceptions = exceptions;
+        calculator(input).current_player.current_stats.attack_speed
+    };
+
+    let without = attack_speed(&[], &[]);
+    let ratio = game(&[], &[], &[])
+        .active_player
+        .data
+        .champion_id
+        .stats()
+        .attack_speed_ratio;
+
+    close(attack_speed(&runes, &[]) - without, ratio * 0.03);
+
+    for (stacks, percent) in [(0, 0.03), (4, 0.09), (10, 0.18), (50, 0.18)] {
+        let exceptions = [ValueException::pack_rune_id(RuneId::LegendAlacrity, stacks)];
+
+        close(attack_speed(&runes, &exceptions) - without, ratio * percent);
     }
 }
 
@@ -1219,7 +1251,7 @@ fn arena_changes_retribution_and_plating() {
 
     let plating = |map: GameMap| {
         math::Ctx {
-            flags: math::CtxFlags::target(true, false, false, false),
+            flags: math::CtxFlags::target(true, false, false, types::TargetKind::Champion),
             map: map.mode(),
             ..Default::default()
         }

@@ -19,7 +19,7 @@ use {
     },
     alloc::boxed::Box,
     core::num::NonZeroU8,
-    types::{AdaptiveType, AttackType, MapMode, StatName},
+    types::{AdaptiveType, AttackType, MapMode, StatName, TargetKind},
 };
 
 #[derive(Debug)]
@@ -65,7 +65,7 @@ impl InferStats<'_> {
         let mut adaptive_force = 0.0;
         let mut stat_modifiers = const { Modifiers::default() };
 
-        bonus_stats.get_item_bonus_stats(items, &mut stat_modifiers, &mut adaptive_force, game_map);
+        bonus_stats.get_item_bonus_stats(items, &mut adaptive_force, game_map);
 
         // Warmog's Vitality only scales the health granted by items, which also
         // includes the health that Awe converts from mana in the loop below
@@ -348,7 +348,7 @@ impl InferStats<'_> {
         stats.magic_resist *= earth;
         stats.armor *= earth;
         stats.crit_chance = stats.crit_chance.clamp(0.0, 100.0);
-        modifiers.apply_loadout(items, runes, &stats);
+        modifiers.apply_runes(runes, &stats);
         stats
     }
 }
@@ -361,7 +361,6 @@ impl PlayerStats {
     pub const fn get_item_bonus_stats(
         &mut self,
         items: &[ItemId],
-        modifiers: &mut Modifiers,
         adaptive_force: &mut f32,
         game_map: GameMap,
     ) {
@@ -409,8 +408,6 @@ impl PlayerStats {
                 self.max_health += items::elixir_of_iron::BONUS_HEALTH;
             }
 
-            modifiers.apply_item(item_id);
-
             i += 1;
         }
 
@@ -446,6 +443,10 @@ impl PlayerStats {
                 // Shards are never exceptions: a shard taken twice is listed twice
                 RuneId::AdaptiveForce => *adaptive_force += rules::shards::ADAPTIVE_FORCE,
                 RuneId::AttackSpeed => self.attack_speed += rules::shards::ATTACK_SPEED,
+                // Its stacks are an exception, see `Self::assign_rune_exceptions_on`
+                RuneId::LegendAlacrity => {
+                    self.attack_speed += runes::legend_alacrity::BASE_ATTACK_SPEED
+                }
                 RuneId::HealthScaling => {
                     self.max_health += rules::shards::HEALTH_SCALING_PER_LEVEL * level.get() as f32
                 }
@@ -500,6 +501,20 @@ impl PlayerStats {
                             items::bloodletters_curse::VILE_DECAY_MAGIC_REDUCTION_PER_STACK
                                 * stacks,
                         )
+                    }
+                    // The penetration is a condition, not stacks. Its resistances are
+                    // left out
+                    ItemId::Terminus if stacks != 0.0 => {
+                        let penetration = items::terminus::juxtaposition_max_penetration(mode);
+
+                        self.armor_penetration_percent = formulas::compose_percentage(
+                            self.armor_penetration_percent,
+                            penetration,
+                        );
+                        self.magic_penetration_percent = formulas::compose_percentage(
+                            self.magic_penetration_percent,
+                            penetration,
+                        );
                     }
                     ItemId::Hubris => {
                         use items::hubris::*;
@@ -557,6 +572,12 @@ impl PlayerStats {
                             } else {
                                 level.get() as usize - 1
                             }];
+                    }
+                    RuneId::LegendAlacrity => {
+                        use runes::legend_alacrity::*;
+
+                        self.attack_speed +=
+                            ATTACK_SPEED_PER_STACK * (stacks as f32).min(MAX_STACKS)
                     }
                     RuneId::Conqueror => {
                         use runes::conqueror::{
@@ -683,8 +704,9 @@ impl PlayerStats {
 
 /// Receives data about some custom game, containing the minimum information about the
 /// current player and the enemy players, returning a new struct containing the calculated
-/// damages against several entities. This function is generally safe to use, but it assumes
-/// that the received struct [`InputGame`] is valid. There's no undefined behavior checks.
+/// damages against every enemy, and against every monster if [`InputGame::monsters`]. This
+/// function is generally safe to use, but it assumes that the received struct [`InputGame`]
+/// is valid. There's no undefined behavior checks.
 pub fn calculator(game: InputGame<'_>) -> OutputGame {
     // A rejected combo is dropped, so the damages still come out. Without one
     // there is nothing to reject
@@ -694,7 +716,7 @@ pub fn calculator(game: InputGame<'_>) -> OutputGame {
 }
 
 /// Same as [`calculator`], and evaluates `combo` on every row of the table,
-/// monsters included, see [`crate::combo`]. The expanded steps are in
+/// those of the monsters included, see [`crate::combo`]. The expanded steps are in
 /// [`OutputGame::combo`] and each row's results in [`DamageTable::combo`]
 pub fn calculator_with_combo(
     game: InputGame<'_>,
@@ -723,6 +745,7 @@ pub fn calculator_with_combo(
         game_map,
         // The combo is the argument, which `calculator` takes from here
         combo: _,
+        monsters,
     } = game;
 
     let mut modifiers = const { Modifiers::default() };
@@ -732,7 +755,7 @@ pub fn calculator_with_combo(
 
     let champion_stats = match champion_raw_stats {
         Some(stats) => {
-            modifiers.apply_loadout(current_player_raw_items, current_player_raw_runes, &stats);
+            modifiers.apply_runes(current_player_raw_runes, &stats);
             stats
         }
         None => InferStats {
@@ -797,6 +820,13 @@ pub fn calculator_with_combo(
 
     let attack_type = current_player_champion_id.effective_attack_type(is_mega_gnar);
 
+    // They are not stats, so supplied ones don't include them
+    modifiers.apply_conditions(item_exceptions);
+
+    let mut champion_modifiers = modifiers;
+
+    champion_modifiers.apply_champion_conditions(item_exceptions, rune_exceptions, attack_type);
+
     // Everything up to this point was const-evaluable. The functions below require
     // heap allocation, therefore they're not constant qualified
 
@@ -819,11 +849,13 @@ pub fn calculator_with_combo(
         owned_runes: current_player_raw_runes,
         attack_type,
         level,
+        focused_will: ValueException::stacks_of(item_exceptions, ItemId::SpearOfShojin),
     };
 
     let combo = combo_source.expand(combo)?;
     let layout = DamageLayout::new(&eval_data, false).with_combo(combo.len());
-    let rows = L_MSTR + enemy_players.len();
+    // The enemies first, so that their rows are the same without the monsters
+    let rows = enemy_players.len() + if monsters { L_MSTR } else { 0 };
     let table_bytes = rows * layout.stride() * 4;
 
     if !combo.is_empty() && table_bytes > MAX_TABLE_BYTES {
@@ -859,22 +891,11 @@ pub fn calculator_with_combo(
         }
     };
 
-    damages.fill_monster_damages_with(
-        &self_state,
-        shred,
-        modifiers,
-        game_map,
-        Monster::level(
-            core::iter::once(level.get()).chain(enemy_players.iter().map(|e| e.level.get())),
-        ),
-        fill_row,
-    );
-
     let enemies = damages.calculator_enemies_with(
         enemy_players,
         &self_state,
         &eval_data,
-        modifiers,
+        champion_modifiers,
         shred,
         game.dragons.enemy_earth_dragons,
         EnemyMap {
@@ -885,6 +906,20 @@ pub fn calculator_with_combo(
         },
         |damages, r, ctx, _, state, modifiers| fill_row(damages, r, ctx, state, modifiers),
     );
+
+    if monsters {
+        damages.fill_monster_damages_with(
+            enemies.len(),
+            &self_state,
+            shred,
+            modifiers,
+            game_map,
+            Monster::level(
+                core::iter::once(level.get()).chain(enemy_players.iter().map(|e| e.level.get())),
+            ),
+            fill_row,
+        );
+    }
 
     Ok(OutputGame {
         current_player: OutputCurrentPlayer {
@@ -1001,8 +1036,9 @@ impl DamageTable {
                     item_exceptions: e_item_exceptions,
                     earth_dragons: enemy_earth_dragons,
                     game_map,
+                    target_kind: TargetKind::Champion,
                 }
-                .full_state(shred, false);
+                .full_state(shred);
 
                 let ctx = full_state.ctx(self_state, game_map);
                 let map_mod = champion_id.map_damage_modifier(&e_champion_id, game_map);
@@ -1024,12 +1060,13 @@ impl DamageTable {
                         global_mod: modifiers.damages.global_mod
                             * full_state.modifiers.global_mod
                             * full_state.rune_damage_modifier(runes)
+                            * full_state.giant_slayer_modifier(items)
                             * map_mod,
                     },
                     ..modifiers
                 };
 
-                fill_row(self, L_MSTR + e, ctx, eval_data, &full_state, modifiers);
+                fill_row(self, e, ctx, eval_data, &full_state, modifiers);
 
                 OutputEnemy {
                     current_stats: full_state.current_stats,

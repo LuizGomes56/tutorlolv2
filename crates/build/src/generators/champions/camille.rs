@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Camille {
     fn generate(&mut self) -> MayFail {
+        let non_epics = self.ratio_against(Key::W, "non-epic monsters")?;
+
         // A value written in a shape map changes can't read, by the position of its
         // numbers, as {{fd|3}}% of "3% per 100 bonus AD"
         let (mode, numbers) = self.map_numbers(Key::W, "Outer cone bonus AD ratio")?;
@@ -47,6 +49,10 @@ impl Generator for Camille {
             .map_ratio(W(Max), mode, &[EnemyMaxHealth, BonusAd], outer / 100.0)?
             .take("Physical Damage", E(Void))?
             .take("Bonus Magic Damage", R(Void))?
+            .edit(W(Min), |w| f![w * non_epics])
+            .edit(W(Max), |w| f![w * non_epics])
+            .limit(W(Max), Limit::health(CapPart::Bonus))?
+            .trigger(R(Void), Trigger::WhileActive)
             .combos([
                 &[
                     Ability(E(Void)),

@@ -8,6 +8,7 @@ use crate::{
 use lazy_regex::regex;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
+use types::TargetKind;
 
 pub const FULL_PATH: &str = "cache/wiki/monsters/full.json";
 
@@ -66,6 +67,7 @@ pub enum MonsterStat {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct MonsterData {
+    pub kind: TargetKind,
     pub health: MonsterStat,
     pub armor: MonsterStat,
     pub magic_resist: MonsterStat,
@@ -156,6 +158,12 @@ impl MonsterData {
                 Ok((
                     name.clone(),
                     Self {
+                        kind: match infobox.named("monstertype").map(Nodes::to_string) {
+                            Some(kind) if kind.contains("Epic") => TargetKind::EpicMonster,
+                            Some(_) => TargetKind::Monster,
+                            // Minions and the summoned Rift Herald
+                            None => TargetKind::Minion,
+                        },
                         health: stat("hp")?,
                         armor: stat("armor")?,
                         magic_resist: stat("magicresist")?,

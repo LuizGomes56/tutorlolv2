@@ -16,7 +16,7 @@ outputs hold ids as their names, as `"Lux"`, which `.id` gives back.
 
 The root also exports every module, as `model.OutputGame`, and the types of
 the plain objects that cross between JavaScript and Rust. An argument that
-takes an id also takes its class: `output.monster_view(Monster.of("Gromp"))`.
+takes an id also takes its class: `view.item(Item.of("LudensEcho"))`.
 
 ## Loading
 
@@ -35,12 +35,25 @@ runs everywhere can always call it.
 ```ts
 import { calculator, realtime } from "tutorlolv2-math";
 
-using game = new calculator.Calculator(input).with_combo(["Attack"]).calculate();
+using game = new calculator.Calculator(input)
+    .with_combo(["Attack"])
+    .with_monsters(true)
+    .calculate();
 using live = new realtime.RealtimeBuilder(frame)
     .with_combo([{ Ability: "Q" }])
+    .with_purchases(true)
     .with_consume_components(true)
     .eval();
 ```
+
+A result has only the damages against each enemy unless more is asked for, which
+takes longer and makes the result larger:
+
+- `with_monsters(true)` adds the monsters to the calculator. Without it,
+  `monster_view`, `monster_damages` and `monster_combo` are `undefined`
+- `with_purchases(true)` adds to realtime the items the champion commonly builds,
+  each as if it was bought: `siml_items`, `purchase_view`, `item_ranking`.
+  `with_consume_components` only changes these
 
 A realtime frame is its text, its bytes (`Uint8Array`) or its parsed JSON.
 Each `with_` method takes the builder and returns a new one, so the builder it

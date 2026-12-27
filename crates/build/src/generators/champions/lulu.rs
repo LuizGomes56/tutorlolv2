@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Lulu {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+        let reduced = |q| f![q * minions];
+
         self.take_nth("Innate", 1, P(Void))?
             .comment(P(Void), "Pix's 3 bolts total bonus magic damage")
             .take("Magic Damage", Q(Min))?
@@ -21,6 +24,9 @@ impl Generator for Lulu {
         self.set(Q(_1), f![secondary * primary])
             .set(Q(Max), f![(1 + secondary) * primary])
             .take("Magic Damage", E(Void))?
+            .edit(Q(Min), reduced)
+            .edit(Q(Max), reduced)
+            .edit(Q(_1), reduced)
             .combos([
                 &[Attack, Ability(E(Void)), Attack, Ability(Q(Min)), Attack],
                 &[Ability(E(Void)), Ability(Q(Min))],

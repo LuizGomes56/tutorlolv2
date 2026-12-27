@@ -12,14 +12,14 @@ use {
     crate::{
         ChampionId, ItemId, RuneId,
         bitset::{BitSetArray, sizeof_bitset},
-        libgen::{L_MSTR, L_TWRD},
+        libgen::L_TWRD,
     },
     alloc::boxed::Box,
     core::{num::NonZeroU8, str::FromStr},
     strum::EnumCount,
     types::{
         AbilityId, AbilityName, AdaptiveType, AttackSpeedRatio, Attrs, Ctx, CtxAttacker, CtxTarget,
-        DamageMultipliers, DamageType, GameMap, Position, TypeMetadata,
+        DamageMultipliers, DamageType, GameMap, Position, TargetKind, TypeMetadata,
     },
 };
 
@@ -277,6 +277,8 @@ pub struct EnemyState<'a> {
     pub level: NonZeroU8,
     pub item_exceptions: &'a [ValueException],
     pub game_map: GameMap,
+    /// What it is, [`TargetKind::Champion`] by default
+    pub target_kind: TargetKind,
 }
 
 /// Defines the state of the current player, that will be used
@@ -326,8 +328,7 @@ pub struct EnemyFullState {
     pub steelcaps: bool,
     pub rocksolid: bool,
     pub randuin: bool,
-    /// Resists may go below zero after penetration, as for monsters
-    pub accept_negatives: bool,
+    pub target_kind: TargetKind,
 }
 
 #[doc(hidden)]
@@ -845,7 +846,30 @@ impl Damages<'_> {
 
 /// Wrapper around the type [`u32`], whose first [`Self::DISC_BITS`] are used to
 /// identify the enum type of the current value, which is either [`ItemId`] or [`RuneId`],
-/// and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held
+/// and the remaining [`Self::VAL_BITS`] are used to store the actual number of stacks held.
+///
+/// Some items increase damage by stacks that the calculator can't know, so they count as
+/// none until given:
+///
+/// | Exception | Each stack |
+/// |---|---|
+/// | [`ItemId::Riftmaker`] | A second in combat: 2% more damage, up to 8% |
+/// | [`ItemId::SpearOfShojin`] | 3% more ability damage, up to 12%. A combo adds its own |
+///
+/// Effects that depend on a condition read the stacks as a boolean: any value but zero
+/// means that it is active, since the start of the combo if there is one.
+///
+/// | Exception | While active |
+/// |---|---|
+/// | [`ItemId::AbyssalMask`] | 12% more magic damage to champions |
+/// | [`ItemId::Bloodsong`] | 8% more damage to champions, 5% if ranged |
+/// | [`ItemId::HauntingGuise`] | 6% more damage |
+/// | [`ItemId::HorizonFocus`] | 10% more damage to champions |
+/// | [`ItemId::ImmortalPath`] | 4% more damage |
+/// | [`ItemId::ImperialMandate`] | 7% more damage to champions |
+/// | [`ItemId::LiandrysTorment`] | 6% more damage |
+/// | [`ItemId::Terminus`] | 30% penetration, only if the stats are inferred |
+/// | [`RuneId::PressTheAttack`] | 8% more damage to champions |
 #[derive(Copy, Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -885,6 +909,24 @@ impl ValueException {
     /// Returns if the current value is an [`ItemId`]
     pub const fn get_item_id(&self) -> Option<ItemId> {
         ItemId::from_repr(self.enum_id() as _)
+    }
+
+    /// Stacks that `exceptions` hold for `item_id`, zero if it isn't there
+    #[cfg(feature = "engine")]
+    pub(crate) const fn stacks_of(exceptions: &[Self], item_id: ItemId) -> u32 {
+        let mut i = 0;
+
+        while i < exceptions.len() {
+            let exception = exceptions[i];
+
+            if exception.enum_id() == item_id as u16 {
+                return exception.stacks();
+            }
+
+            i += 1;
+        }
+
+        0
     }
 
     /// Multiplier of the total stats from [`ItemId::Dragonheart`] and
@@ -979,6 +1021,8 @@ pub struct InputGame<'a> {
     /// [`crate::calculator::calculator`] drops a combo it rejects, see
     /// [`crate::calculator::calculator_with_combo`]
     pub combo: &'a [ComboStep],
+    /// Evaluates every [`crate::Monster`] too, in rows after those of the enemies
+    pub monsters: bool,
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
@@ -1106,6 +1150,14 @@ pub struct AbilityModifiers {
 }
 
 impl AbilityModifiers {
+    /// Increases the damage of every ability, by a ratio such as `1.12`
+    pub(crate) const fn amplify(&mut self, ratio: f32) {
+        self.q *= ratio;
+        self.w *= ratio;
+        self.e *= ratio;
+        self.r *= ratio;
+    }
+
     pub const fn modifier(&self, ability_id: AbilityId) -> f32 {
         match match ability_id {
             AbilityId::Q(v) => Some((v, self.q)),
@@ -1150,8 +1202,8 @@ impl OutputCurrentPlayer {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
 pub struct OutputGame {
-    /// Rows of the monsters, then of the enemies. With a combo, each row also
-    /// holds its results, see [`DamageTable::combo`]
+    /// A row per enemy, then a row per monster if [`InputGame::monsters`]. With a
+    /// combo, each row also holds its results, see [`DamageTable::combo`]
     pub damages: DamageTable,
     pub current_player: OutputCurrentPlayer,
     pub enemies: Box<[OutputEnemy]>,
@@ -1172,20 +1224,36 @@ impl OutputGame {
         )
     }
 
+    /// Row of the monster `m` in [`Self::damages`]. `None` past the last monster, or
+    /// if they weren't asked for, see [`InputGame::monsters`]
+    fn monster_row(&self, m: usize) -> Option<usize> {
+        let r = self.enemies.len() + m;
+        (r < self.damages.rows()).then_some(r)
+    }
+
+    /// Rows of the monsters, none if they weren't asked for
     pub fn monster_rows(&self) -> impl Iterator<Item = Damages<'_>> + '_ {
-        (0..L_MSTR).map(|m| self.damages.row(m))
+        (self.enemies.len()..self.damages.rows()).map(|r| self.damages.row(r))
+    }
+
+    /// The monsters whose damages are all the same, see [`DamageTable::monster_groups`].
+    /// Empty if they weren't asked for
+    pub fn monster_groups(&self) -> ::alloc::vec::Vec<MonsterGroup> {
+        self.damages.monster_groups(self.enemies.len())
     }
 
     pub fn enemy_rows(&self) -> impl Iterator<Item = Damages<'_>> + '_ {
-        (0..self.enemies.len()).map(|e| self.damages.row(L_MSTR + e))
+        (0..self.enemies.len()).map(|e| self.damages.row(e))
     }
 
-    pub fn monster_damages(&self, m: usize) -> Damages<'_> {
-        self.damages.row(m)
+    /// Damages against the monster `m`, a [`crate::Monster`] as its number. `None` if
+    /// the monsters weren't asked for, see [`InputGame::monsters`]
+    pub fn monster_damages(&self, m: usize) -> Option<Damages<'_>> {
+        self.monster_row(m).map(|r| self.damages.row(r))
     }
 
     pub fn enemy_damages(&self, e: usize) -> Damages<'_> {
-        self.damages.row(L_MSTR + e)
+        self.damages.row(e)
     }
 }
 
@@ -1310,6 +1378,7 @@ impl Default for EnemyState<'_> {
                 level: NonZeroU8::MIN,
                 item_exceptions: &[],
                 game_map: GameMap::Unknown,
+                target_kind: TargetKind::Champion,
             }
         }
     }

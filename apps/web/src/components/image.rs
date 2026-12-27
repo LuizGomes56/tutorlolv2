@@ -293,16 +293,14 @@ mod header_tests {
         for (name, label) in [
             (AbilityName::Void, ""),
             (AbilityName::_1, "<sub>1</sub>"),
-            (AbilityName::_8, "<sub>8</sub>"),
+            (AbilityName::_6, "<sub>6</sub>"),
             (AbilityName::Min, "<sub>MIN</sub>"),
             (AbilityName::Max, "<sub>MAX</sub>"),
             (AbilityName::_1Min, "<sub>1<sub>MIN</sub></sub>"),
-            (AbilityName::_8Min, "<sub>8<sub>MIN</sub></sub>"),
+            (AbilityName::_6Min, "<sub>6<sub>MIN</sub></sub>"),
             (AbilityName::_1Max, "<sub>1<sub>MAX</sub></sub>"),
-            (AbilityName::_8Max, "<sub>8<sub>MAX</sub></sub>"),
+            (AbilityName::_6Max, "<sub>6<sub>MAX</sub></sub>"),
             (AbilityName::Mega, "<sub>MEGA</sub>"),
-            (AbilityName::Minion, ""),
-            (AbilityName::MonsterMax, ""),
         ] {
             let image = ImageType::Ability(ChampionId::default(), AbilityId::Q(name).into());
             assert_eq!(

@@ -100,6 +100,8 @@ ids! {
         fn abilities() -> "TypeMetadata<AbilityId>[]";
         fn number_of_abilities() -> usize;
         fn index_of_ability(ability_id: "AbilityId") -> "number | undefined";
+        #[doc = "They deal no damage: only a combo may list them"]
+        fn buffs() -> "AbilityId[]";
         fn stats() -> "WikiStats";
         fn stats_on(game_map: "GameMap") -> "WikiStats";
         fn map_stats(game_map: "GameMap") -> "MapStats | undefined";

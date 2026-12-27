@@ -13,13 +13,7 @@ impl Generator for Blitzcrank {
             .map_change(R(_1), "Passive AP ratio")?
             .comment(R(_1), "R Passive Onhit Damage")
             .combos([
-                &[
-                    Ability(Q(Void)),
-                    Ability(R(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
+                &[Ability(Q(Void)), Ability(R(Void)), Ability(E(Void)), Attack],
                 &[Ability(R(Void)), Attack, Ability(E(Void)), Ability(Q(Void))],
                 &[
                     Ability(Q(Void)),
@@ -28,22 +22,10 @@ impl Generator for Blitzcrank {
                     Attack,
                     Ability(R(Void)),
                 ],
-                &[
-                    Ability(R(Void)),
-                    Ability(Q(Void)),
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                ],
+                &[Ability(R(Void)), Ability(Q(Void)), Ability(E(Void)), Attack],
                 &[Ability(Q(Void)), Attack, Ability(E(Void))],
-                &[
-                    Ability(E(Void)),
-                    Ability(E(Void)),
-                    Attack,
-                    Ability(Q(Void)),
-                    Attack,
-                ],
-                &[Ability(Q(Void)), Ability(E(Void)), Ability(E(Void)), Attack],
+                &[Ability(E(Void)), Attack, Ability(Q(Void)), Attack],
+                &[Ability(Q(Void)), Ability(E(Void)), Attack],
             ])?
             .end()
     }

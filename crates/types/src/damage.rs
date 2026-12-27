@@ -117,11 +117,11 @@ pub enum Trigger {
     NthAttack(u8),
     /// The next N basic attacks after the ability is listed, as Shen's Q. In a
     /// combo, listing the ability empowers them; the listed step itself deals no
-    /// damage
+    /// damage. The abilities of some champions use them too, as with Nami's E
     NextAttacks(u8),
-    /// On-hit damage over time that later hits only refresh, as Teemo's poison:
-    /// it counts once, on the first on-hit application. Listing it adds one
-    /// more application
+    /// On-hit damage that counts once, on the first on-hit application: damage over
+    /// time that later hits only refresh, as Teemo's poison, or a passive that comes
+    /// back after seconds, as Poppy's. Listing it adds one more application
     FirstHit,
     /// Every on-hit application of a critical strike, as the 170% critical
     /// damage of Viego's Blade of the Ruined King. On a critical strike it takes
@@ -235,7 +235,7 @@ pub enum AttackRole {
     /// Bonus damage attached to the immediately following Attack or Crit,
     /// as Vayne's Q or Nasus's Q. The formula excludes basic attack damage.
     /// If neither follows, combo expansion inserts an ordinary Attack.
-    /// The pair is evaluated as one combat event; only the attack advances
+    /// Different ones in a row share the attack. They and the attack are evaluated as one combat event; only the attack advances
     /// attack/on-hit counters and determines whether it critically strikes.
     EmpowersAttack,
 }

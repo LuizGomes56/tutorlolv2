@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Irelia {
     fn generate(&mut self) -> MayFail {
+        let minions = self
+            .value("Active", Key::Q)?
+            .against(Minions, Formula::Const(0.0));
+
         self.take_nth("Ionian Fervor", 2, P(Void))?
             .comment(P(Void), "Bonus magic damage on-hit at maximum stacks")
             .trigger(P(Void), Trigger::EveryHit)
@@ -12,6 +16,7 @@ impl Generator for Irelia {
             .take("Magic Damage", E(Void))?
             .take("Magic Damage", R(Void))?
             .map_change(R(Void), "AP ratio")?
+            .edit(Q(Void), |q| f![q + minions])
             .combos([
                 &[
                     Ability(E(Void)),

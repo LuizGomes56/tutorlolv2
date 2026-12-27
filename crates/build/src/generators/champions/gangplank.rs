@@ -11,6 +11,7 @@ impl Generator for Gangplank {
             .take("Total Magic Damage with Fire at Will", R(_1))?
             .take("Magic Damage Per Cluster", R(_2))?
             .damage_type(R(_2), True)
+            .role(P(Void), AttackRole::EmpowersAttack)
             .combos([
                 &[
                     Ability(E(Void)),
@@ -18,21 +19,29 @@ impl Generator for Gangplank {
                     Ability(Q(Void)),
                     Ability(E(Void)),
                 ],
-                &[Ability(E(Void)), Attack, Ability(E(Void)), Attack],
+                &[
+                    Ability(E(Void)),
+                    Ability(P(Void)),
+                    Attack,
+                    Ability(E(Void)),
+                    Attack,
+                ],
                 &[Ability(E(Void)), Ability(Q(Void)), Ability(E(Void))],
                 &[
                     Ability(R(Max)),
                     Ability(E(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Ability(Q(Void)),
                     Attack,
                     Attack,
                 ],
-                &[Ability(Q(Void)), Attack],
+                &[Ability(Q(Void)), Ability(P(Void)), Attack],
                 &[
                     Ability(E(Void)),
                     Ability(Q(Void)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Attack,
@@ -40,7 +49,14 @@ impl Generator for Gangplank {
                     Ability(Q(Void)),
                     Attack,
                 ],
-                &[Ability(E(Void)), Attack, Attack, Ability(Q(Void)), Attack],
+                &[
+                    Ability(E(Void)),
+                    Ability(P(Void)),
+                    Attack,
+                    Attack,
+                    Ability(Q(Void)),
+                    Attack,
+                ],
             ])?
             .end()
     }

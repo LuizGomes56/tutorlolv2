@@ -60,7 +60,7 @@ fn enemy(game_map: GameMap) -> EnemyFullState {
         game_map,
         ..Default::default()
     }
-    .full_state(ResistShred::default(), false)
+    .full_state(ResistShred::default())
 }
 
 #[test]

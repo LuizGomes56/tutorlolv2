@@ -7,18 +7,21 @@ pub use crate::{
     generators::{
         Generator, GeneratorExt,
         constants::WithConstants,
-        parser::champions::Champion,
+        parser::{
+            champions::Champion,
+            monster_caps::{CapPart, Limit},
+        },
         utils::{RegExtractor, ticks},
     },
 };
 pub use lazy_regex::regex;
 pub use types::{
     AbilityId, AbilityId::*, AbilityName::*, AttackRole, Attrs, ComboElement::*, CtxVar::*,
-    DamageType::*, Key, MapMode, Trigger,
+    DamageType::*, Key, MapMode, TargetGroup::*, Trigger,
 };
 pub use wiki::{
     champions::WikiChampion,
-    wikitext::{Formula, IntoFormula},
+    wikitext::{Formula, IntoFormula, Sample},
 };
 
 /// Declares the supported champions: for each one, its module, a

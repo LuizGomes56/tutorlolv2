@@ -109,6 +109,7 @@ impl Snapshot {
             dragons: self.dragons,
             game_map: self.game_map,
             combo: &self.combo,
+            monsters: true,
         })
     }
 

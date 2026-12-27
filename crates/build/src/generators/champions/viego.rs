@@ -38,6 +38,8 @@ impl Generator for Viego {
             // Every other target hit
             .derive(R(Min), R(Max), |_| f![r_area * (1 + r_critical)])?
             .role(R(Min), AttackRole::Standalone)
+            .limit(Q(Min), Limit::damage(CapPart::Damage))?
+            .limit(Q(Max), Limit::damage(CapPart::Damage))?
             .combos([
                 &[
                     Ability(W(Void)),

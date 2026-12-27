@@ -2,6 +2,11 @@ use super::*;
 
 impl Generator for MasterYi {
     fn generate(&mut self) -> MayFail {
+        // Of the first hit, and the next ones deal a share of it, as of its damage
+        let monsters = self
+            .value("Primary Bonus Monster Damage", Key::Q)?
+            .against(Monsters, Formula::Const(0.0));
+
         // Alpha Strike's primary detonation applies on-hit effects at a reduced
         // effectiveness, and each lesser mark on the same target at a share of it,
         // see `ChampionId::onhits`
@@ -24,6 +29,9 @@ impl Generator for MasterYi {
             .role(Q(_1), AttackRole::AppliesOnhit)
             .take("Bonus True Damage", E(Void))?
             .trigger(E(Void), Trigger::WhileActive)
+            .edit(Q(Min), |q| f![q + monsters])
+            .edit(Q(_1), |q| f![q + lesser / 100 * monsters])
+            .edit(Q(Max), |q| f![q + (1 + marks * lesser / 100) * monsters])
             .combos([
                 &[
                     Ability(E(Void)),
@@ -31,7 +39,6 @@ impl Generator for MasterYi {
                     Attack,
                     Attack,
                     Attack,
-                    Ability(E(Void)),
                     Attack,
                     Attack,
                 ],
@@ -41,7 +48,6 @@ impl Generator for MasterYi {
                     Attack,
                     Attack,
                     Ability(Q(Max)),
-                    Ability(E(Void)),
                     Attack,
                     Attack,
                 ],
@@ -50,7 +56,6 @@ impl Generator for MasterYi {
                     Attack,
                     Attack,
                     Attack,
-                    Ability(E(Void)),
                     Attack,
                     Ability(Q(Max)),
                     Attack,
@@ -61,7 +66,6 @@ impl Generator for MasterYi {
                     Attack,
                     Attack,
                     Ability(Q(Max)),
-                    Ability(E(Void)),
                     Attack,
                 ],
             ])?

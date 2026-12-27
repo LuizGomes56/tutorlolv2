@@ -2,6 +2,8 @@ use super::*;
 
 impl Generator for Smolder {
     fn generate(&mut self) -> MayFail {
+        let non_champions = self.ratio_against(Key::R, "minions and monsters")?;
+
         // Bonus magic damage of each basic ability by Dragon Practice stacks, from the
         // passive's page: Q's grows with critical strike chance, as E's
         let q_passive = self.value_nth("Innate", 0, Key::P)?;
@@ -57,6 +59,8 @@ impl Generator for Smolder {
             .take("Increased Physical Damage", R(Max))?
             .role(Q(Min), AttackRole::AppliesOnhit)
             .role(Q(Max), AttackRole::AppliesOnhit)
+            .edit(R(Min), |r| f![r * non_champions])
+            .edit(R(Max), |r| f![r * non_champions])
             .combos([
                 &[
                     Ability(Q(Min)),

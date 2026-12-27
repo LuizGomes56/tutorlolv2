@@ -4,7 +4,10 @@ pub use crate::{
     generators::{
         Generator, GeneratorExt,
         constants::WithConstants,
-        parser::items::{Item, ItemEvent::*, Source::*},
+        parser::{
+            items::{Item, ItemEvent::*, Source::*},
+            monster_caps::CapPart,
+        },
         utils::RegExtractor,
     },
 };

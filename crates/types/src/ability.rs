@@ -110,7 +110,7 @@ impl TryFrom<char> for Key {
 /// - Other variants correspond to the abilities `Q`, `W`, `E`, and `R` (ultimate)
 ///
 /// Its text form is the key then the name without its leading underscore, as
-/// `Q`, `Q1`, `EMin`, `R2Max` or `PMonster`: serde and [`core::fmt::Display`]
+/// `Q`, `Q1`, `EMin`, `R2Max` or `QMega`: serde and [`core::fmt::Display`]
 /// write it, and [`core::str::FromStr`] reads it
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
@@ -355,8 +355,6 @@ pub enum AbilityName {
     _4,
     _5,
     _6,
-    _7,
-    _8,
     Min,
     _1Min,
     _2Min,
@@ -364,8 +362,6 @@ pub enum AbilityName {
     _4Min,
     _5Min,
     _6Min,
-    _7Min,
-    _8Min,
     Max,
     _1Max,
     _2Max,
@@ -373,20 +369,7 @@ pub enum AbilityName {
     _4Max,
     _5Max,
     _6Max,
-    _7Max,
-    _8Max,
     Mega,
-    Minion,
-    Minion1,
-    Minion2,
-    Minion3,
-    MinionMax,
-    Monster,
-    Monster1,
-    Monster2,
-    Monster3,
-    Monster4,
-    MonsterMax,
 }
 
 impl AbilityName {
@@ -401,8 +384,6 @@ impl AbilityName {
             Self::_4 => "4",
             Self::_5 => "5",
             Self::_6 => "6",
-            Self::_7 => "7",
-            Self::_8 => "8",
             Self::Min => "min",
             Self::_1Min => "1min",
             Self::_2Min => "2min",
@@ -410,8 +391,6 @@ impl AbilityName {
             Self::_4Min => "4min",
             Self::_5Min => "5min",
             Self::_6Min => "6min",
-            Self::_7Min => "7min",
-            Self::_8Min => "8min",
             Self::Max => "max",
             Self::_1Max => "1max",
             Self::_2Max => "2max",
@@ -419,26 +398,13 @@ impl AbilityName {
             Self::_4Max => "4max",
             Self::_5Max => "5max",
             Self::_6Max => "6max",
-            Self::_7Max => "7max",
-            Self::_8Max => "8max",
             Self::Mega => "mega",
-            Self::Minion => "c",
-            Self::Minion1 => "c1",
-            Self::Minion2 => "c2",
-            Self::Minion3 => "c3",
-            Self::MinionMax => "cmax",
-            Self::Monster => "m",
-            Self::Monster1 => "m1",
-            Self::Monster2 => "m2",
-            Self::Monster3 => "m3",
-            Self::Monster4 => "m4",
-            Self::MonsterMax => "mmax",
         }
     }
 
     pub const fn cast_max(&self) -> Self {
         let byte = *self as u8;
-        assert!(byte < Self::Mega as u8 - 1);
+        assert!(byte < Self::Mega as u8);
 
         match byte >= Self::Max as u8 {
             true => *self,

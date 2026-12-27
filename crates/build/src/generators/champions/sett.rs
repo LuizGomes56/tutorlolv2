@@ -2,6 +2,10 @@ use super::*;
 
 impl Generator for Sett {
     fn generate(&mut self) -> MayFail {
+        let monsters = self
+            .value("Active", Key::E)?
+            .against(Monsters, Formula::Const(0.0));
+
         let [attacks] = self
             .description(Key::Q, "Active")?
             .capture(regex!(r"empowers his next (\w+) basic attacks"))?;
@@ -61,13 +65,19 @@ impl Generator for Sett {
             )
             .damage_type(R(Min), Physical)
             .damage_type(R(Max), Physical)
+            .limit(Q(Min), Limit::damage(CapPart::Damage))?
+            .limit(Q(Max), Limit::damage(CapPart::Damage).times(attacks))?
+            .edit(E(Void), |e| f![e + monsters])
+            .trigger(Q(Min), Trigger::NextAttacks(attacks as u8))
+            // Every second punch is a Right Punch
+            .trigger(P(Void), Trigger::NthAttack(2))
             .combos([
-                &[Ability(Q(Max)), Ability(E(Void)), Ability(R(Max))],
+                &[Ability(Q(Min)), Ability(E(Void)), Ability(R(Max))],
                 &[
                     Ability(R(Max)),
                     Ability(E(Void)),
                     Ability(W(Void)),
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                 ],
@@ -76,7 +86,7 @@ impl Generator for Sett {
                     Ability(E(Void)),
                     Attack,
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Ability(W(Void)),
@@ -85,7 +95,7 @@ impl Generator for Sett {
                     Ability(E(Void)),
                     Attack,
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Ability(R(Max)),
@@ -93,11 +103,11 @@ impl Generator for Sett {
                     Attack,
                     Ability(W(Void)),
                 ],
-                &[Attack, Attack, Ability(Q(Max)), Attack, Attack],
+                &[Attack, Attack, Ability(Q(Min)), Attack, Attack],
                 &[
                     Attack,
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Ability(E(Void)),
@@ -109,13 +119,13 @@ impl Generator for Sett {
                     Ability(E(Void)),
                     Attack,
                     Attack,
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Attack,
                     Attack,
                     Ability(W(Void)),
                 ],
                 &[
-                    Ability(Q(Max)),
+                    Ability(Q(Min)),
                     Ability(E(Void)),
                     Attack,
                     Attack,

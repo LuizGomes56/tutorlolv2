@@ -5,9 +5,7 @@
 #![cfg(feature = "engine")]
 
 use core::num::NonZeroU8;
-use math::{
-    AbilityId, AbilityName, ChampionId, L_MSTR, calculator::calculator_with_combo, model::*,
-};
+use math::{AbilityId, AbilityName, ChampionId, calculator::calculator_with_combo, model::*};
 
 fn input(champion_id: ChampionId) -> InputGame<'static> {
     let enemies = Box::leak(Box::new([InputMinData {
@@ -39,11 +37,11 @@ fn input(champion_id: ChampionId) -> InputGame<'static> {
 /// The damage of `id` against the enemy, and the steps of `combo`
 fn damages(champion_id: ChampionId, id: AbilityId, combo: &[ComboStep]) -> (i32, Vec<i32>) {
     let output = calculator_with_combo(input(champion_id), combo).unwrap();
-    let row = output.damages.row(L_MSTR);
+    let row = output.damages.row(0);
     let index = champion_id.index_of_ability(id).unwrap();
     let steps = output
         .damages
-        .combo(L_MSTR)
+        .combo(0)
         .map_or(Vec::new(), |row| row.steps.to_vec());
 
     (row.abilities[index], steps)
@@ -76,7 +74,7 @@ fn on_hit_passives_apply_on_every_attack() {
     ] {
         let (proc, _) = damages(champion_id, passive, &[]);
         let output = calculator_with_combo(input(champion_id), &[ComboStep::Attack]).unwrap();
-        let basic = output.damages.row(L_MSTR).attacks.basic_attack;
+        let basic = output.damages.row(0).attacks.basic_attack;
         let (_, steps) = damages(champion_id, passive, &[ComboStep::Attack]);
 
         assert!(proc > 0, "{champion_id:?}");

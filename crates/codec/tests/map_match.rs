@@ -181,3 +181,66 @@ fn affine_level_lower_bounds_round_trip_outside_numeric_table_blocks() {
     );
     assert!(render("axis.max(0.0)").is_err());
 }
+
+#[test]
+fn caps_of_some_targets_round_trip() {
+    let cap = "(0.9 * ctx.ability_power).min(ctx.non_champion_cap(100))";
+    assert_eq!(
+        render(cap).unwrap(),
+        "(0.9 * ability_power).min(non_champion_cap(100))"
+    );
+
+    // A cap that scales, on a term of a sum, as rustfmt breaks it over lines
+    let term = "10 + (0.9 * ctx.ability_power)\n    .min(\n        ctx.monster_cap(20 + 5 * ctx.level),\n    )";
+    assert_eq!(
+        render(term).unwrap(),
+        "10 + (0.9 * ability_power).min(monster_cap(20 + 5 * level))"
+    );
+
+    // Only a cap of the context follows `.min`
+    for source in [
+        "ctx.level.min(3)",
+        "ctx.level.min(ctx.level)",
+        "ctx.level.min(ctx.other_cap(3))",
+        "ctx.monster_cap(3)",
+    ] {
+        assert!(render(source).is_err(), "{source}");
+    }
+}
+
+#[test]
+fn a_minimum_and_a_cap_follow_the_same_value() {
+    // Viego's Q, as rustfmt breaks it over lines
+    let source =
+        "(0.05 * ctx.ability_power)\n    .max(5 + 5 * ctx.level)\n    .min(ctx.monster_cap(80))";
+    assert_eq!(
+        render(source).unwrap(),
+        "(0.05 * ability_power).max(5 + 5 * level).min(monster_cap(80))"
+    );
+    assert!(render("ctx.level.max(2).other(3)").is_err());
+}
+
+#[test]
+fn values_against_some_targets_round_trip() {
+    for source in [
+        "(60 + 0.8 * ctx.bonus_ad) * ctx.against_monsters(1.6, 1)",
+        "10 + ctx.against_non_champions(40 * ctx.level, 0)",
+        "ctx.against_epic_monsters(ctx.against_minions(1, 2), 3 * ctx.level)",
+    ] {
+        assert_eq!(render(source).unwrap(), source.replace("ctx.", ""));
+    }
+
+    // As rustfmt breaks it over lines
+    assert_eq!(
+        render("ctx.against_monsters(\n    3 * ctx.level,\n    10,\n)").unwrap(),
+        "against_monsters(3 * level, 10)"
+    );
+
+    for source in [
+        "ctx.against_monsters(1)",
+        "ctx.against_monsters(1, 2, 3)",
+        "ctx.against_nobody(1, 2)",
+    ] {
+        assert!(render(source).is_err(), "{source}");
+    }
+}

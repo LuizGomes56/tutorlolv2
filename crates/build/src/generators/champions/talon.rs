@@ -21,11 +21,19 @@ impl Generator for Talon {
         self.set(W(Max), f![initial + back])
             .take("Physical Damage", R(Min))?
             .take("Total Physical Damage", R(Max))?
+            .role(P(Void), AttackRole::EmpowersAttack)
             .combos([
-                &[Ability(W(Max)), Ability(Q(Max)), Ability(R(Max)), Attack],
+                &[
+                    Ability(W(Max)),
+                    Ability(Q(Max)),
+                    Ability(R(Max)),
+                    Ability(P(Void)),
+                    Attack,
+                ],
                 &[
                     Ability(W(Max)),
                     Ability(Q(Min)),
+                    Ability(P(Void)),
                     Attack,
                     Attack,
                     Ability(R(Max)),
@@ -33,9 +41,21 @@ impl Generator for Talon {
                     Ability(Q(Min)),
                     Attack,
                 ],
-                &[Ability(W(Max)), Ability(R(Max)), Ability(Q(Max)), Attack],
-                &[Ability(W(Max)), Attack, Ability(Q(Max)), Attack],
-                &[Ability(W(Max)), Ability(Q(Max)), Attack],
+                &[
+                    Ability(W(Max)),
+                    Ability(R(Max)),
+                    Ability(Q(Max)),
+                    Ability(P(Void)),
+                    Attack,
+                ],
+                &[
+                    Ability(W(Max)),
+                    Attack,
+                    Ability(Q(Max)),
+                    Ability(P(Void)),
+                    Attack,
+                ],
+                &[Ability(W(Max)), Ability(Q(Max)), Ability(P(Void)), Attack],
             ])?
             .end()
     }

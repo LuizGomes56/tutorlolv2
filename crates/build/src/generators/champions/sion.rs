@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Sion {
     fn generate(&mut self) -> MayFail {
+        let minions = self.ratio_against(Key::Q, "minions")?;
+        let monsters = self.ratio_against(Key::Q, "monsters")?;
+
         self.take_nth("Innate", 3, P(Void))?
             .damage_type(P(Void), Physical)
             .take("Minimum Physical Damage", Q(Min))?
@@ -13,6 +16,10 @@ impl Generator for Sion {
             .comment(P(Void), "Glory in Death bonus damage on-hit")
             // After his death
             .trigger(P(Void), Trigger::WhileActive)
+            .limit(P(Void), Limit::damage(CapPart::HealthRatio))?
+            .limit(W(Void), Limit::damage(CapPart::Damage))?
+            .edit(Q(Min), |q| f![q * minions * monsters])
+            .edit(Q(Max), |q| f![q * minions * monsters])
             .combos([
                 &[
                     Ability(R(Max)),

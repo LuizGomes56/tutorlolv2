@@ -225,15 +225,17 @@ impl OutputGame {
         (e < self.enemies.len()).then(|| self.view(self.enemy_damages(e)))
     }
 
-    /// Damages against `monster`
-    pub fn monster_view(&self, monster: Monster) -> DamageView<'_> {
-        self.view(self.monster_damages(monster as usize))
+    /// Damages against `monster`. `None` if the monsters weren't asked for, see
+    /// [`InputGame::monsters`]
+    pub fn monster_view(&self, monster: Monster) -> Option<DamageView<'_>> {
+        self.monster_damages(monster as usize)
+            .map(|damages| self.view(damages))
     }
 
     /// The combo against enemy `e`. `None` without a combo
     pub fn enemy_combo(&self, e: usize) -> Option<ComboView<'_>> {
         (e < self.enemies.len())
-            .then(|| self.damages.combo(L_MSTR + e))
+            .then(|| self.damages.combo(e))
             .flatten()
             .map(|row| ComboView {
                 row,
@@ -241,12 +243,14 @@ impl OutputGame {
             })
     }
 
-    /// The combo against `monster`. `None` without a combo
+    /// The combo against `monster`. `None` without a combo or without monsters
     pub fn monster_combo(&self, monster: Monster) -> Option<ComboView<'_>> {
-        self.damages.combo(monster as usize).map(|row| ComboView {
-            row,
-            combo: &self.combo,
-        })
+        self.monster_row(monster as usize)
+            .and_then(|r| self.damages.combo(r))
+            .map(|row| ComboView {
+                row,
+                combo: &self.combo,
+            })
     }
 
     /// Damage of one attack against a turret with `bulwark_stacks` stacks of

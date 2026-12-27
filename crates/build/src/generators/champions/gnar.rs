@@ -45,6 +45,7 @@ impl Generator for Gnar {
             .take_in("Crunch", "Physical Damage", E(Mega))?
             .take("Increased Damage", R(Max))?
             .take("Physical Damage", R(Min))?
+            .limit(W(Void), Limit::damage(CapPart::Bonus))?
             .combos([
                 &[Ability(E(Void)), Ability(R(Max))],
                 &[

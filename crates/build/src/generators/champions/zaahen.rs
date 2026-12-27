@@ -2,6 +2,9 @@ use super::*;
 
 impl Generator for Zaahen {
     fn generate(&mut self) -> MayFail {
+        let q_monsters = self.ratio_against(Key::Q, "monsters")?;
+        let e_monsters = self.bonus_against(Key::E, "monsters")?;
+
         // Each strike applies on-hit effects, see `ChampionId::onhits`
         let [strikes] = self
             .description(Key::Q, "Active")?
@@ -25,6 +28,12 @@ impl Generator for Zaahen {
             .damage_type(E(Void), Magic)
             .damage_type(E(Min), Physical)
             .damage_type(E(Max), Physical)
+            .limit(E(Void), Limit::damage(CapPart::Bonus))?
+            .edit(Q(Void), |q| f![q * q_monsters])
+            .edit(Q(Min), |q| f![q * q_monsters])
+            .edit(Q(Max), |q| f![q * q_monsters])
+            .edit(E(Min), |e| f![e + e_monsters])
+            .edit(E(Max), |e| f![e + e_monsters])
             .end()
     }
 }

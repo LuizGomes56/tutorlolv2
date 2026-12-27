@@ -104,6 +104,17 @@ impl MapChange {
         )
     }
 
+    /// Whether it changes what the wiki names `subject`. Also true for a value of a kind
+    /// without a [`Self::subject`], as Udyr's "Awaken lightning AP ratio per hit"
+    pub fn is_of(&self, subject: &str) -> bool {
+        let name = match &self.kind {
+            ChangeKind::Named { part, .. } => Some(part.as_str()),
+            _ => self.subject(),
+        };
+
+        name.is_some_and(|name| name.eq_ignore_ascii_case(subject))
+    }
+
     /// Parses the bulleted list of one key. `is_item` reads changes of stats, as
     /// "Attack damage changed to 55", which are only stats on items
     pub fn parse_list(body: &str, is_item: bool) -> Vec<Self> {

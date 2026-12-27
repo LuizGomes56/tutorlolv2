@@ -1,13 +1,14 @@
 use crate::common::{
-    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AXIS, OP_BIN_BASE, OP_CTX,
-    OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK, OP_MAP_MATCH_INLINE,
-    OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG, OP_NUM_CONST, OP_NUM_F32,
-    OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
+    DamageSlot, EntityKind, Error, HEADER_LEN, MAGIC, OP_AGAINST, OP_AXIS, OP_BIN_BASE, OP_CAPPED,
+    OP_CTX, OP_EXPR_MATCH_BLOCK, OP_EXPR_MATCH_INLINE, OP_GROUP, OP_MAP_MATCH_BLOCK,
+    OP_MAP_MATCH_INLINE, OP_MATCH_BLOCK, OP_MATCH_INLINE, OP_MAX, OP_MAX_ZERO, OP_NEG,
+    OP_NUM_CONST, OP_NUM_F32, OP_NUM_I8, OP_NUM_U8, OP_NUMERIC_TABLE, OP_REF_LOCAL, VERSION,
 };
 #[allow(unused_imports)]
 use crate::prelude::*;
 use std::collections::HashMap;
 use std::convert::TryFrom;
+use types::TargetGroup;
 
 pub type CtxResolver = fn(&str) -> Option<u8>;
 
@@ -31,6 +32,18 @@ enum Ast {
     MaxZero(Box<Ast>),
     /// `(a).max(b)`
     Max(Box<Ast>, Box<Ast>),
+    /// `(value).min(ctx.monster_cap(cap))`
+    Capped {
+        value: Box<Ast>,
+        targets: TargetGroup,
+        cap: Box<Ast>,
+    },
+    /// `ctx.against_monsters(value, other)`
+    Against {
+        targets: TargetGroup,
+        value: Box<Ast>,
+        other: Box<Ast>,
+    },
     Number(u32),
     Ctx(u8),
     RefLocal(u8),
@@ -116,6 +129,14 @@ impl Ast {
                 left.count_numbers(freq);
                 right.count_numbers(freq);
             }
+            Self::Capped { value, cap, .. } => {
+                value.count_numbers(freq);
+                cap.count_numbers(freq);
+            }
+            Self::Against { value, other, .. } => {
+                value.count_numbers(freq);
+                other.count_numbers(freq);
+            }
             Self::Axis => {}
             Self::Number(bits) => *freq.entry(*bits).or_default() += 1,
             Self::Binary { left, right, .. } => {
@@ -162,6 +183,26 @@ impl Ast {
                 out.push(OP_MAX);
                 left.encode(constants, out);
                 right.encode(constants, out);
+            }
+            Self::Capped {
+                value,
+                targets,
+                cap,
+            } => {
+                out.push(OP_CAPPED);
+                out.push(*targets as u8);
+                value.encode(constants, out);
+                cap.encode(constants, out);
+            }
+            Self::Against {
+                targets,
+                value,
+                other,
+            } => {
+                out.push(OP_AGAINST);
+                out.push(*targets as u8);
+                value.encode(constants, out);
+                other.encode(constants, out);
             }
             Self::Number(bits) => constants.encode_number(*bits, out),
             Self::Ctx(id) => {
@@ -1210,30 +1251,83 @@ impl Parser<'_> {
 
         let mut value = self.parse_primary()?;
 
-        if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Dot)) {
+        // Methods in a row, as a minimum and then a cap
+        while matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Dot)) {
             self.bump();
-            self.expect_ident("max")?;
-            self.expect(TokenKind::LParen, "expected `(`")?;
 
-            let argument = self.parse_expression(0)?;
-
-            // rustfmt ends an argument broken over lines with a comma
-            if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Comma)) {
-                self.bump();
+            if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Ident(name)) if name == "min")
+            {
+                value = self.parse_cap(value)?;
+                continue;
             }
 
-            let close = self.expect(TokenKind::RParen, "expected `)`")?;
+            self.expect_ident("max")?;
+
+            let (argument, end_line) = self.parse_argument()?;
 
             // `.max(0.0)` keeps its own shorter encoding
-            value.ast = match argument.ast {
+            value.ast = match argument {
                 Ast::Number(bits) if f32::from_bits(bits) == 0.0 => {
                     Ast::MaxZero(Box::new(value.ast))
                 }
                 other => Ast::Max(Box::new(value.ast), Box::new(other)),
             };
-            value.end_line = close.line;
+
+            value.end_line = end_line;
         }
+
         Ok(value)
+    }
+
+    /// The only argument of a call, in parentheses, and the line it ends at
+    fn parse_argument(&mut self) -> Result<(Ast, u32), Error> {
+        self.expect(TokenKind::LParen, "expected `(`")?;
+
+        let argument = self.parse_expression(0)?;
+
+        // rustfmt ends an argument broken over lines with a comma
+        self.skip_comma();
+
+        let close = self.expect(TokenKind::RParen, "expected `)`")?;
+
+        Ok((argument.ast, close.line))
+    }
+
+    fn skip_comma(&mut self) {
+        if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Comma)) {
+            self.bump();
+        }
+    }
+
+    /// `min(ctx.monster_cap(cap))`, after `value.`. Damages are only limited
+    /// against some targets, so nothing else follows `min`
+    fn parse_cap(&mut self, value: Parsed) -> Result<Parsed, Error> {
+        self.expect_ident("min")?;
+        self.expect(TokenKind::LParen, "expected `(`")?;
+        self.expect_ident("ctx")?;
+
+        let dot = self.expect(TokenKind::Dot, "expected `.` after `ctx`")?;
+        let targets = match self.bump().map(|token| token.kind) {
+            Some(TokenKind::Ident(method)) => TargetGroup::from_cap(&method),
+            _ => None,
+        }
+        .ok_or_else(|| dot.error("expected a cap of `ctx`, as `monster_cap`"))?;
+
+        let (cap, _) = self.parse_argument()?;
+
+        self.skip_comma();
+
+        let close = self.expect(TokenKind::RParen, "expected `)`")?;
+
+        Ok(Parsed {
+            ast: Ast::Capped {
+                value: Box::new(value.ast),
+                targets,
+                cap: Box::new(cap),
+            },
+            end_line: close.line,
+            ..value
+        })
     }
 
     fn parse_primary(&mut self) -> Result<Parsed, Error> {
@@ -1284,8 +1378,13 @@ impl Parser<'_> {
     }
 
     fn expect_ident(&mut self, name: &str) -> Result<(), Error> {
-        self.expect(TokenKind::Ident(name.into()), "unexpected identifier")?;
-        Ok(())
+        let token = self.expect(TokenKind::Ident(name.into()), "unexpected identifier")?;
+
+        // `expect` compares only the kind of the tokens
+        match token.kind == TokenKind::Ident(name.into()) {
+            true => Ok(()),
+            false => Err(token.error(format!("expected `{name}`"))),
+        }
     }
 
     fn parse_numeric_table(&mut self, start: Token) -> Result<Parsed, Error> {
@@ -1362,6 +1461,10 @@ impl Parser<'_> {
             _ => return Err(field_token.error("expected ctx field identifier")),
         };
 
+        if let Some(targets) = TargetGroup::from_against(&field) {
+            return self.parse_against(start, targets);
+        }
+
         let id = (self.ctx_resolver)(&field).ok_or_else(|| Error::UnknownCtxVar(field.clone()))?;
 
         Ok(Parsed {
@@ -1369,6 +1472,32 @@ impl Parser<'_> {
             start_line: start.line,
             start_col: start.column,
             end_line: field_token.line,
+        })
+    }
+
+    /// `(value, other)`, after `ctx.against_monsters`
+    fn parse_against(&mut self, start: Token, targets: TargetGroup) -> Result<Parsed, Error> {
+        self.expect(TokenKind::LParen, "expected `(`")?;
+
+        let value = self.parse_expression(0)?;
+
+        self.expect(TokenKind::Comma, "expected the value against other targets")?;
+
+        let other = self.parse_expression(0)?;
+
+        self.skip_comma();
+
+        let close = self.expect(TokenKind::RParen, "expected `)`")?;
+
+        Ok(Parsed {
+            ast: Ast::Against {
+                targets,
+                value: Box::new(value.ast),
+                other: Box::new(other.ast),
+            },
+            start_line: start.line,
+            start_col: start.column,
+            end_line: close.line,
         })
     }
 

@@ -10,6 +10,7 @@ fn request(combo: &[ComboStep]) -> RealtimeRequest<'static> {
         frame: live_game(),
         combo: combo.into(),
         consume_components: false,
+        purchases: true,
     }
 }
 

@@ -13,6 +13,8 @@ fn game(champion: &'static str, items: &[ItemId]) -> RiotRealtime<'static> {
     let mut stats = RiotChampionStats::default();
     stats.attack_damage = 200.0;
     stats.ability_power = 100.0;
+    stats.armor = 120.0;
+    stats.magic_resist = 80.0;
     stats.max_health = 2000.0;
     stats.current_health = 2000.0;
     stats.attack_speed = 1.0;
@@ -205,7 +207,7 @@ fn invalid_combos_are_rejected() {
 
     let lich = ComboStep::Item(ItemId::LichBane);
     let nashor = ComboStep::Item(ItemId::NashorsTooth);
-    let unknown = AbilityId::Q(AbilityName::_8);
+    let unknown = AbilityId::Q(AbilityName::_6);
 
     // Damaging items that are not simulated can only be listed when owned
     let not_candidate = <ItemId as strum::VariantArray>::VARIANTS
@@ -1183,4 +1185,629 @@ fn infinity_edge_raises_zeri_critical_strikes() {
         (q_ie - 2.3).abs() < 0.03 && (w_ie - 1.65).abs() < 0.03,
         "{q_ie} {w_ie}"
     );
+}
+
+/// Parallel Convergence's passive needs a target under 30% of its maximum health, which
+/// the combo itself takes it to
+#[test]
+fn ekko_attacks_deal_more_once_the_target_is_low() {
+    use AbilityName::Void;
+    use ComboStep::Attack;
+    let input = game("Ekko", &[]);
+    let out = with_combo(&input, &[Attack; 40]).unwrap();
+    let combo = combo_of(&out);
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let resonance = ability_damage(&out, ChampionId::Ekko, AbilityId::P(Void));
+    let multiplier = 100.0 / (100.0 + out.enemies[0].real_magic_resist as f32);
+    let max_health = combo.total + combo.final_health;
+    let mut health = max_health;
+    let mut low = 0;
+
+    // Nothing at full health
+    assert_eq!(
+        ability_damage(&out, ChampionId::Ekko, AbilityId::W(Void)),
+        0
+    );
+
+    for (n, &step) in combo.steps.iter().enumerate() {
+        if health <= 0 {
+            break;
+        }
+
+        // Every third attack also deals Resonance
+        let basic = basic + if n % 3 == 2 { resonance } else { 0 };
+        let threshold = 3 * max_health / 10;
+        // 3% (+ 3% per 100 AP) of the missing health
+        let bonus = 0.06 * (max_health - health) as f32 * multiplier;
+
+        // Each step is truncated, so the health here is some points away from its own
+        if health < threshold - combo.steps.len() as i32 {
+            close_damage(step, basic + bonus as i32, 4);
+            low += 1;
+        } else if health > threshold + combo.steps.len() as i32 {
+            close_damage(step, basic, 2);
+        }
+
+        health -= step;
+    }
+
+    assert!(low > 1, "{low} attacks under 30%");
+}
+
+#[test]
+fn passives_of_the_descriptions_apply_on_every_attack() {
+    use AbilityName::{_2, Void};
+    use ComboStep::Attack;
+    for (champion, name, passive) in [
+        (ChampionId::Shyvana, "Shyvana", AbilityId::Q(_2)),
+        (ChampionId::Rell, "Rell", AbilityId::P(Void)),
+    ] {
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Attack, Attack]).unwrap();
+        let passive = ability_damage(&out, champion, passive);
+        let basic = out.enemy_damages(0).attacks.basic_attack;
+
+        assert!(passive > 0, "{champion:?}");
+        for &step in combo_of(&out).steps {
+            close_damage(step, basic + passive, 2);
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "combos")]
+fn the_combos_of_every_champion_are_evaluated() {
+    use strum::VariantArray;
+
+    for champion_id in <ChampionId as VariantArray>::VARIANTS {
+        let input = game(champion_id.name(), &[]);
+
+        for combo in champion_id.combos() {
+            let steps = combo
+                .iter()
+                .map(|&step| ComboStep::from(step))
+                .collect::<Vec<_>>();
+            let out = match with_combo(&input, &steps) {
+                Ok(out) => out,
+                Err(error) => panic!("{champion_id:?} {combo:?}: {error:?}"),
+            };
+
+            assert!(combo_of(&out).total > 0, "{champion_id:?} {combo:?}");
+        }
+    }
+}
+
+/// How each ability relates to basic attacks, written by hand from its description
+const ATTACK_ABILITIES: &[(&str, AbilityId, Trigger, AttackRole)] = {
+    use AbilityId::*;
+    use AbilityName::*;
+    use AttackRole::*;
+    use Trigger::*;
+
+    &[
+        // Bonus damage of the next basic attack
+        ("Aatrox", P(Void), Direct, EmpowersAttack),
+        ("Akali", P(Void), Direct, EmpowersAttack),
+        ("Alistar", E(_1), Direct, EmpowersAttack),
+        ("Ambessa", P(Void), Direct, EmpowersAttack),
+        ("Bard", P(Void), Direct, EmpowersAttack),
+        ("Briar", W(Void), Direct, EmpowersAttack),
+        ("Dr. Mundo", E(Min), Direct, EmpowersAttack),
+        ("Dr. Mundo", E(Max), Direct, EmpowersAttack),
+        ("Draven", Q(Void), Direct, EmpowersAttack),
+        ("Ekko", E(Void), Direct, EmpowersAttack),
+        ("Fizz", W(Void), Direct, EmpowersAttack),
+        ("Gangplank", P(Void), Direct, EmpowersAttack),
+        ("Gragas", W(Void), Direct, EmpowersAttack),
+        ("Hecarim", E(Min), Direct, EmpowersAttack),
+        ("Hecarim", E(Max), Direct, EmpowersAttack),
+        ("Illaoi", W(Max), Direct, EmpowersAttack),
+        ("K'Sante", P(Void), Direct, EmpowersAttack),
+        ("Kassadin", W(Void), Direct, EmpowersAttack),
+        ("Kayle", E(Void), Direct, EmpowersAttack),
+        ("Kindred", E(Void), Direct, EmpowersAttack),
+        ("Wukong", Q(Void), Direct, EmpowersAttack),
+        ("Quinn", P(Void), Direct, EmpowersAttack),
+        ("Rell", W(_1), Direct, EmpowersAttack),
+        ("Rell", E(Void), Direct, EmpowersAttack),
+        ("Rengar", Q(Void), Direct, EmpowersAttack),
+        ("Rengar", Q(_1), Direct, EmpowersAttack),
+        ("Riven", P(Void), Direct, EmpowersAttack),
+        ("Shaco", P(Void), Direct, EmpowersAttack),
+        ("Shaco", Q(Void), Direct, EmpowersAttack),
+        ("Skarner", Q(Min), Direct, EmpowersAttack),
+        ("Skarner", Q(_1), Direct, EmpowersAttack),
+        ("Sona", P(Void), Direct, EmpowersAttack),
+        ("Sona", P(_1), Direct, EmpowersAttack),
+        ("Sona", Q(Void), Direct, EmpowersAttack),
+        ("Talon", P(Void), Direct, EmpowersAttack),
+        ("Zed", P(Void), Direct, EmpowersAttack),
+        ("Zoe", P(Void), Direct, EmpowersAttack),
+        // Attacks whose damage is replaced
+        ("Galio", P(Void), Direct, IsAttack),
+        ("Jayce", W(_1Min), Direct, IsAttack),
+        ("Jinx", Q(Void), Direct, IsAttack),
+        ("Nidalee", Q(_1Min), Direct, IsAttack),
+        ("Nidalee", Q(_1Max), Direct, IsAttack),
+        ("Nidalee", Q(_2Min), Direct, IsAttack),
+        ("Nidalee", Q(_2Max), Direct, IsAttack),
+        ("Nocturne", P(Void), Direct, IsAttack),
+        ("Shyvana", Q(Void), Direct, IsAttack),
+        ("Shyvana", Q(_1), Direct, IsAttack),
+        ("Sylas", P(Max), Direct, IsAttack),
+        ("Twisted Fate", W(Void), Direct, IsAttack),
+        ("Viktor", Q(Void), Direct, IsAttack),
+        // A second shot, which applies on-hit effects
+        ("Lucian", P(Void), Direct, AppliesOnhit),
+        // Once, on the first attack against the target
+        ("Briar", P(Void), FirstHit, Standalone),
+        ("Jarvan IV", P(Void), FirstHit, Standalone),
+        ("Kha'Zix", P(Void), FirstHit, Standalone),
+        ("Miss Fortune", P(Void), FirstHit, Standalone),
+        ("Nautilus", P(Void), FirstHit, Standalone),
+        ("Poppy", P(Void), FirstHit, Standalone),
+        ("Renata Glasc", P(Void), FirstHit, Standalone),
+        ("Urgot", P(Void), FirstHit, Standalone),
+        ("Ziggs", P(Void), FirstHit, Standalone),
+        // Every attack
+        ("Kayle", E(_1), EveryHit, Standalone),
+        ("Orianna", P(Min), EveryHit, Standalone),
+        ("Thresh", E(_1Min), EveryHit, Standalone),
+        // The next attacks
+        ("Cho'Gath", E(Min), NextAttacks(3), Standalone),
+        ("Evelynn", Q(_1), NextAttacks(3), Standalone),
+        ("Hwei", E(_2), NextAttacks(3), Standalone),
+        ("Nami", E(Min), NextAttacks(3), Standalone),
+        ("Rek'Sai", Q(Min), NextAttacks(3), Standalone),
+        ("Sett", Q(Min), NextAttacks(2), Standalone),
+        ("Taric", P(Void), NextAttacks(2), Standalone),
+        // Every few hits
+        ("Braum", P(Void), NthHit(4), Standalone),
+        ("Caitlyn", P(Void), NthAttack(6), Standalone),
+        ("Ekko", P(Void), NthHit(3), Standalone),
+        ("Jhin", P(Void), NthAttack(4), Standalone),
+        ("Kai'Sa", P(_1), NthHit(5), Standalone),
+        ("Kled", W(Void), NthAttack(4), Standalone),
+        ("Sett", P(Void), NthAttack(2), Standalone),
+        // While active
+        ("Camille", R(Void), WhileActive, Standalone),
+        ("Elise", P(Void), WhileActive, Standalone),
+        ("Ivern", W(_1), WhileActive, Standalone),
+        ("Kayle", P(Void), WhileActive, Standalone),
+        ("Nautilus", W(Max), WhileActive, Standalone),
+        ("Samira", P(Min), WhileActive, Standalone),
+        ("Volibear", P(Void), WhileActive, Standalone),
+    ]
+};
+
+/// The champion's metadata of `id`
+fn attrs_of(champion: ChampionId, id: AbilityId) -> Option<Attrs> {
+    let index = champion.index_of_ability(id)?;
+
+    Some(champion.data().metadata[index].attributes)
+}
+
+#[test]
+fn abilities_relate_to_attacks_as_described() {
+    let mut wrong = Vec::new();
+
+    for &(name, id, trigger, role) in ATTACK_ABILITIES {
+        let input = game(name, &[]);
+        let champion = realtime(&input).unwrap().current_player.champion_id;
+        let found = attrs_of(champion, id).map(|attrs| (attrs.trigger(), attrs.role()));
+
+        if found != Some((trigger, role)) {
+            wrong.push(format!(
+                "{name} {id:?}: {found:?}, not {trigger:?} {role:?}"
+            ));
+        }
+    }
+
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn listed_abilities_add_their_damage_to_attacks() {
+    use ComboStep::{Ability, Attack};
+
+    for &(name, id, trigger, role) in ATTACK_ABILITIES {
+        let input = game(name, &[]);
+        let eval = |combo: &[ComboStep]| {
+            let out = with_combo(&input, combo).unwrap();
+            let total = combo_of(&out).total;
+            let column = ability_damage(&out, out.current_player.champion_id, id);
+            (total, column, out.combo.len())
+        };
+
+        // Without the champion's own periodic or first hit damages
+        let (plain, column, _) = eval(&[Attack]);
+
+        match (trigger, role) {
+            // The attack is hit at the same health as the bonus
+            (Trigger::Direct, AttackRole::EmpowersAttack) => {
+                let (total, _, steps) = eval(&[Ability(id)]);
+                assert_eq!(steps, 2, "{name} {id:?}: an attack follows");
+                close_damage(total, plain + column, 2);
+            }
+            (Trigger::Direct, AttackRole::IsAttack) => {
+                let (_, _, steps) = eval(&[Ability(id)]);
+                assert_eq!(steps, 1, "{name} {id:?} is the attack");
+            }
+            (Trigger::WhileActive, _) => {
+                let (total, _, _) = eval(&[Ability(id), Attack]);
+                close_damage(total, plain + column, 2);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn first_attack_passives_apply_once() {
+    use ComboStep::Attack;
+
+    for &(name, id, trigger, _) in ATTACK_ABILITIES {
+        if trigger != Trigger::FirstHit {
+            continue;
+        }
+
+        let input = game(name, &[]);
+        let out = with_combo(&input, &[Attack, Attack, Attack]).unwrap();
+        let column = ability_damage(&out, out.current_player.champion_id, id);
+        let steps = combo_of(&out).steps;
+
+        assert!(column > 0, "{name}");
+        close_damage(steps[0], steps[1] + column, 2);
+        close_damage(steps[1], steps[2], 1);
+    }
+}
+
+#[test]
+fn different_empowerments_share_one_attack() {
+    use AbilityName::Void;
+    use ComboStep::{Ability, Attack, Crit};
+    let p = Ability(AbilityId::P(Void));
+    let q = Ability(AbilityId::Q(Void));
+    let input = game("Shaco", &[]);
+
+    // Deceive's attack from behind is also a Backstab
+    for (combo, expected) in [
+        (&[q, p, Attack][..], &[q, p, Attack][..]),
+        (&[q, p][..], &[q, p, Attack][..]),
+        (&[q, p, Crit][..], &[q, p, Crit][..]),
+        // The same one twice needs two attacks
+        (&[q, p, q, Attack][..], &[q, p, Attack, q, Attack][..]),
+    ] {
+        let out = with_combo(&input, combo).unwrap();
+        assert_eq!(&*out.combo, expected, "input {combo:?}");
+    }
+
+    let out = with_combo(&input, &[q, p, Attack]).unwrap();
+    let damage = |id| ability_damage(&out, ChampionId::Shaco, id);
+    let (deceive, backstab) = (damage(AbilityId::Q(Void)), damage(AbilityId::P(Void)));
+    let row = combo_of(&out);
+
+    assert!(deceive > 0 && backstab > 0);
+    close_damage(row.steps[0], deceive, 1);
+    close_damage(row.steps[1], backstab, 1);
+    close_damage(row.steps[2], out.enemy_damages(0).attacks.basic_attack, 1);
+    close_damage(row.total, row.steps[0] + row.steps[1] + row.steps[2], 2);
+}
+
+#[test]
+fn abilities_use_the_empowered_hits_of_some_champions() {
+    use AbilityName::{_1, _2, Max, Min, Void};
+    use ComboStep::{Ability, Attack};
+
+    // The next three attacks or abilities deal it
+    for (name, empower, ability) in [
+        ("Nami", AbilityId::E(Min), AbilityId::W(Max)),
+        ("Evelynn", AbilityId::Q(_1), AbilityId::Q(Min)),
+        ("Hwei", AbilityId::E(_2), AbilityId::Q(_2)),
+    ] {
+        let input = game(name, &[]);
+        let ability = Ability(ability);
+        let hits = [Attack, ability, Attack, ability, Attack];
+        let empowered = [&[Ability(empower)][..], &hits].concat();
+        let out = with_combo(&input, &empowered).unwrap();
+        let bonus = ability_damage(&out, out.current_player.champion_id, empower);
+        let plain = with_combo(&input, &hits).unwrap();
+
+        assert!(bonus > 0, "{name}");
+        close_damage(combo_of(&out).total, combo_of(&plain).total + 3 * bonus, 4);
+        close_damage(
+            combo_of(&out).steps[2],
+            combo_of(&plain).steps[1] + bonus,
+            1,
+        );
+        close_damage(combo_of(&out).steps[4], combo_of(&plain).steps[3], 1);
+    }
+
+    // Only the attacks of others do
+    let input = game("Sett", &[]);
+    let q = Ability(AbilityId::Q(Min));
+    let e = Ability(AbilityId::E(Void));
+    let out = with_combo(&input, &[q, e, Attack, Attack]).unwrap();
+    let plain = with_combo(&input, &[e, Attack, Attack]).unwrap();
+    let bonus = ability_damage(&out, ChampionId::Sett, AbilityId::Q(Min));
+
+    assert_eq!(combo_of(&out).steps[1], combo_of(&plain).steps[0]);
+    close_damage(combo_of(&out).total, combo_of(&plain).total + 2 * bonus, 3);
+}
+
+#[test]
+fn ekko_third_hit_counts_his_abilities() {
+    use AbilityName::Void;
+    use ComboStep::{Ability, Attack};
+    let input = game("Ekko", &[]);
+    let q = Ability(AbilityId::Q(Void));
+
+    // Both passes of Timewinder hit, so the attack after it is the third
+    let out = with_combo(&input, &[q, Attack, Attack]).unwrap();
+    let resonance = ability_damage(&out, ChampionId::Ekko, AbilityId::P(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+
+    assert!(resonance > 0);
+    close_damage(steps[1], basic + resonance, 2);
+    close_damage(steps[2], basic, 1);
+}
+
+#[test]
+fn kaisa_fifth_plasma_stack_ruptures() {
+    use AbilityName::{_1, Void};
+    use ComboStep::{Ability, Attack};
+    let input = game("Kai'Sa", &[]);
+    let out = with_combo(&input, &[Attack; 6]).unwrap();
+    let steps = combo_of(&out).steps;
+    let ctx = out.enemy_damages(0).ctx;
+
+    // Caustic Wounds grows with the stacks before the attack, and starts again
+    // once the fifth consumes them
+    let growth = steps[1] - steps[0];
+    assert!(growth > 0);
+    close_damage(steps[3], steps[0] + 3 * growth, 3);
+    close_damage(steps[5], steps[0], 1);
+
+    // 15% + 6% per 100 AP of the missing health, before the attack
+    let missing = steps[..4].iter().sum::<i32>() as f32;
+    let missing = missing + ctx.enemy_max_health - ctx.enemy_current_health;
+    let ratio = 0.15 + 0.06 * ctx.ability_power / 100.0;
+    let rupture = (missing * ratio * ctx.magic_multiplier()) as i32;
+    assert!(rupture > 0);
+    close_damage(steps[4], steps[0] + 4 * growth + rupture, 4);
+
+    // Void Seeker applies two stacks
+    let w = Ability(AbilityId::W(Void));
+    let out = with_combo(&input, &[w, Attack]).unwrap();
+    close_damage(combo_of(&out).steps[1], steps[0] + 2 * growth, 3);
+
+    // Its rupture can be listed too, on an attack of its own
+    let out = with_combo(&input, &[Ability(AbilityId::P(_1)), Attack]).unwrap();
+    assert_eq!(out.combo.len(), 2);
+    close_damage(combo_of(&out).steps[1], steps[0], 1);
+}
+
+#[test]
+fn sett_punches_with_his_right_every_second_attack() {
+    use AbilityName::Void;
+    use ComboStep::Attack;
+    let input = game("Sett", &[]);
+    let out = with_combo(&input, &[Attack; 4]).unwrap();
+    let right = ability_damage(&out, ChampionId::Sett, AbilityId::P(Void));
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+    let steps = combo_of(&out).steps;
+
+    assert!(right > 0);
+    for (n, &step) in steps[..4].iter().enumerate() {
+        close_damage(step, basic + (n as i32 % 2) * right, 2);
+    }
+}
+
+#[test]
+fn attacks_of_graves_hit_with_every_pellet() {
+    use ComboStep::{Attack, Crit};
+    let input = game("Graves", &[]);
+    let out = with_combo(&input, &[Attack, Crit]).unwrap();
+    let table = out.enemy_damages(0);
+
+    // 100% AD each at level 18, and a third of it for each pellet after the first
+    let ctx = table.ctx;
+    let attack = 1.9992 * ctx.attack_damage * ctx.physical_multiplier();
+    let steps = combo_of(&out).steps;
+
+    close_damage(table.attacks.basic_attack, attack as i32, 1);
+    close_damage(steps[0], attack as i32, 1);
+    close_damage(steps[1], (attack * ctx.crit_damage() / 100.0) as i32, 2);
+}
+
+#[test]
+fn attacks_of_ashe_grow_with_critical_strike_chance() {
+    use ComboStep::Attack;
+    let attack = |crit_chance| {
+        let mut input = game("Ashe", &[]);
+        input.active_player.champion_stats.crit_chance = crit_chance;
+        input.active_player.champion_stats.crit_damage = 100.0;
+        let out = with_combo(&input, &[Attack]).unwrap();
+        close_damage(
+            combo_of(&out).steps[0],
+            out.enemy_damages(0).attacks.basic_attack,
+            1,
+        );
+        combo_of(&out).steps[0]
+    };
+
+    let plain = attack(0.0);
+    assert!(plain > 0);
+    close_damage(attack(0.5), plain * 3 / 2, 1);
+    close_damage(attack(1.0), plain * 2, 1);
+}
+
+#[test]
+fn nether_blade_replaces_its_passive() {
+    use AbilityName::{_1, Void};
+    use ComboStep::{Ability, Attack};
+    let input = game("Kassadin", &[]);
+    let w = AbilityId::W(Void);
+    let out = with_combo(&input, &[Ability(w), Attack]).unwrap();
+    let ctx = out.enemy_damages(0).ctx;
+    let basic = out.enemy_damages(0).attacks.basic_attack;
+
+    // "deal increased bonus magic damage": 150 + 80% AP instead of 25 + 10% AP
+    let increased = (150.0 + 0.8 * ctx.ability_power) * ctx.magic_multiplier();
+    close_damage(combo_of(&out).total, basic + increased as i32, 2);
+    assert!(ability_damage(&out, ChampionId::Kassadin, AbilityId::W(_1)) > 0);
+}
+
+#[test]
+#[cfg(feature = "combos")]
+fn combos_empower_attacks_without_casting_e() {
+    use types::ComboElement::{self, Ability, Attack};
+
+    const fn q() -> ComboElement {
+        Ability(AbilityId::Q(AbilityName::Void))
+    }
+
+    // Tumble empowers the next attack; Condemn is cast on its own
+    let combos = ChampionId::Vayne.combos();
+    assert!(!combos.is_empty());
+    for combo in combos {
+        for pair in combo.windows(2) {
+            assert!(pair[0] != q() || pair[1] == Attack, "{combo:?}");
+        }
+    }
+
+    // A combo casts each of these once
+    for (champion, id) in [
+        (ChampionId::Volibear, AbilityId::E(AbilityName::Void)),
+        (ChampionId::Ekko, AbilityId::E(AbilityName::Void)),
+        (ChampionId::Kayle, AbilityId::E(AbilityName::Void)),
+        (ChampionId::Hecarim, AbilityId::E(AbilityName::Min)),
+        (ChampionId::Blitzcrank, AbilityId::E(AbilityName::Void)),
+    ] {
+        for combo in champion.combos() {
+            let casts = combo.iter().filter(|&&step| step == Ability(id)).count();
+            assert!(casts <= 1, "{champion:?} {combo:?}");
+        }
+    }
+}
+
+/// Every ability that grants attack damage for a while without dealing damage, with
+/// what it grants in [`game`]: 200 attack damage, 100 ability power and every rank
+const BUFFS: [(ChampionId, AbilityId, f32); 7] = {
+    use AbilityId::*;
+    use AbilityName::Void;
+
+    [
+        (ChampionId::Aatrox, R(Void), 80.0),
+        (ChampionId::Janna, E(Void), 40.0),
+        (ChampionId::Naafiri, W(Void), 44.0),
+        (ChampionId::Olaf, R(Void), 80.0),
+        (ChampionId::Riven, R(Void), 40.0),
+        (ChampionId::Twitch, R(Void), 60.0),
+        (ChampionId::Vayne, R(Void), 65.0),
+    ]
+};
+
+#[test]
+fn buffs_raise_the_attack_damage_of_the_next_steps() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, granted) in BUFFS {
+        let input = game(champion.name(), &[]);
+        let out = with_combo(&input, &[Attack, Ability(id), Attack]).unwrap();
+        let [before, buff, after] = *combo_of(&out).steps else {
+            panic!("{champion:?}: {:?}", out.combo)
+        };
+        let raised = granted * out.enemy_damages(0).ctx.physical_multiplier();
+
+        assert_eq!(buff, 0, "{champion:?}");
+        close_damage(after - before, math::helpers::round(raised), 2);
+    }
+}
+
+#[test]
+fn buffs_raise_the_damage_of_abilities() {
+    use ComboStep::Ability;
+
+    let ki_burst = AbilityId::W(AbilityName::Void);
+    let input = game("Riven", &[]);
+    let blade = Ability(AbilityId::R(AbilityName::Void));
+    let out = with_combo(&input, &[blade, Ability(ki_burst)]).unwrap();
+
+    let mut ctx = out.enemy_damages(0).ctx;
+    ctx.attack_damage *= 1.2;
+    let expected = ChampionId::Riven.eval(&ctx, ki_burst) * ctx.physical_multiplier();
+
+    close_damage(combo_of(&out).steps[1], math::helpers::round(expected), 1);
+}
+
+#[test]
+fn a_buff_cast_twice_does_not_stack() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, _) in BUFFS {
+        let input = game(champion.name(), &[]);
+        let once = with_combo(&input, &[Ability(id), Attack]).unwrap();
+        let twice = with_combo(&input, &[Ability(id), Ability(id), Attack]).unwrap();
+
+        assert_eq!(
+            combo_of(&once).total,
+            combo_of(&twice).total,
+            "{champion:?}"
+        );
+    }
+}
+
+/// The game already shows the current attack damage, so listing a buff changes the
+/// combo alone. A column would also count in the total of the row, which the
+/// recommendations compare
+#[test]
+fn buffs_change_no_row() {
+    use ComboStep::{Ability, Attack};
+
+    for (champion, id, _) in BUFFS {
+        assert!(champion.buffs().contains(&id), "{champion:?}");
+        assert!(champion.index_of_ability(id).is_none(), "{champion:?}");
+
+        let input = game(champion.name(), &[ItemId::TrinityForce]);
+        let plain = with_combo(&input, &[]).unwrap();
+        let out = with_combo(&input, &[Ability(id), Attack]).unwrap();
+
+        assert_eq!(plain.damages.rows(), out.damages.rows());
+        for r in 0..plain.damages.rows() {
+            assert_eq!(plain.damages.row(r), out.damages.row(r), "{champion:?} {r}");
+        }
+    }
+}
+
+#[test]
+fn every_buff_is_tested() {
+    use strum::VariantArray;
+
+    let buffs = <ChampionId as VariantArray>::VARIANTS
+        .iter()
+        .flat_map(|champion| champion.buffs().iter().map(move |&id| (*champion, id)))
+        .collect::<Vec<_>>();
+
+    assert_eq!(buffs, BUFFS.map(|(champion, id, _)| (champion, id)));
+}
+
+/// Wind Slash is the second cast of Blade of the Exile, which grants the attack damage
+#[test]
+#[cfg(feature = "combos")]
+fn riven_casts_blade_of_the_exile_before_wind_slash() {
+    use types::ComboElement::Ability;
+
+    let blade = Ability(AbilityId::R(AbilityName::Void));
+
+    for combo in ChampionId::Riven.combos() {
+        let slash = combo.iter().position(
+            |step| matches!(step, Ability(AbilityId::R(name)) if *name != AbilityName::Void),
+        );
+
+        if let Some(slash) = slash {
+            assert!(combo[..slash].contains(&blade), "{combo:?}");
+        }
+    }
 }
