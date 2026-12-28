@@ -50,6 +50,7 @@ impl Declarations {
         // Returned by the views of `math::owned::model`
         declarations.visit::<Labeled<AbilityId, i32>>();
         declarations.visit::<Labeled<ItemId, RangeDamage>>();
+        declarations.visit::<Labeled<math::model::BuffId, i32>>();
         declarations.visit::<Attacks>();
         declarations.visit::<Ctx>();
         declarations.visit::<Monster>();

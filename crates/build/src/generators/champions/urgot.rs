@@ -2,7 +2,12 @@ use super::*;
 
 impl Generator for Urgot {
     fn generate(&mut self) -> MayFail {
-        self.take_nth("Innate", 0, P(Void))?
+        let [execute] = self
+            .description(Key::R, "Active")?
+            .capture(regex!(r"below ([\d.]+)% of their maximum health"))?;
+
+        self.constant("R_EXECUTE_MAX_HEALTH_RATIO", execute / 100.0)?
+            .take_nth("Innate", 0, P(Void))?
             .damage_type(P(Void), Physical)
             .take("Physical Damage", Q(Void))?
             .take("Modified Physical Damage", W(Void))?

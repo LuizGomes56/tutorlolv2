@@ -229,7 +229,7 @@ pub fn EnemiesInput(props: &EnemiesInputProps) -> Html {
                         title={"Earth dragons"}
                         oninput={enemy_earth}
                         src={DragonImage::Earth}
-                        value={dragons.enemy_earth_dragons}
+                        value={dragons.enemy.earth}
                     />
                 }
                 <ChampionExceptionSelector

@@ -17,10 +17,10 @@ impl ReduceApply for Dragons {
 
     fn apply(&mut self, action: Self::Action) {
         match action {
-            Self::Action::AllyFire(value) => self.ally_fire_dragons = value,
-            Self::Action::AllyEarth(value) => self.ally_earth_dragons = value,
-            Self::Action::AllyChemtech(value) => self.ally_chemtech_dragons = value,
-            Self::Action::EnemyEarth(value) => self.enemy_earth_dragons = value,
+            Self::Action::AllyFire(value) => self.ally.fire = value,
+            Self::Action::AllyEarth(value) => self.ally.earth = value,
+            Self::Action::AllyChemtech(value) => self.ally.chemtech = value,
+            Self::Action::EnemyEarth(value) => self.enemy.earth = value,
         }
     }
 }

@@ -146,13 +146,13 @@ pub fn PlayerInput(props: &PlayerInputProps) -> Html {
                         title={"Fire dragons"}
                         oninput={ally_fire}
                         src={DragonImage::Fire}
-                        value={dragons.ally_fire_dragons}
+                        value={dragons.ally.fire}
                     />
                     <DragonInput
                         title={"Earth dragons"}
                         oninput={ally_earth}
                         src={DragonImage::Earth}
-                        value={dragons.ally_earth_dragons}
+                        value={dragons.ally.earth}
                     />
                 }
                 <ChampionExceptionSelector

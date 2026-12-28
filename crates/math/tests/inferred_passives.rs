@@ -116,7 +116,7 @@ fn jhin_gains_attack_damage_from_other_stats() {
         let level = NonZeroU8::new(level).unwrap();
         let mut input = game(ChampionId::Jhin, items, 0);
         input.active_player.data.level = level;
-        input.dragons.ally_fire_dragons = ally_fire_dragons;
+        input.dragons.ally.fire = ally_fire_dragons;
 
         stats(input).attack_damage / ChampionId::Jhin.base_stats(level, false).attack_damage
     };
@@ -180,7 +180,7 @@ fn vladimir_repeats_the_ability_power_of_riftmaker() {
     let health = stat(ItemId::Riftmaker, StatName::Health);
     let power = stat(ItemId::Riftmaker, StatName::AbilityPower);
     let mut input = game(ChampionId::Vladimir, &[ItemId::Riftmaker], 0);
-    input.dragons.ally_fire_dragons = 2;
+    input.dragons.ally.fire = 2;
 
     let fire = formulas::fire_dragon_mult(2);
     let stats = stats(input);

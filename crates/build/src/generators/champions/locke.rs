@@ -5,7 +5,32 @@ impl Generator for Locke {
         // Increased by a percent that grows with the target's missing health
         let increase = self.value_nth("Innate", 1, Key::P)?;
 
-        self.take_nth("Innate", 0, P(Void))?
+        // (values by rank + share per Sealed Champion * Stacks) * EnemyMaxHealth
+        let threshold = self.value("Execute Threshold", Key::R)?;
+        let (execute, per_stack) = (|| {
+            let Formula::Product(parts) = &threshold else {
+                return None;
+            };
+
+            let [Formula::Sum(terms), Formula::Var(EnemyMaxHealth)] = parts.as_slice() else {
+                return None;
+            };
+
+            let [by_rank, Formula::Product(stacks)] = terms.as_slice() else {
+                return None;
+            };
+
+            let [Formula::Const(per_stack), Formula::Var(Stacks)] = stacks.as_slice() else {
+                return None;
+            };
+
+            by_rank.default_values().map(|values| (values, *per_stack))
+        })()
+        .ok_or_else(|| format!("[Locke] R: unknown execute threshold {threshold:?}"))?;
+
+        self.constant("R_EXECUTE_MAX_HEALTH_RATIO", execute)?
+            .constant("R_EXECUTE_MAX_HEALTH_RATIO_PER_STACK", per_stack)?
+            .take_nth("Innate", 0, P(Void))?
             .edit(P(Void), |p| f![p * (1 + increase / 100)])
             .trigger(P(Void), Trigger::EveryHit)
             .comment(P(Void), "Silver Stake on-hit damage")

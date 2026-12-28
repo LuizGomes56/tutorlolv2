@@ -38,10 +38,10 @@ pub fn DragonDisplay(props: &DragonDisplayProps) -> Html {
                     </tr>
                 </thead>
                 <tbody>
-                    {row(dragons.ally_earth_dragons, dragons.enemy_earth_dragons, DragonImage::Earth)}
-                    {row(dragons.ally_fire_dragons, dragons.enemy_fire_dragons, DragonImage::Fire)}
-                    {row(dragons.ally_water_dragons, dragons.enemy_water_dragons, DragonImage::Ocean)}
-                    {row(dragons.ally_chemtech_dragons, dragons.enemy_chemtech_dragons, DragonImage::Chemtech)}
+                    {row(dragons.ally.earth, dragons.enemy.earth, DragonImage::Earth)}
+                    {row(dragons.ally.fire, dragons.enemy.fire, DragonImage::Fire)}
+                    {row(dragons.ally.water, dragons.enemy.water, DragonImage::Ocean)}
+                    {row(dragons.ally.chemtech, dragons.enemy.chemtech, DragonImage::Chemtech)}
                 </tbody>
             </table>
         </div>

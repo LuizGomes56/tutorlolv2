@@ -49,6 +49,10 @@ using live = new realtime.RealtimeBuilder(frame)
 A result has only the damages against each enemy unless more is asked for, which
 takes longer and makes the result larger:
 
+- `dragons` of the calculator takes the soul of the player's team and the Aspect of the
+  Dragon, as `{ ally: { soul: "Fire" }, aspect: 2100 }`, where `aspect` is the game time in
+  seconds at which the Elder Dragon was killed. A live game tells both. Their damage is in
+  `view.buffs()`.
 - `with_monsters(true)` adds the monsters to the calculator. Without it,
   `monster_view`, `monster_damages` and `monster_combo` are `undefined`
 - `with_purchases(true)` adds to realtime the items the champion commonly builds,

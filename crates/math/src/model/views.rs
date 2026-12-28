@@ -14,14 +14,14 @@ pub struct Labeled<T, D> {
 }
 
 impl<T: Copy, D> Labeled<T, D> {
-    /// The ability, item or rune that deals the damage
+    /// The ability, item, rune or buff that deals the damage
     pub const fn kind(&self) -> T {
         self.metadata.kind
     }
 }
 
 /// One row of a [`DamageTable`] with its labels: each ability deals one value,
-/// and each item and rune a [`RangeDamage`]
+/// as each buff, and each item and rune a [`RangeDamage`]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DamageView<'a> {
     pub damages: Damages<'a>,
@@ -31,6 +31,7 @@ pub struct DamageView<'a> {
     /// The simulated purchase of this row, label of the last item pair
     pub purchase: Option<TypeMetadata<ItemId>>,
     pub runes_meta: &'a [TypeMetadata<RuneId>],
+    pub buffs_meta: &'a [TypeMetadata<BuffId>],
 }
 
 impl<'a> DamageView<'a> {
@@ -43,7 +44,7 @@ impl<'a> DamageView<'a> {
         self.damages.ctx
     }
 
-    /// Sum of the on-hit range, abilities, items and runes, see [`Damages::sum`]
+    /// Sum of the on-hit range, abilities, items, runes and buffs, see [`Damages::sum`]
     pub const fn sum(&self) -> i32 {
         self.damages.sum()
     }
@@ -84,6 +85,20 @@ impl<'a> DamageView<'a> {
         self.runes()
             .find(|rune| rune.kind() == rune_id)
             .map(|rune| rune.damage)
+    }
+
+    /// Damage of each buff of dragons the player has
+    pub fn buffs(&self) -> impl Iterator<Item = Labeled<BuffId, i32>> + 'a {
+        self.buffs_meta
+            .iter()
+            .zip(self.damages.buffs)
+            .map(|(&metadata, &damage)| Labeled { metadata, damage })
+    }
+
+    pub fn buff(&self, buff_id: BuffId) -> Option<i32> {
+        self.buffs()
+            .find(|buff| buff.kind() == buff_id)
+            .map(|buff| buff.damage)
     }
 }
 
@@ -129,7 +144,7 @@ impl<'a> ComboView<'a> {
             .zip(self.row.steps.iter().copied())
     }
 
-    /// The step that brings health to `0`, and its position in the combo
+    /// The step that brings health to `0` or executes the target, and its position in the combo
     pub fn kill_step(&self) -> Option<(usize, ComboStep)> {
         let index = self.row.kill_step?;
 
@@ -159,6 +174,7 @@ impl Realtime<'_> {
             items_meta: &self.items_meta,
             purchase: purchase.map(|item_id| item_id.data().metadata),
             runes_meta: &self.runes_meta,
+            buffs_meta: &self.buffs_meta,
         }
     }
 
@@ -217,6 +233,7 @@ impl OutputGame {
             items_meta: &self.items_meta,
             purchase: None,
             runes_meta: &self.runes_meta,
+            buffs_meta: &self.buffs_meta,
         }
     }
 

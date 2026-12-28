@@ -209,9 +209,15 @@ pub fn generate(
         }
 
         let dragons = Dragons {
-            ally_fire_dragons: rng.index(5) as u16,
-            ally_earth_dragons: rng.index(5) as u16,
-            enemy_earth_dragons: rng.index(5) as u16,
+            ally: TeamDragons {
+                fire: rng.index(5) as u16,
+                earth: rng.index(5) as u16,
+                ..TeamDragons::default()
+            },
+            enemy: TeamDragons {
+                earth: rng.index(5) as u16,
+                ..TeamDragons::default()
+            },
             ..Dragons::default()
         };
 
@@ -251,7 +257,7 @@ pub fn generate(
                     champion_id: enemy.champion_id,
                     stacks: enemy.stacks,
                     level: enemy.level,
-                    earth_dragons: dragons.enemy_earth_dragons,
+                    earth_dragons: dragons.enemy.earth,
                     ..Default::default()
                 }
                 .full_state(ResistShred::new(&PlayerStats::default()));

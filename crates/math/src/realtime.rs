@@ -289,8 +289,11 @@ fn eval<'a>(
     // If we don't know his team, put in team `Team::default()`, which by now is `Team::Blue`.
     // Note that it may lead to incorrect results, but it is better than not giving any results
     let current_player_team = current_player.team.parse().unwrap_or_default();
-    let dragons = get_dragons(events, all_players, current_player_team);
-    let enemy_earth_dragons = dragons.enemy_earth_dragons;
+    let mut dragons = get_dragons(events, all_players, current_player_team);
+
+    dragons.aspect = current_player.aspect_of_the_dragon(events, all_players, game_time);
+
+    let enemy_earth_dragons = dragons.enemy.earth;
 
     let ability_levels = abilities.ability_levels();
 
@@ -388,8 +391,8 @@ fn eval<'a>(
 
     apply_known(&mut base_modifiers, &owned_items, None);
 
-    let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-    let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
+    let fire = formulas::fire_dragon_mult(dragons.ally.fire);
+    let earth = formulas::earth_dragon_mult(dragons.ally.earth);
 
     // Prepare attacker-side inputs once; target defenses and contexts remain per enemy.
     let simulated_candidates = siml_items
@@ -458,6 +461,8 @@ fn eval<'a>(
         runes: DamageKind::runes(&current_player_runes, current_player_cache_attack_type),
         // Rune stacks are not in the live game data, so they are zero unless known
         rune_stacks: RuneStacks::from_exceptions(&rune_exceptions),
+        dragons,
+        buffs: dragons.buffs(),
         basic_attack: current_player_champion_id.data().basic_attack,
     };
 
@@ -763,16 +768,60 @@ fn eval<'a>(
         scoreboard,
         items_meta: eval_data.items.metadata,
         runes_meta: eval_data.runes.metadata,
+        buffs_meta: eval_data.buffs,
         game_time: game_time as _,
         ability_levels,
         dragons,
     })
 }
 
+impl RiotAllPlayers<'_> {
+    /// When the Elder Dragon whose buff the player still has was killed, in seconds of
+    /// the game, see [`Dragons::aspect`]. The buff ends with its duration or the
+    /// player's death. It counts for one who was dead when the dragon was killed but
+    /// is alive by now, as the events don't say when players respawn
+    pub fn aspect_of_the_dragon(
+        &self,
+        events: &[RealtimeEvent],
+        players: &[RiotAllPlayers],
+        game_time: f32,
+    ) -> Option<u16> {
+        if self.is_dead {
+            return None;
+        }
+
+        let mut killed_at = None;
+
+        for event in events {
+            match event.kind {
+                RiotEventKind::DragonKill {
+                    dragon_type: "Elder",
+                    kill: RiotMonsterKill { killer_name, .. },
+                } if players
+                    .iter()
+                    .any(|player| player.team == self.team && player.is_named(killer_name)) =>
+                {
+                    killed_at = Some(event.event_time)
+                }
+                RiotEventKind::ChampionKill { victim_name, .. } if self.is_named(victim_name) => {
+                    killed_at = None
+                }
+                _ => {}
+            }
+        }
+
+        killed_at
+            .filter(|time| game_time - time < crate::rules::aspect_of_the_dragon::DURATION)
+            .map(|time| time as u16)
+    }
+}
+
 /// Reads all game events and looks for dragon kills, returning a struct with
 /// the number of killed dragons for each team. A slice with information about
 /// all players in the game needs to be provided so the dragon kill per team
-/// can be assigned correctly. Kills by anything but a player are ignored
+/// can be assigned correctly. Kills by anything but a player are ignored.
+/// [`Dragons::aspect`] is left out, as it depends on the player, see
+/// [`RiotAllPlayers::aspect_of_the_dragon`]
 pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: Team) -> Dragons {
     let mut dragons = Dragons::default();
 
@@ -786,25 +835,10 @@ pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: T
         {
             let player_team = Team::from_str(player.team).unwrap_or_default();
 
-            let count = match (dragon, player_team == team) {
-                ("Air", true) => &mut dragons.ally_air_dragons,
-                ("Air", false) => &mut dragons.enemy_air_dragons,
-                ("Chemtech", true) => &mut dragons.ally_chemtech_dragons,
-                ("Chemtech", false) => &mut dragons.enemy_chemtech_dragons,
-                ("Earth", true) => &mut dragons.ally_earth_dragons,
-                ("Earth", false) => &mut dragons.enemy_earth_dragons,
-                ("Elder", true) => &mut dragons.ally_elder_dragons,
-                ("Elder", false) => &mut dragons.enemy_elder_dragons,
-                ("Fire", true) => &mut dragons.ally_fire_dragons,
-                ("Fire", false) => &mut dragons.enemy_fire_dragons,
-                ("Hextech", true) => &mut dragons.ally_hextech_dragons,
-                ("Hextech", false) => &mut dragons.enemy_hextech_dragons,
-                ("Water", true) => &mut dragons.ally_water_dragons,
-                ("Water", false) => &mut dragons.enemy_water_dragons,
-                _ => continue,
-            };
-
-            *count += 1;
+            match player_team == team {
+                true => dragons.ally.add(dragon),
+                false => dragons.enemy.add(dragon),
+            }
         }
     }
 

@@ -295,8 +295,8 @@ impl InferStats<'_> {
             stats.max_health += HEALTH + MAX_HEALTH_RATIO * stats.max_health;
         }
 
-        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
+        let fire = formulas::fire_dragon_mult(dragons.ally.fire);
+        let earth = formulas::earth_dragon_mult(dragons.ally.earth);
 
         match champion_id {
             ChampionId::Vladimir => {
@@ -965,6 +965,8 @@ pub fn calculator_with_combo(
         items: DamageKind::items(&current_player_items, attack_type),
         runes: DamageKind::runes(&current_player_runes, attack_type),
         rune_stacks: RuneStacks::from_exceptions(rune_exceptions),
+        dragons,
+        buffs: dragons.buffs(),
         basic_attack: current_player_cache.basic_attack,
     };
 
@@ -1025,7 +1027,7 @@ pub fn calculator_with_combo(
         &eval_data,
         champion_modifiers,
         shred,
-        game.dragons.enemy_earth_dragons,
+        game.dragons.enemy.earth,
         EnemyMap {
             champion_id: current_player_champion_id,
             game_map,
@@ -1061,6 +1063,7 @@ pub fn calculator_with_combo(
         damages,
         items_meta: eval_data.items.metadata,
         runes_meta: eval_data.runes.metadata,
+        buffs_meta: eval_data.buffs,
         tower_damages,
         enemies,
         combo,

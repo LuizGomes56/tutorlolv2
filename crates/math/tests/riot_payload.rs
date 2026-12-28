@@ -1,6 +1,6 @@
 //! The Riot types read the whole response of the game client
 use math::{
-    model::{Dragons, Team},
+    model::{DragonSoul, Dragons, Team, TeamDragons},
     riot::*,
 };
 use std::path::Path;
@@ -243,8 +243,8 @@ fn dragons_count_for_the_killer_team() {
 
     let dragons = math::realtime::get_dragons(&game.events.events, &game.all_players, team);
 
-    assert_eq!(dragons.ally_earth_dragons, 1);
-    assert_eq!(dragons.ally_fire_dragons, 1);
+    assert_eq!(dragons.ally.earth, 1);
+    assert_eq!(dragons.ally.fire, 1);
 }
 
 #[test]
@@ -258,8 +258,8 @@ fn enemy_dragons_count_for_the_enemy_team() {
 
     let dragons = math::realtime::get_dragons(&game.events.events, &game.all_players, team);
 
-    assert_eq!(dragons.enemy_earth_dragons, 1);
-    assert_eq!(dragons.ally_earth_dragons, 0);
+    assert_eq!(dragons.enemy.earth, 1);
+    assert_eq!(dragons.ally.earth, 0);
 }
 
 #[test]
@@ -304,33 +304,44 @@ fn every_dragon_counts_for_the_team_that_killed_it() {
     assert_eq!(
         dragons,
         Dragons {
-            ally_air_dragons: 1,
-            ally_chemtech_dragons: 1,
-            ally_earth_dragons: 1,
-            ally_elder_dragons: 1,
-            ally_fire_dragons: 1,
-            ally_hextech_dragons: 1,
-            ally_water_dragons: 1,
-            enemy_air_dragons: 2,
-            enemy_chemtech_dragons: 2,
-            enemy_earth_dragons: 2,
-            enemy_elder_dragons: 2,
-            enemy_fire_dragons: 2,
-            enemy_hextech_dragons: 2,
-            enemy_water_dragons: 2,
+            ally: TeamDragons {
+                air: 1,
+                chemtech: 1,
+                earth: 1,
+                elder: 1,
+                fire: 1,
+                hextech: 1,
+                water: 1,
+                // The fourth elemental one
+                soul: Some(DragonSoul::Fire),
+            },
+            enemy: TeamDragons {
+                air: 2,
+                chemtech: 2,
+                earth: 2,
+                elder: 2,
+                fire: 2,
+                hextech: 2,
+                water: 2,
+                soul: Some(DragonSoul::Chemtech),
+            },
+            aspect: None,
         }
     );
 }
 
-/// Requests from before the other dragons were counted only have four of them
+/// An input only names the dragons that a team has
 #[test]
 fn missing_dragons_are_none() {
-    let dragons = serde_json::from_str::<Dragons>(r#"{"ally_fire_dragons":2}"#).unwrap();
+    let dragons = serde_json::from_str::<Dragons>(r#"{"ally":{"fire":2}}"#).unwrap();
 
     assert_eq!(
         dragons,
         Dragons {
-            ally_fire_dragons: 2,
+            ally: TeamDragons {
+                fire: 2,
+                ..TeamDragons::default()
+            },
             ..Dragons::default()
         }
     );

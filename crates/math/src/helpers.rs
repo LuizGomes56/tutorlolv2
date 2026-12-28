@@ -633,8 +633,8 @@ impl PlayerStats {
     pub const fn with_item_stats(&self, item: ItemId, dragons: Dragons, game_map: GameMap) -> Self {
         self.with_item_stats_with_multipliers(
             item,
-            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
-            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally.fire),
+            formulas::earth_dragon_mult(dragons.ally.earth),
             game_map,
         )
     }
@@ -1224,8 +1224,8 @@ impl SelfState {
             owned,
             &[],
             champion,
-            formulas::fire_dragon_mult(dragons.ally_fire_dragons),
-            formulas::earth_dragon_mult(dragons.ally_earth_dragons),
+            formulas::fire_dragon_mult(dragons.ally.fire),
+            formulas::earth_dragon_mult(dragons.ally.earth),
             game_map,
         )
     }
@@ -1813,6 +1813,15 @@ impl DamageTable {
             row.runes,
             |rune_id| data.rune_stacks.get(rune_id),
         );
+
+        for (slot, metadata) in row.buffs.iter_mut().zip(&data.buffs) {
+            core::hint::cold_path();
+
+            *slot = round(
+                modifiers.damages.modifier(metadata.damage_type)
+                    * data.dragons.buff_damage(metadata.kind, &ctx),
+            );
+        }
 
         let a = Attacks::new(&ctx, onhit, data.basic_attack, modifiers.damages.global_mod);
 

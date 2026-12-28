@@ -33,6 +33,7 @@ pub mod formulas;
 
 mod combo;
 mod damage_table;
+mod dragons;
 mod known_game;
 mod monsters;
 mod owned_input;
@@ -40,6 +41,7 @@ mod views;
 
 pub use combo::*;
 pub use damage_table::{DamageTableMut, MonsterGroup};
+pub use dragons::*;
 pub use known_game::*;
 pub use monsters::*;
 pub use owned_input::*;
@@ -133,15 +135,17 @@ pub struct Realtime<'a> {
     /// Vector of the [`TypeMetadata<RuneId>`] of all damaging runes the player had
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
 
+    /// Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+    pub buffs_meta: Box<[TypeMetadata<BuffId>]>,
+
     /// Game time in seconds
     pub game_time: u32,
 
     /// Level of each ability of the current player
     pub ability_levels: AbilityLevels,
 
-    /// Contains which dragons were associated, and to which team.
-    /// Only `Earth`, `Fire` and `Chemtech` dragons are considered,
-    /// since the others doesn't give any damage-related bonus
+    /// The dragons each team killed, their souls, and whether the player has the
+    /// Aspect of the Dragon
     pub dragons: Dragons,
 }
 
@@ -341,6 +345,9 @@ pub struct DamageEvalData {
     pub items: DamageKind<ItemId>,
     pub runes: DamageKind<RuneId>,
     pub rune_stacks: RuneStacks,
+    /// The dragons of the game, and their buffs that deal damage
+    pub dragons: Dragons,
+    pub buffs: Box<[TypeMetadata<BuffId>]>,
     /// The champion's basic attack, see [`crate::libgen::Champion::basic_attack`]
     pub basic_attack: Closure,
 }
@@ -716,6 +723,8 @@ pub struct DamageLayout {
     pub abilities: u16,
     pub items: u16,
     pub runes: u16,
+    /// Buffs of dragons, see [`BuffId`]
+    pub buffs: u16,
     /// Steps of the expanded combo, see [`ComboRow`]. Rows have no combo columns
     /// when it is `0`
     pub combo: u16,
@@ -732,6 +741,7 @@ impl DamageLayout {
             abilities: data.abilities.closures.len() as _,
             items: (data.items.closures.len() + if extra_pair { 2 } else { 0 }) as _,
             runes: data.runes.closures.len() as _,
+            buffs: data.buffs.len() as _,
             combo: 0,
         }
     }
@@ -758,6 +768,7 @@ impl DamageLayout {
             + self.abilities as usize
             + self.items as usize
             + self.runes as usize
+            + self.buffs as usize
             + self.combo_columns()
     }
 }
@@ -793,6 +804,8 @@ pub struct Damages<'a> {
     pub abilities: &'a [i32],
     pub items: &'a [i32],
     pub runes: &'a [i32],
+    /// One value for each buff of dragons, see [`BuffId`]
+    pub buffs: &'a [i32],
     pub ctx: Ctx,
 }
 
@@ -803,6 +816,7 @@ pub struct DamagesMut<'a> {
     pub abilities: &'a mut [i32],
     pub items: &'a mut [i32],
     pub runes: &'a mut [i32],
+    pub buffs: &'a mut [i32],
     /// Combo columns, see [`ComboRow`]. Empty without a combo
     pub combo: &'a mut [i32],
 }
@@ -843,6 +857,7 @@ impl Damages<'_> {
             + sum_slice(self.abilities)
             + sum_slice(self.items)
             + sum_slice(self.runes)
+            + sum_slice(self.buffs)
     }
 }
 
@@ -995,45 +1010,6 @@ impl ValueException {
 
         result
     }
-}
-
-/// Holds the number of dragons and their types, associated to the ally or enemy team.
-/// The names are those of Riot: `air` is the Cloud Drake, `earth` the Mountain, `fire` the
-/// Infernal and `water` the Ocean
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(default)
-)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
-pub struct Dragons {
-    /// Read, not used by the engine yet
-    pub ally_air_dragons: u16,
-    /// Read, not used by the engine yet
-    pub ally_chemtech_dragons: u16,
-    pub ally_earth_dragons: u16,
-    /// Read, not used by the engine yet
-    pub ally_elder_dragons: u16,
-    pub ally_fire_dragons: u16,
-    /// Read, not used by the engine yet
-    pub ally_hextech_dragons: u16,
-    /// Read, not used by the engine yet
-    pub ally_water_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_air_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_chemtech_dragons: u16,
-    pub enemy_earth_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_elder_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_fire_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_hextech_dragons: u16,
-    /// Read, not used by the engine yet
-    pub enemy_water_dragons: u16,
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
@@ -1240,6 +1216,8 @@ pub struct OutputGame {
     pub tower_damages: [i32; L_TWRD],
     pub items_meta: Box<[TypeMetadata<ItemId>]>,
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
+    /// Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+    pub buffs_meta: Box<[TypeMetadata<BuffId>]>,
     /// Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
     /// the columns of [`DamageTable::combo`]. Empty without a combo
     pub combo: Box<[ComboStep]>,
@@ -1385,7 +1363,6 @@ impl_default!(SimpleStats, 0, f32);
 impl_default!(DamageModifiers, 1, f32);
 impl_default!(AbilityModifiers, 1, f32);
 impl_default!(Modifiers, 1, f32);
-impl_default!(Dragons, 0, u8);
 impl_default!(RangeDamage, 0, i32);
 
 impl<T> Default for InputMinData<'_, T> {

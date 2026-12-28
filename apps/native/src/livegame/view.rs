@@ -493,26 +493,10 @@ fn scoreboard(game: &Game) -> [AnyElement; 2] {
 fn dragons(game: &Game) -> AnyElement {
     let dragons = game.dragons;
     let rows = [
-        (
-            "Earth",
-            dragons.ally_earth_dragons,
-            dragons.enemy_earth_dragons,
-        ),
-        (
-            "Fire",
-            dragons.ally_fire_dragons,
-            dragons.enemy_fire_dragons,
-        ),
-        (
-            "Ocean",
-            dragons.ally_water_dragons,
-            dragons.enemy_water_dragons,
-        ),
-        (
-            "Chemtech",
-            dragons.ally_chemtech_dragons,
-            dragons.enemy_chemtech_dragons,
-        ),
+        ("Earth", dragons.ally.earth, dragons.enemy.earth),
+        ("Fire", dragons.ally.fire, dragons.enemy.fire),
+        ("Ocean", dragons.ally.water, dragons.enemy.water),
+        ("Chemtech", dragons.ally.chemtech, dragons.enemy.chemtech),
     ];
 
     let text = |text: String| Cell::new(div().child(text));

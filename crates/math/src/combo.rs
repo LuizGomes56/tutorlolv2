@@ -15,9 +15,13 @@ use {
         helpers::round,
         libgen::{Closure, champions, items},
         model::*,
+        rules,
     },
     alloc::{boxed::Box, vec::Vec},
-    types::{AbilityId, AbilityName, AttackType, Attrs, Ctx, DamageType, Trigger, TypeMetadata},
+    types::{
+        AbilityId, AbilityName, AdaptiveType, AttackType, Attrs, Ctx, DamageType, TargetKind,
+        Trigger, TypeMetadata,
+    },
 };
 
 pub use crate::model::MAX_COMBO_STEPS;
@@ -139,6 +143,19 @@ pub(crate) struct FightState {
     /// The target is marked: the next attack strikes again, see
     /// [`ChampionId::marked_strike`]
     pub marked: bool,
+}
+
+/// Health below which an ability kills a champion, see [`ChampionId::execute`]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Execute {
+    /// Who already is below it when the ability hits, as Pyke's R
+    Already(f32),
+    /// Who the ability leaves below it, as Draven's R
+    OnHit(f32),
+    /// As [`Self::OnHit`], and who any later damage leaves below it: it leaves a mark,
+    /// a burn or a leash that lasts, as Urgot's R. As a buff, it is taken to last until
+    /// the end of the combo, whose duration is unknown
+    Lasting(f32),
 }
 
 /// Cumulative event counts for periodic effects, starting at zero for each row.
@@ -316,6 +333,67 @@ impl ChampionId {
             }
             _ => None,
         }
+    }
+
+    /// Execute threshold of an ability that hits a champion. Those that only execute
+    /// minions or monsters are left out
+    pub(crate) fn execute(self, id: AbilityId, ctx: &Ctx) -> Option<Execute> {
+        use AbilityName::*;
+
+        let max_health = ctx.enemy_max_health;
+
+        Some(match (self, id) {
+            (Self::AurelionSol, AbilityId::E(_)) => {
+                use champions::aurelion_sol::*;
+
+                Execute::Lasting(
+                    max_health
+                        * (E_EXECUTE_MAX_HEALTH_RATIO
+                            + E_EXECUTE_MAX_HEALTH_RATIO_PER_STACK * ctx.stacks),
+                )
+            }
+            // Each stack of Adoration is a point of health
+            (Self::Draven, AbilityId::R(_)) => Execute::OnHit(ctx.stacks),
+            (Self::Locke, AbilityId::R(_)) => {
+                use champions::locke::*;
+
+                Execute::Lasting(
+                    max_health
+                        * (formulas::by_rank(&R_EXECUTE_MAX_HEALTH_RATIO, ctx.ability_levels.r)
+                            + R_EXECUTE_MAX_HEALTH_RATIO_PER_STACK * ctx.stacks),
+                )
+            }
+            // The threshold is a value of the ability
+            (Self::Pyke, AbilityId::R(Void)) => {
+                let index = self.index_of_ability(AbilityId::R(_1))?;
+
+                Execute::Already(self.data().closures[index](ctx))
+            }
+            (Self::Smolder, AbilityId::Q(_))
+                if ctx.stacks >= champions::smolder::Q_EXECUTE_STACKS =>
+            {
+                Execute::Lasting(max_health * champions::smolder::Q_EXECUTE_MAX_HEALTH_RATIO)
+            }
+            (Self::Syndra, AbilityId::R(_))
+                if ctx.stacks >= champions::syndra::R_EXECUTE_STACKS =>
+            {
+                Execute::OnHit(max_health * champions::syndra::R_EXECUTE_MAX_HEALTH_RATIO)
+            }
+            (Self::Urgot, AbilityId::R(_)) => {
+                Execute::Lasting(max_health * champions::urgot::R_EXECUTE_MAX_HEALTH_RATIO)
+            }
+            (Self::Zeri, AbilityId::P(Min)) => {
+                use champions::zeri::*;
+
+                let level = core::num::NonZeroU8::new(ctx.level as u8)?;
+
+                Execute::Already(
+                    formulas::by_level(P_EXECUTE_MIN_HEALTH, P_EXECUTE_MAX_HEALTH, level)
+                        + P_EXECUTE_AP_RATIO * ctx.ability_power,
+                )
+            }
+            _ => return None,
+        })
     }
 
     /// Changes the fight after `step` dealt its damage. Hand-written for the
@@ -923,6 +1001,27 @@ impl ComboSource<'_> {
         let mut health = state.current_stats.current_health;
         let mut total = 0.0;
         let mut kill_step = -1;
+        // Health below which any damage kills the target. Only champions are executed
+        let executable = matches!(state.target_kind, TargetKind::Champion);
+        let mut execute = 0.0f32;
+
+        if executable {
+            let mut ratio = 0.0f32;
+
+            if owns(ItemId::TheCollector) {
+                ratio = items::the_collector::DEATH_EXECUTE_MAX_HEALTH_RATIO;
+            }
+
+            if self.data.dragons.aspect.is_some() {
+                ratio = ratio.max(rules::aspect_of_the_dragon::EXECUTE_MAX_HEALTH_RATIO);
+            }
+
+            execute = ratio * ctx.enemy_max_health;
+        }
+
+        // Buffs of dragons that didn't deal their damage yet. Each does once, as the
+        // combo has no time to tell whether their cooldowns end
+        let mut buffs = !self.data.buffs.is_empty();
         let mut counters = HitCounters {
             passive_hits: self.champion_id.starting_hits(ctx.stacks),
             ..HitCounters::default()
@@ -1235,6 +1334,20 @@ impl ComboSource<'_> {
             damage += periodic;
             physical |= periodic_physical;
 
+            if buffs && bonus + damage > 0.0 {
+                core::hint::cold_path();
+                buffs = false;
+
+                for metadata in &self.data.buffs {
+                    let buff = modifiers.damages.modifier(metadata.damage_type)
+                        * self.data.dragons.buff_damage(metadata.kind, &ctx);
+
+                    damage += buff;
+                    physical |= metadata.damage_type == DamageType::Adaptive
+                        && matches!(modifiers.damages.adaptive_type, AdaptiveType::Physical);
+                }
+            }
+
             // The bonus column and attack column are separate for display,
             // but the state, total, kill step and Carve see a single event.
             out[i] = round(damage);
@@ -1244,7 +1357,28 @@ impl ComboSource<'_> {
             health -= damage;
             total += damage;
 
-            if kill_step < 0 && health <= 0.0 {
+            // What the step leaves the target below, or found it below
+            let mut executed = damage > 0.0 && health < execute;
+
+            if executable
+                && damage > 0.0
+                && let ComboStep::Ability(id) = attack_step
+                && self.ability_available(id, &ctx)
+                && let Some(threshold) = self.champion_id.execute(id, &ctx)
+            {
+                core::hint::cold_path();
+
+                executed |= match threshold {
+                    Execute::Already(threshold) => current_health < threshold,
+                    Execute::OnHit(threshold) => health < threshold,
+                    Execute::Lasting(threshold) => {
+                        execute = execute.max(threshold);
+                        health < threshold
+                    }
+                };
+            }
+
+            if kill_step < 0 && (health <= 0.0 || executed) {
                 kill_step = i as i32;
             }
 

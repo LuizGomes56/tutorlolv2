@@ -92,6 +92,7 @@ crate::decl_items!(
     SunderedSky,
     SunfireAegis,
     Terminus,
+    TheCollector,
     Thornmail,
     Tiamat,
     TitanicHydra,
