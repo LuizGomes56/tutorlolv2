@@ -76,6 +76,39 @@ The first optimized/native build can take substantially longer than the actual
 measurement. `--portable` retains any caller-supplied Rust flags. Generated
 fixtures/results are ignored by Git; source code and this README are not.
 
+## Compare two builds
+
+`--compare` takes the folders of two builds' `perf` and `realtime` binaries, runs them
+in turns on the same games, and exits with 1 if the second one is more than 10% slower:
+
+```bash
+cargo build --profile perf -p perf
+cp target/perf/{perf,realtime} before/
+# change something, then
+cargo build --profile perf -p perf
+cargo perf --compare before target/perf
+cargo perf --compare before target/perf --rounds 20 --limit 5
+```
+
+Copies of the repository in different folders need a `target` each. In a shared one,
+Cargo takes the crates of the first copy as up to date for the second.
+
+It compares the fastest sample of every run, because other programs only ever make a
+sample slower. The table also shows whether both builds returned the same results. If
+the second build can't read the games of the first, it generates its own and the times
+are shown but not judged.
+
+`.github/workflows/performance.yml` does this for each pull request that touches the
+engine, against the branch it targets. The game data it builds with is an archive made by:
+
+```bash
+cargo run -p build -- --bundle bundles/16.24.1-math.tar.zst
+(cd bundles && sha256sum 16.24.1-math.tar.zst) > .github/actions/game-data/archive.sha256
+```
+
+Upload the archive to the folder of the repository variable `GAME_DATA_URL`. Make a new
+one, with a new name, after a patch or when the build reads a new file.
+
 ## Realtime function
 
 ```bash

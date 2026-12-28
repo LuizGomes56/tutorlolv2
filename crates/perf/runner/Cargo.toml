@@ -3,3 +3,6 @@ name = "perf_runner"
 version = "0.1.0"
 edition.workspace = true
 publish = false
+
+[dependencies]
+serde_json = { workspace = true, default-features = true }

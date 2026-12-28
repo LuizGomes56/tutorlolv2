@@ -1,5 +1,7 @@
 use std::{env, ffi::OsString, path::Path, process::Command};
 
+pub mod compare;
+
 /// Builds and runs the optimized harness while preserving native OS arguments.
 pub struct Runner {
     binary: &'static str,

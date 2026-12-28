@@ -1,6 +1,7 @@
 use crate::{FORMULA_DOCS_ENV, MayFail};
 use rayon::prelude::*;
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -49,49 +50,78 @@ impl BuildContext {
         )
     }
 
+    /// Inputs the build can't run without. Folders stand for every file in them
+    const REQUIRED: [&str; 16] = [
+        "crates/build/src/generators/champions",
+        "crates/build/src/generators/items",
+        "crates/build/src/generators/runes",
+        "cache/wiki/champions/full.json",
+        "cache/wiki/champions/model.json",
+        "cache/wiki/items/full.json",
+        "cache/wiki/items/data.lua",
+        "cache/wiki/runes/full.json",
+        "cache/wiki/runes",
+        "cache/wiki/spells/full.json",
+        "cache/wiki/gold_value/full.json",
+        "cache/wiki/monsters/full.json",
+        "cache/wiki/rules/full.json",
+        "cache/riot/items.json",
+        "cache/riot/runes.json",
+        "cache/riot/champion_languages.json",
+    ];
+
+    /// Inputs the build runs without
+    const OPTIONAL: [&str; 4] = [
+        "cache/wiki/map_changes/full.json",
+        "cache/riot/item_languages.json",
+        "cache/riot/rune_languages.json",
+        "cache/app/recommendations.json",
+    ];
+
     pub fn inputs(&self) -> Vec<PathBuf> {
-        [
-            "crates/build/src/generators/champions",
-            "crates/build/src/generators/items",
-            "crates/build/src/generators/runes",
-            "cache/wiki/champions/full.json",
-            "cache/wiki/champions/model.json",
-            "cache/wiki/items/full.json",
-            "cache/wiki/items/data.lua",
-            "cache/wiki/runes/full.json",
-            "cache/wiki/runes",
-            "cache/wiki/spells/full.json",
-            "cache/wiki/gold_value/full.json",
-            "cache/wiki/monsters/full.json",
-            "cache/wiki/rules/full.json",
-            "cache/wiki/map_changes/full.json",
-            "cache/riot/items.json",
-            "cache/riot/runes.json",
-            "cache/riot/champion_languages.json",
-            "cache/riot/item_languages.json",
-            "cache/riot/rune_languages.json",
-            "cache/app/recommendations.json",
-        ]
-        .into_iter()
-        .map(|path| {
+        let required = Self::REQUIRED.into_iter().map(|path| self.root.join(path));
+
+        // Cargo repeatedly rebuilds for nonexistent paths. Watch the nearest
+        // existing parent until the optional files appear.
+        let optional = Self::OPTIONAL.into_iter().map(|path| {
             let mut path = self.root.join(path);
 
-            // Cargo repeatedly rebuilds for nonexistent paths. Watch the nearest
-            // existing parent until the optional recommendations, map changes and
-            // item and rune languages files appear.
-            if path.ends_with("cache/app/recommendations.json")
-                || path.ends_with("cache/wiki/map_changes/full.json")
-                || path.ends_with("cache/riot/item_languages.json")
-                || path.ends_with("cache/riot/rune_languages.json")
-            {
-                while !path.exists() && path != self.root {
-                    path.pop();
-                }
+            while !path.exists() && path != self.root {
+                path.pop();
             }
 
             path
-        })
-        .collect()
+        });
+
+        required.chain(optional).collect()
+    }
+
+    /// Packs the game data this build reads into `out`, so that a machine without
+    /// the cache can build `math`: `.github/workflows/performance.yml` downloads it.
+    /// It has the parsed files, unlike the bundles of `wiki bundle create`, which
+    /// hold the downloads they are parsed from
+    pub fn bundle(&self, version: &str, out: &Path) -> MayFail {
+        let optional = Self::OPTIONAL
+            .into_iter()
+            .filter(|path| self.root.join(path).exists());
+
+        let mut files = BTreeSet::new();
+
+        for path in Self::REQUIRED
+            .into_iter()
+            .chain(optional)
+            .map(Path::new)
+            .filter(|path| path.starts_with("cache"))
+        {
+            match self.root.join(path).is_dir() {
+                true => files.extend(wiki::bundle::files(&self.root, path)?),
+                false => {
+                    files.insert(path.to_owned());
+                }
+            }
+        }
+
+        wiki::bundle::pack(&self.root, &files, &BTreeSet::new(), version, out)
     }
 }
 

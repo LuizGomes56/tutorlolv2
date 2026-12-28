@@ -1,0 +1,30 @@
+name: Game data
+description: Downloads the parsed game data that the build script of `math` reads into `cache/`
+
+# The archive is made with `cargo run -p build -- --bundle bundles/NAME.tar.zst`.
+# `archive.sha256` has the name and the hash of the one this commit is built with. Give
+# every archive a new name: older branches still download the one they were made with
+inputs:
+  url:
+    description: Folder the archive is served from
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        URL: ${{ inputs.url }}
+        ARCHIVE: ${{ github.action_path }}/archive.sha256
+      run: |
+        if [ -z "$URL" ]; then
+          echo "::error::Set the repository variable GAME_DATA_URL to the folder the archive is served from"
+          exit 1
+        fi
+
+        read -r _ name < "$ARCHIVE"
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+          --output "$name" "${URL%/}/$name"
+        sha256sum --check "$ARCHIVE"
+        tar --zstd --extract --file "$name" --directory "$GITHUB_WORKSPACE" cache

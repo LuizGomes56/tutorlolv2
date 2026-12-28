@@ -214,6 +214,7 @@ fn conditions_are_listed_as_exceptions() {
     assert!(ItemId::exceptions(true).contains_const(ItemId::Terminus as _));
     assert!(ItemId::exceptions(true).contains_const(ItemId::SpearOfShojin as _));
     assert!(ItemId::exceptions(true).contains_const(ItemId::Riftmaker as _));
+    assert!(ItemId::exceptions(true).contains_const(ItemId::GuinsoosRageblade as _));
     assert!(RuneId::exceptions().contains_const(RuneId::PressTheAttack as _));
 }
 
@@ -741,6 +742,4 @@ fn guinsoos_rageblade_needs_stacks_to_repeat_onhit_effects() {
         let bonus = 0.08 * stacks.min(4) as f32 * ratio;
         assert!((faster - attack_speed - bonus).abs() < 1e-3);
     }
-
-    assert!(ItemId::exceptions(true).contains_const(ItemId::GuinsoosRageblade as _));
 }

@@ -15,8 +15,13 @@ fn main() -> MayFail {
             }
             Some("--no-docs") => context.docs = false,
             Some("--no-export") => context.export_json = false,
+            Some("--bundle") => {
+                let out = args.next().ok_or("--bundle requires a path")?;
+                return context.bundle(wiki::lol_version(), &context.root.join(out));
+            }
             Some("--help" | "-h") => {
                 println!("Usage: build [--out-dir PATH] [--no-docs] [--no-export]");
+                println!("       build --bundle PATH  Packs the game data the build reads");
                 return Ok(());
             }
             _ => return Err(format!("Unknown argument: {arg:?}").into()),
