@@ -701,6 +701,9 @@ impl PlayerStats {
             attack_speed: self.attack_speed - removed.attack_speed,
             crit_chance: (self.crit_chance - removed.crit_chance).max(0.0),
             crit_damage: self.crit_damage - removed.crit_damage,
+            life_steal: self.life_steal - removed.life_steal,
+            omnivamp: self.omnivamp - removed.omnivamp,
+            heal_shield_power: self.heal_shield_power - removed.heal_shield_power,
             armor_penetration_flat: self.armor_penetration_flat - removed.armor_penetration_flat,
             magic_penetration_flat: self.magic_penetration_flat - removed.magic_penetration_flat,
             armor_penetration_percent: formulas::decompose_percentage(
@@ -726,6 +729,9 @@ impl PlayerStats {
             attack_speed: self.attack_speed + added.attack_speed,
             crit_chance: (self.crit_chance + added.crit_chance).clamp(0.0, 100.0),
             crit_damage: self.crit_damage + added.crit_damage,
+            life_steal: self.life_steal + added.life_steal,
+            omnivamp: self.omnivamp + added.omnivamp,
+            heal_shield_power: self.heal_shield_power + added.heal_shield_power,
             armor_penetration_flat: self.armor_penetration_flat + added.armor_penetration_flat,
             magic_penetration_flat: self.magic_penetration_flat + added.magic_penetration_flat,
             armor_penetration_percent: formulas::compose_percentage(
@@ -1515,6 +1521,17 @@ impl SelfState {
 }
 
 impl EnemyFullState {
+    /// Current health from its share of the maximum, see [`KnownEnemy::health_ratio`].
+    /// NaN is as not knowing it
+    pub(crate) const fn with_health_ratio(mut self, ratio: f32) -> Self {
+        if !ratio.is_nan() {
+            self.current_stats.current_health =
+                self.current_stats.max_health * ratio.clamp(0.0, 1.0);
+        }
+
+        self
+    }
+
     pub(crate) const fn with_shred(mut self, shred: ResistShred) -> Self {
         let accept_negatives = self.target_kind.accepts_negative_resists();
 

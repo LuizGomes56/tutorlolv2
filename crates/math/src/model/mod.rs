@@ -33,12 +33,14 @@ pub mod formulas;
 
 mod combo;
 mod damage_table;
+mod known_game;
 mod monsters;
 mod owned_input;
 mod views;
 
 pub use combo::*;
 pub use damage_table::{DamageTableMut, MonsterGroup};
+pub use known_game::*;
 pub use monsters::*;
 pub use owned_input::*;
 pub use types::AbilityLevels;
@@ -996,15 +998,42 @@ impl ValueException {
 }
 
 /// Holds the number of dragons and their types, associated to the ally or enemy team.
+/// The names are those of Riot: `air` is the Cloud Drake, `earth` the Mountain, `fire` the
+/// Infernal and `water` the Ocean
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default)
+)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
 pub struct Dragons {
-    pub ally_fire_dragons: u16,
-    pub ally_earth_dragons: u16,
+    /// Read, not used by the engine yet
+    pub ally_air_dragons: u16,
+    /// Read, not used by the engine yet
     pub ally_chemtech_dragons: u16,
+    pub ally_earth_dragons: u16,
+    /// Read, not used by the engine yet
+    pub ally_elder_dragons: u16,
+    pub ally_fire_dragons: u16,
+    /// Read, not used by the engine yet
+    pub ally_hextech_dragons: u16,
+    /// Read, not used by the engine yet
+    pub ally_water_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_air_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_chemtech_dragons: u16,
     pub enemy_earth_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_elder_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_fire_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_hextech_dragons: u16,
+    /// Read, not used by the engine yet
+    pub enemy_water_dragons: u16,
 }
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
@@ -1317,6 +1346,15 @@ pub struct PlayerStats {
     pub current_mana: f32,
     /// Total movement speed, after the soft caps, as the game shows it
     pub move_speed: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub life_steal: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub omnivamp: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub heal_shield_power: f32,
 }
 
 macro_rules! impl_default {

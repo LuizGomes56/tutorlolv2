@@ -56,6 +56,7 @@ impl Declarations {
         // Read and returned by `math::owned::realtime`
         declarations.visit::<RiotRealtime<'static>>();
         declarations.visit::<Realtime<'static>>();
+        declarations.visit::<math::model::KnownGame>();
         declarations.visit::<RiotEvent<'static>>();
         declarations.visit::<math::owned::error::ErrorKind>();
         declarations.visit::<math::model::Damages<'static>>();

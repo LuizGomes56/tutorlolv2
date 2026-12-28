@@ -100,6 +100,9 @@ impl InferStats<'_> {
             magic_penetration_percent: 0.0,
             crit_chance: 0.0,
             move_speed: cached_stats.inferred_move_speed(items, runes, game_map),
+            life_steal: bonus_stats.life_steal,
+            omnivamp: bonus_stats.omnivamp,
+            heal_shield_power: bonus_stats.heal_shield_power,
         };
 
         stats.ability_power += bonus_stats.ability_power;
@@ -472,12 +475,15 @@ impl PlayerStats {
                     StatName::AttackSpeed => self.attack_speed += v,
                     StatName::CritChance => self.crit_chance += v,
                     StatName::CritDamage => self.crit_damage += v,
+                    StatName::HealAndShieldPower => self.heal_shield_power += v,
                     StatName::Health => self.max_health += v,
                     StatName::Lethality => self.armor_penetration_flat += v,
+                    StatName::LifeSteal => self.life_steal += v,
                     StatName::MagicPenetration => self.magic_penetration_flat += v,
                     StatName::MagicPenetrationPercent => magic_pen = v,
                     StatName::MagicResist => self.magic_resist += v,
                     StatName::Mana => self.max_mana += v,
+                    StatName::Omnivamp => self.omnivamp += v,
                     _ => {}
                 }
                 j += 1;

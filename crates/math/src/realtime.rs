@@ -101,6 +101,7 @@ impl RealtimeRequest<'_> {
             .with_combo(&self.combo)
             .with_consume_components(self.consume_components)
             .with_purchases(self.purchases)
+            .with_known(&self.known)
             .eval()
     }
 }
@@ -121,6 +122,7 @@ pub struct RealtimeBuilder<'a, 'c> {
     combo: &'c [ComboStep],
     consume_components: bool,
     purchases: Purchases<'c>,
+    known: Option<&'c KnownGame>,
 }
 
 /// Items whose purchase is simulated against every enemy
@@ -139,6 +141,7 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
             combo: &[],
             consume_components: false,
             purchases: Purchases::None,
+            known: None,
         }
     }
 
@@ -170,6 +173,14 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
         self
     }
 
+    /// What the user knows about the game that its frame doesn't say, such as the
+    /// current health and the stacks of each enemy. It replaces what [`realtime`]
+    /// estimates, and what isn't in `known` is still estimated
+    pub const fn with_known(mut self, known: &'c KnownGame) -> Self {
+        self.known = Some(known);
+        self
+    }
+
     /// [`Self::with_purchases`], of `candidates` rather than the items commonly
     /// built by the player's champion
     #[doc(hidden)]
@@ -185,6 +196,7 @@ impl<'a, 'c> RealtimeBuilder<'a, 'c> {
             self.combo,
             self.consume_components,
             self.purchases,
+            self.known.unwrap_or(&KnownGame::default()),
         )
     }
 }
@@ -194,6 +206,7 @@ fn eval<'a>(
     combo: &[ComboStep],
     consume_components: bool,
     purchases: Purchases<'_>,
+    known: &KnownGame,
 ) -> Result<Realtime<'a>, RealtimeError<'a>> {
     let RiotRealtime {
         active_player:
@@ -320,7 +333,13 @@ fn eval<'a>(
         adaptive_type,
         ability_levels,
         level,
-        stacks: current_player_champion_id.avg_stacks(game_time),
+        stacks: match known.stacks {
+            Some(stacks) => {
+                core::hint::cold_path();
+                stacks as _
+            }
+            None => current_player_champion_id.avg_stacks(game_time),
+        },
         infinity_edge: owned_items.contains(&ItemId::InfinityEdge),
     };
 
@@ -334,6 +353,40 @@ fn eval<'a>(
     let mut base_modifiers = const { Modifiers::default() };
 
     base_modifiers.apply_runes(&owned_runes, &current_player_stats);
+
+    let rune_exceptions = known
+        .rune_exceptions
+        .iter()
+        .copied()
+        .filter(|exception| {
+            exception
+                .get_rune_id()
+                .is_some_and(|rune| owned_runes.contains(&rune))
+        })
+        .collect::<Box<[_]>>();
+
+    // Conditions that the user knows are met, on the rows that have their items
+    let apply_known = |modifiers: &mut Modifiers, owned: &[ItemId], candidate: Option<ItemId>| {
+        let item_exceptions = known
+            .item_exceptions
+            .iter()
+            .copied()
+            .filter(|exception| {
+                exception
+                    .get_item_id()
+                    .is_some_and(|item| owned.contains(&item) || candidate == Some(item))
+            })
+            .collect::<Box<[_]>>();
+
+        modifiers.apply_conditions(&item_exceptions);
+        modifiers.apply_champion_conditions(
+            &item_exceptions,
+            &rune_exceptions,
+            current_player_cache_attack_type,
+        );
+    };
+
+    apply_known(&mut base_modifiers, &owned_items, None);
 
     let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
     let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
@@ -371,6 +424,7 @@ fn eval<'a>(
             let mut buffs = Modifiers::default();
 
             buffs.apply_runes(&owned_runes, &state.current_stats);
+            apply_known(&mut buffs, owned, Some(candidate));
 
             let extra_item = if candidate.deals_damage()
                 && !current_player_items.contains_const(candidate as _)
@@ -402,8 +456,8 @@ fn eval<'a>(
         },
         items: DamageKind::items(&current_player_items, current_player_cache_attack_type),
         runes: DamageKind::runes(&current_player_runes, current_player_cache_attack_type),
-        // Rune stacks are not in the live game data
-        rune_stacks: RuneStacks::NONE,
+        // Rune stacks are not in the live game data, so they are zero unless known
+        rune_stacks: RuneStacks::from_exceptions(&rune_exceptions),
         basic_attack: current_player_champion_id.data().basic_attack,
     };
 
@@ -451,8 +505,11 @@ fn eval<'a>(
         owned_runes: &owned_runes,
         attack_type: current_player_cache_attack_type,
         level,
-        focused_will: 0,
-        seething_strike: 0,
+        focused_will: ValueException::stacks_of(&known.item_exceptions, ItemId::SpearOfShojin),
+        seething_strike: ValueException::stacks_of(
+            &known.item_exceptions,
+            ItemId::GuinsoosRageblade,
+        ),
     };
 
     let combo = combo_source.expand(combo).map_err(RealtimeError::Combo)?;
@@ -500,18 +557,28 @@ fn eval<'a>(
                 .base_stats_on(e_level, e_is_mega_gnar, game_map)
                 .simple();
 
+            let known_enemy = known.enemy(riot_id);
+
             // Holds a collection of more detailed information about this enemy player
-            let full_state = EnemyState {
+            let mut full_state = EnemyState {
                 base_stats: e_base_stats,
                 items: &e_items,
                 champion_id: e_champion_id,
                 level: e_level,
-                stacks: player.estimated_stacks(e_champion_id, game_time),
+                stacks: known_enemy
+                    .and_then(|enemy| enemy.stacks)
+                    .unwrap_or_else(|| player.estimated_stacks(e_champion_id, game_time)),
+                item_exceptions: known_enemy.map_or(&[], |enemy| &enemy.item_exceptions),
                 earth_dragons: enemy_earth_dragons,
                 game_map,
                 ..Default::default()
             }
             .full_state(shred);
+
+            if let Some(health_ratio) = known_enemy.and_then(|enemy| enemy.health_ratio) {
+                core::hint::cold_path();
+                full_state = full_state.with_health_ratio(health_ratio);
+            }
 
             let map_mod = current_player_champion_id.map_damage_modifier(&e_champion_id, game_map);
             let base_row = e * rows_per_enemy;
@@ -705,8 +772,7 @@ fn eval<'a>(
 /// Reads all game events and looks for dragon kills, returning a struct with
 /// the number of killed dragons for each team. A slice with information about
 /// all players in the game needs to be provided so the dragon kill per team
-/// can be assigned correctly. Dragons that do not guarantee buffs that can
-/// affect damage calculations are ignored.
+/// can be assigned correctly. Kills by anything but a player are ignored
 pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: Team) -> Dragons {
     let mut dragons = Dragons::default();
 
@@ -719,15 +785,26 @@ pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: T
             && let Some(player) = players.iter().find(|p| p.is_named(killer_name))
         {
             let player_team = Team::from_str(player.team).unwrap_or_default();
-            let ally = player_team == team;
 
-            match dragon {
-                "Earth" if ally => dragons.ally_earth_dragons += 1,
-                "Earth" if !ally => dragons.enemy_earth_dragons += 1,
-                "Fire" if ally => dragons.ally_fire_dragons += 1,
-                "Chemtech" if ally => dragons.ally_chemtech_dragons += 1,
-                _ => {}
-            }
+            let count = match (dragon, player_team == team) {
+                ("Air", true) => &mut dragons.ally_air_dragons,
+                ("Air", false) => &mut dragons.enemy_air_dragons,
+                ("Chemtech", true) => &mut dragons.ally_chemtech_dragons,
+                ("Chemtech", false) => &mut dragons.enemy_chemtech_dragons,
+                ("Earth", true) => &mut dragons.ally_earth_dragons,
+                ("Earth", false) => &mut dragons.enemy_earth_dragons,
+                ("Elder", true) => &mut dragons.ally_elder_dragons,
+                ("Elder", false) => &mut dragons.enemy_elder_dragons,
+                ("Fire", true) => &mut dragons.ally_fire_dragons,
+                ("Fire", false) => &mut dragons.enemy_fire_dragons,
+                ("Hextech", true) => &mut dragons.ally_hextech_dragons,
+                ("Hextech", false) => &mut dragons.enemy_hextech_dragons,
+                ("Water", true) => &mut dragons.ally_water_dragons,
+                ("Water", false) => &mut dragons.enemy_water_dragons,
+                _ => continue,
+            };
+
+            *count += 1;
         }
     }
 

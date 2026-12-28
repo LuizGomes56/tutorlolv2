@@ -8,6 +8,7 @@ use super::*;
 pub struct OwnedInputGame {
     pub active_player: OwnedInputActivePlayer,
     pub enemy_players: Box<[OwnedInputMinData<EnemyStats>]>,
+    #[cfg_attr(feature = "ts", ts(type = "Partial<Dragons>"))]
     pub dragons: Dragons,
     #[cfg_attr(feature = "serde", serde(default))]
     pub game_map: GameMap,

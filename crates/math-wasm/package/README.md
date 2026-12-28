@@ -55,6 +55,18 @@ takes longer and makes the result larger:
   each as if it was bought: `siml_items`, `purchase_view`, `item_ranking`.
   `with_consume_components` only changes these
 
+`with_known(known)` gives realtime what the game never says, instead of an
+estimate. Every field is optional, and an enemy is found by its Riot ID:
+
+```ts
+using live = new realtime.RealtimeBuilder(frame)
+    .with_known({
+        stacks: 320, // of the player's champion
+        enemies: [{ riot_id: "Name#TAG", health_ratio: 0.4, stacks: 700 }],
+    })
+    .eval();
+```
+
 A realtime frame is its text, its bytes (`Uint8Array`) or its parsed JSON.
 Each `with_` method takes the builder and returns a new one, so the builder it
 was called on can't be used again.

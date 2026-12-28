@@ -158,6 +158,7 @@ fn a_request_asks_for_its_purchases() {
         combo: Box::default(),
         consume_components: false,
         purchases,
+        known: KnownGame::default(),
     };
 
     assert!(request(false).eval().unwrap().siml_items.is_empty());

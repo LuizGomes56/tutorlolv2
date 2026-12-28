@@ -1,5 +1,8 @@
 //! The Riot types read the whole response of the game client
-use math::riot::*;
+use math::{
+    model::{Dragons, Team},
+    riot::*,
+};
 use std::path::Path;
 
 const PRACTICE_TOOL: &str = include_str!("fixtures/riot/practice_tool.json");
@@ -270,4 +273,84 @@ fn players_are_named_with_or_without_their_tag() {
     assert!(!player.is_named("Player2"));
     // Minions and turrets kill too, and entities without a Riot ID have an empty one
     assert!(!RiotAllPlayers::default().is_named(""));
+}
+
+/// Riot's names of the dragons, from a capture of a game with one of each
+#[test]
+fn every_dragon_counts_for_the_team_that_killed_it() {
+    let kill = |dragon_type: &str, killer: &str| {
+        format!(
+            r#"{{"EventID":1,"EventName":"DragonKill","EventTime":1.0,"DragonType":"{dragon_type}","Stolen":"False","KillerName":"{killer}","Assisters":[]}}"#
+        )
+    };
+    let types = [
+        "Air", "Chemtech", "Earth", "Elder", "Fire", "Hextech", "Water",
+    ];
+    // One of each for the allies, and two for the enemies
+    let events = types
+        .iter()
+        .flat_map(|name| [kill(name, "ally"), kill(name, "enemy"), kill(name, "enemy")])
+        .collect::<Vec<_>>()
+        .join(",");
+    let events = format!("[{events}]");
+    let events = serde_json::from_str::<Vec<RealtimeEvent<'_>>>(&events).unwrap();
+    let level = core::num::NonZeroU8::MIN;
+    let players = [
+        RiotAllPlayers::new("Garen", "ally#1", "ORDER", level),
+        RiotAllPlayers::new("Garen", "enemy#1", "CHAOS", level),
+    ];
+    let dragons = math::realtime::get_dragons(&events, &players, Team::Blue);
+
+    assert_eq!(
+        dragons,
+        Dragons {
+            ally_air_dragons: 1,
+            ally_chemtech_dragons: 1,
+            ally_earth_dragons: 1,
+            ally_elder_dragons: 1,
+            ally_fire_dragons: 1,
+            ally_hextech_dragons: 1,
+            ally_water_dragons: 1,
+            enemy_air_dragons: 2,
+            enemy_chemtech_dragons: 2,
+            enemy_earth_dragons: 2,
+            enemy_elder_dragons: 2,
+            enemy_fire_dragons: 2,
+            enemy_hextech_dragons: 2,
+            enemy_water_dragons: 2,
+        }
+    );
+}
+
+/// Requests from before the other dragons were counted only have four of them
+#[test]
+fn missing_dragons_are_none() {
+    let dragons = serde_json::from_str::<Dragons>(r#"{"ally_fire_dragons":2}"#).unwrap();
+
+    assert_eq!(
+        dragons,
+        Dragons {
+            ally_fire_dragons: 2,
+            ..Dragons::default()
+        }
+    );
+}
+
+/// The client reports them in `0..1`, as critical strike chance
+#[test]
+fn healing_stats_are_converted_to_percent() {
+    let mut stats = RiotChampionStats::default();
+    stats.life_steal = 0.35;
+    stats.omnivamp = 0.1;
+    stats.heal_shield_power = 0.06;
+
+    let stats = stats.base100();
+
+    for (actual, expected) in [
+        (stats.life_steal, 35.0),
+        (stats.omnivamp, 10.0),
+        (stats.heal_shield_power, 6.0),
+    ] {
+        assert!((actual - expected).abs() < 1e-3, "{actual} != {expected}");
+    }
 }

@@ -98,6 +98,7 @@ pub async fn realtime(
             combo: combo.into(),
             consume_components,
             purchases: true,
+            known: Default::default(),
         };
 
         let response = WebClient::public()
@@ -136,6 +137,7 @@ pub async fn realtime_from(
             combo: combo.into(),
             consume_components,
             purchases: true,
+            known: Default::default(),
         };
 
         let response = WebClient::public()

@@ -294,6 +294,9 @@ impl RiotChampionStats<'_> {
             max_mana: self.resource_max,
             current_mana: self.resource_value,
             move_speed: self.move_speed,
+            life_steal: self.life_steal * 100.0,
+            omnivamp: self.omnivamp * 100.0,
+            heal_shield_power: self.heal_shield_power * 100.0,
         }
     }
 }
@@ -875,6 +878,9 @@ pub struct RealtimeRequest<'a> {
     /// [`crate::realtime::RealtimeBuilder::with_purchases`]
     #[cfg_attr(feature = "serde", serde(default))]
     pub purchases: bool,
+    /// What the frame doesn't say, see [`crate::realtime::RealtimeBuilder::with_known`]
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub known: KnownGame,
 }
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]

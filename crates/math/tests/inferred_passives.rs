@@ -7,6 +7,7 @@ use core::num::NonZeroU8;
 use math::{
     ChampionId, ItemId, RuneId, calculator::calculator, model::*, realtime::realtime, riot::*,
 };
+use strum::VariantArray;
 use types::{AbilityLevels, GameMap, StatName};
 
 const MAX_LEVEL: NonZeroU8 = NonZeroU8::new(18).unwrap();
@@ -436,4 +437,38 @@ fn enemy_vladimir_reads_the_stats_of_the_map() {
     for game_map in [GameMap::SummonersRift, GameMap::Aram, GameMap::Arena] {
         close(on(game_map), 1.6 * power(game_map));
     }
+}
+
+/// Life steal, omnivamp, and heal and shield power add up from the items
+#[test]
+fn healing_stats_come_from_items() {
+    let total = |name| {
+        let mut total = 0.0;
+        for &item in ItemId::VARIANTS {
+            total += item
+                .stats()
+                .iter()
+                .filter(|(stat, _)| *stat == name)
+                .map(|&(_, value)| value as f32)
+                .sum::<f32>();
+        }
+        total
+    };
+    let stats = infer(ChampionId::Garen, ItemId::VARIANTS, 0);
+
+    for (actual, name) in [
+        (stats.life_steal, StatName::LifeSteal),
+        (stats.omnivamp, StatName::Omnivamp),
+        (stats.heal_shield_power, StatName::HealAndShieldPower),
+    ] {
+        assert!(actual > 0.0);
+        close(actual, total(name));
+    }
+
+    // A simulated purchase adds them too
+    let item = ItemId::Bloodthirster;
+    let bought =
+        PlayerStats::default().with_item_stats(item, Dragons::default(), GameMap::SummonersRift);
+
+    close(bought.life_steal, stat(item, StatName::LifeSteal));
 }

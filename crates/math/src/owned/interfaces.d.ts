@@ -682,8 +682,54 @@ export type Damages = { attacks: Attacks, abilities: Array<number>, items: Array
 
 /**
  * Holds the number of dragons and their types, associated to the ally or enemy team.
+ * The names are those of Riot: `air` is the Cloud Drake, `earth` the Mountain, `fire` the
+ * Infernal and `water` the Ocean
  */
-export type Dragons = { ally_fire_dragons: number, ally_earth_dragons: number, ally_chemtech_dragons: number, enemy_earth_dragons: number, };
+export type Dragons = { 
+/**
+ * Read, not used by the engine yet
+ */
+ally_air_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+ally_chemtech_dragons: number, ally_earth_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+ally_elder_dragons: number, ally_fire_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+ally_hextech_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+ally_water_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_air_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_chemtech_dragons: number, enemy_earth_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_elder_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_fire_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_hextech_dragons: number, 
+/**
+ * Read, not used by the engine yet
+ */
+enemy_water_dragons: number, };
 
 export type Enemy = { riot_id: string, base_stats: SimpleStats, bonus_stats: SimpleStats, current_stats: EnemyStats, real_armor: number, real_magic_resist: number, level: number, champion_id: ChampionId, team: Team, position: Position, };
 
@@ -1327,6 +1373,49 @@ damage: number,
 score: number, };
 
 /**
+ * What is known about the enemy with a Riot ID, see [`KnownGame`]
+ */
+export type KnownEnemy = { 
+/**
+ * As the frame writes it, see [`Enemy::riot_id`]. Ignored if no enemy has it
+ */
+riot_id: string, 
+/**
+ * Current health as a share of the maximum, from 0 to 1, as a health bar shows it.
+ * Full health if it isn't known, as Riot doesn't send the health of enemies
+ */
+health_ratio?: number, 
+/**
+ * Stacks of the champion, instead of
+ * [`RiotAllPlayers::estimated_stacks`](crate::riot::RiotAllPlayers::estimated_stacks)
+ */
+stacks?: number, 
+/**
+ * Stacks of the enemy's items that raise their stats, see [`ValueException`]
+ */
+item_exceptions?: Array<ValueException>, };
+
+/**
+ * What is known about a live game beyond its frame, see
+ * [`crate::realtime::RealtimeBuilder::with_known`]. All of it is optional: the default
+ * knows nothing, and what isn't given is estimated, or counts as not active
+ */
+export type KnownGame = { 
+/**
+ * Stacks of the player's champion, instead of [`ChampionId::avg_stacks`]
+ */
+stacks?: number, 
+/**
+ * Stacks and conditions of the player's items, see [`ValueException`]. Each counts
+ * on the rows that have its item. Riot's stats already include the stats they give
+ */
+item_exceptions?: Array<ValueException>, 
+/**
+ * Stacks and conditions of the player's runes. Those of other runes don't count
+ */
+rune_exceptions?: Array<ValueException>, enemies?: Array<KnownEnemy>, };
+
+/**
  * A damage and the metadata of what deals it
  */
 export type Labeled<T, D> = { metadata: TypeMetadata<T>, damage: D, };
@@ -1401,7 +1490,7 @@ combo: Array<ComboStep>, };
 
 export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, };
 
-export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: Dragons, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
+export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: Partial<Dragons>, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
 
 export type OwnedInputMinData<T> = { stats: T | null, items: Array<ItemId>, item_exceptions: Array<ValueException>, stacks: number, level: number, champion_id: ChampionId, is_mega_gnar: boolean, };
 
@@ -1414,7 +1503,19 @@ export type PlayerStats = { ability_power: number, armor: number, armor_penetrat
 /**
  * Total movement speed, after the soft caps, as the game shows it
  */
-move_speed: number, };
+move_speed: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+life_steal: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+omnivamp: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+heal_shield_power: number, };
 
 /**
  * Represents each playable position or `lane` that a champion can
