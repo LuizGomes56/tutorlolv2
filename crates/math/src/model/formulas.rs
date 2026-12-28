@@ -1,4 +1,4 @@
-use crate::libgen::{items, rules, runes};
+use crate::libgen::{champions, items, rules, runes};
 use core::num::NonZeroU8;
 use types::{AdaptiveType, Ctx, GameMap};
 
@@ -79,6 +79,29 @@ pub const fn get_focused_will(stacks: u32) -> f32 {
     use items::spear_of_shojin::{FOCUSED_WILL_DAMAGE_PER_STACK, FOCUSED_WILL_MAX_DAMAGE};
 
     1.0 + (FOCUSED_WILL_DAMAGE_PER_STACK * stacks as f32).min(FOCUSED_WILL_MAX_DAMAGE)
+}
+
+/// Total ability power of [`ChampionId::Vladimir`], and the health it gives him, from the
+/// ability power and bonus health of every other source. Neither part of his passive
+/// counts for the other. `amplifier` multiplies the ability power, `ap_per_health` is
+/// what [`ItemId::Riftmaker`] gives, which counts the health gained here too, and `fire`
+/// multiplies the ability power that the health comes from, but not the returned one
+pub const fn crimson_pact(
+    ability_power: f32,
+    bonus_health: f32,
+    amplifier: f32,
+    ap_per_health: f32,
+    fire: f32,
+) -> (f32, f32) {
+    use champions::vladimir::{CRIMSON_PACT_AP_RATIO, CRIMSON_PACT_BONUS_HEALTH_RATIO};
+
+    let pact = CRIMSON_PACT_BONUS_HEALTH_RATIO * bonus_health;
+    // Ability power that comes back from each one, through health
+    let repeated = CRIMSON_PACT_AP_RATIO * ap_per_health;
+    let total =
+        amplifier * (ability_power + pact * (1.0 - repeated)) / (1.0 - amplifier * fire * repeated);
+
+    (total, CRIMSON_PACT_AP_RATIO * (total * fire - pact))
 }
 
 /// Item [`ItemId::Shadowflame`] critical strike damage of magic and true damage

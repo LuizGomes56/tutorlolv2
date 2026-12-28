@@ -211,7 +211,9 @@ impl ChampionId {
                 | Self::Sion
                 | Self::Smolder
                 | Self::Swain
+                | Self::Syndra
                 | Self::Thresh
+                | Self::Tryndamere
                 | Self::Veigar => Some(Key::P),
                 Self::Nasus => Some(Key::Q),
                 Self::Darius => Some(Key::E),

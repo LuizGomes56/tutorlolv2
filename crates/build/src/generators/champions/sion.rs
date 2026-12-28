@@ -5,7 +5,13 @@ impl Generator for Sion {
         let minions = self.ratio_against(Key::Q, "minions")?;
         let monsters = self.ratio_against(Key::Q, "monsters")?;
 
-        self.take_nth("Innate", 3, P(Void))?
+        let [health, large_health] = self.description(Key::W, "Passive")?.capture(regex!(
+            r"gains (\d+) bonus health .*? increased to (\d+) for large enemies"
+        ))?;
+
+        self.constant("SOUL_FURNACE_HEALTH_PER_KILL", health)?
+            .constant("SOUL_FURNACE_HEALTH_PER_LARGE_KILL", large_health)?
+            .take_nth("Innate", 3, P(Void))?
             .damage_type(P(Void), Physical)
             .take("Minimum Physical Damage", Q(Min))?
             .take("Maximum Physical Damage", Q(Max))?

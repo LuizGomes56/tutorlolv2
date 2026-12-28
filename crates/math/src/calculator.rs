@@ -71,7 +71,14 @@ impl InferStats<'_> {
         // includes the health that Awe converts from mana in the loop below
         let mut item_health = bonus_stats.max_health;
 
-        bonus_stats.get_rune_bonus_stats(runes, &mut stat_modifiers, &mut adaptive_force, level);
+        bonus_stats.get_rune_bonus_stats(
+            runes,
+            items,
+            &mut stat_modifiers,
+            &mut adaptive_force,
+            level,
+            game_map,
+        );
 
         let cached_stats = *champion_id.stats_on(game_map);
         let base_stats = champion_id.map_base_stats(level, is_mega_gnar, game_map);
@@ -147,7 +154,11 @@ impl InferStats<'_> {
 
         stats.assign_item_exceptions(item_exceptions, attack_type, mode);
         stats.assign_champion_exceptions(champion_id, ability_levels, stacks);
-        stats.attack_speed = cached_stats.attack_speed(stats.attack_speed, level);
+
+        // Percent from items, runes and stacks, without the growth of the level
+        let bonus_attack_speed = stats.attack_speed;
+
+        stats.attack_speed = cached_stats.attack_speed(bonus_attack_speed, level);
 
         // Game modes may multiply the total attack speed of some champions
         if let Some(map_stats) = champion_id.map_stats(game_map) {
@@ -158,8 +169,19 @@ impl InferStats<'_> {
         let mut has_demonic_embrace = false;
         let mut has_warmogs = false;
         let mut has_juice_of_vitality = false;
-        // Amplifies ability power granted after the loop
-        let mut ap_amplifier = 1.0;
+
+        // Percent amplifiers of ability power add up, and apply after the loop
+        let mut ap_amplifier = match champion_id {
+            ChampionId::Syndra if stacks as f32 >= champions::syndra::TRANSCENDENCE_STACKS => {
+                1.0 + champions::syndra::TRANSCENDENCE_AP_AMPLIFIER
+            }
+            _ => 1.0,
+        };
+
+        // Ability power for each bonus health and bonus mana. The champions that gain
+        // those stats from ability power repeat it
+        let mut ap_per_health = 0.0;
+        let mut ap_per_mana = 0.0;
         let mut i = 0;
 
         while i < items.len() {
@@ -173,16 +195,22 @@ impl InferStats<'_> {
                             * bonus_stats.max_health;
                 }
                 ItemId::Riftmaker => {
-                    stats.ability_power +=
-                        items::riftmaker::VOID_INFUSION_BONUS_HEALTH_RATIO * bonus_stats.max_health
+                    const RATIO: f32 = items::riftmaker::VOID_INFUSION_BONUS_HEALTH_RATIO;
+
+                    stats.ability_power += RATIO * bonus_stats.max_health;
+                    ap_per_health += RATIO;
                 }
                 ItemId::ArchangelsStaff => {
-                    stats.ability_power +=
-                        items::archangels_staff::awe_bonus_mana_ratio(mode) * bonus_stats.max_mana
+                    let ratio = items::archangels_staff::awe_bonus_mana_ratio(mode);
+
+                    stats.ability_power += ratio * bonus_stats.max_mana;
+                    ap_per_mana += ratio;
                 }
                 ItemId::SeraphsEmbrace => {
-                    stats.ability_power +=
-                        items::seraphs_embrace::awe_bonus_mana_ratio(mode) * bonus_stats.max_mana
+                    let ratio = items::seraphs_embrace::awe_bonus_mana_ratio(mode);
+
+                    stats.ability_power += ratio * bonus_stats.max_mana;
+                    ap_per_mana += ratio;
                 }
                 ItemId::DemonicEmbrace => {
                     core::hint::cold_path();
@@ -217,20 +245,11 @@ impl InferStats<'_> {
                     has_juice_of_vitality = true
                 }
                 ItemId::RabadonsDeathcap => {
-                    const AMPLIFIER: f32 =
-                        1.0 + items::rabadons_deathcap::MAGICAL_OPUS_AP_AMPLIFIER;
-
-                    stats.ability_power *= AMPLIFIER;
-                    ap_amplifier *= AMPLIFIER;
+                    ap_amplifier += items::rabadons_deathcap::MAGICAL_OPUS_AP_AMPLIFIER
                 }
                 ItemId::WoogletsWitchcap => {
                     core::hint::cold_path();
-
-                    const AMPLIFIER: f32 =
-                        1.0 + items::wooglets_witchcap::MAGICAL_OPUS_AP_AMPLIFIER;
-
-                    stats.ability_power *= AMPLIFIER;
-                    ap_amplifier *= AMPLIFIER;
+                    ap_amplifier += items::wooglets_witchcap::MAGICAL_OPUS_AP_AMPLIFIER
                 }
                 ItemId::WarmogsArmor => {
                     core::hint::cold_path();
@@ -247,8 +266,8 @@ impl InferStats<'_> {
                                 ATTACK_DAMAGE + ATTACK_DAMAGE_RATIO * stats.attack_damage
                         }
                         AdaptiveType::Magic => {
-                            stats.ability_power +=
-                                ABILITY_POWER + ABILITY_POWER_RATIO * stats.ability_power
+                            stats.ability_power += ABILITY_POWER;
+                            ap_amplifier += ABILITY_POWER_RATIO;
                         }
                     }
                 }
@@ -273,6 +292,39 @@ impl InferStats<'_> {
             stats.max_health += HEALTH + MAX_HEALTH_RATIO * stats.max_health;
         }
 
+        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
+        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
+
+        match champion_id {
+            ChampionId::Vladimir => {
+                core::hint::cold_path();
+
+                let (ability_power, bonus_health) = formulas::crimson_pact(
+                    stats.ability_power,
+                    stats.max_health - base_stats.max_health,
+                    ap_amplifier,
+                    ap_per_health,
+                    fire,
+                );
+
+                stats.ability_power = ability_power;
+                stats.max_health += bonus_health;
+            }
+            ChampionId::Ryze => {
+                core::hint::cold_path();
+
+                // Awe turns the mana gained here into ability power, which gives mana
+                // again. This is where that ends
+                let mana = champions::ryze::ARCANE_MASTERY_MANA_RATIO_PER_AP * stats.max_mana;
+
+                stats.ability_power *=
+                    ap_amplifier / (1.0 - ap_amplifier * fire * ap_per_mana * mana);
+                stats.max_mana += mana * fire * stats.ability_power;
+                stats.current_mana = stats.max_mana;
+            }
+            _ => stats.ability_power *= ap_amplifier,
+        }
+
         // Dragonheart and Demon King's Crown increase the total stats, so they
         // apply after the health of Warmog's and Juice of Vitality
         let total_stats_modifier = ValueException::total_stats_modifier(item_exceptions);
@@ -286,6 +338,15 @@ impl InferStats<'_> {
             stats.max_health *= total_stats_modifier;
             stats.armor *= total_stats_modifier;
             stats.magic_resist *= total_stats_modifier;
+        }
+
+        // All of his bonus health turns into attack damage
+        if matches!(champion_id, ChampionId::Pyke) {
+            core::hint::cold_path();
+
+            stats.attack_damage += champions::pyke::DROWNED_ONES_BONUS_HEALTH_RATIO
+                * (stats.max_health - base_stats.max_health);
+            stats.max_health = base_stats.max_health;
         }
 
         // The maximum health is complete here. NaN also falls back to full health
@@ -302,6 +363,17 @@ impl InferStats<'_> {
             core::hint::cold_path();
             stats.max_mana = champions::sett::GRIT_MAX_HEALTH_RATIO * stats.max_health;
             stats.current_mana = stats.max_mana;
+        }
+
+        if matches!(champion_id, ChampionId::Tryndamere) {
+            use champions::tryndamere::{
+                BLOODLUST_MAX_ATTACK_DAMAGE, BLOODLUST_MAX_MISSING_HEALTH,
+            };
+            core::hint::cold_path();
+
+            stats.attack_damage +=
+                formulas::by_rank(&BLOODLUST_MAX_ATTACK_DAMAGE, ability_levels.q)
+                    * (missing_health / BLOODLUST_MAX_MISSING_HEALTH).min(1.0);
         }
 
         // Sinister Pact depends on the flat missing health, so it waits for the
@@ -340,14 +412,25 @@ impl InferStats<'_> {
             }
         }
 
-        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
+        stats.crit_chance = stats.crit_chance.clamp(0.0, 100.0);
+
+        // Jhin's share of his attack damage adds up with the one of Fire dragons
+        let whisper = match champion_id {
+            ChampionId::Jhin => {
+                use champions::jhin::*;
+                core::hint::cold_path();
+
+                formulas::by_rank(&EVERY_MOMENT_MATTERS_AD_RATIO, level.get())
+                    + EVERY_MOMENT_MATTERS_CRIT_RATIO * stats.crit_chance
+                    + EVERY_MOMENT_MATTERS_ATTACK_SPEED_RATIO * bonus_attack_speed
+            }
+            _ => 0.0,
+        };
 
         stats.ability_power *= fire;
-        stats.attack_damage *= fire;
+        stats.attack_damage *= fire + whisper;
         stats.magic_resist *= earth;
         stats.armor *= earth;
-        stats.crit_chance = stats.crit_chance.clamp(0.0, 100.0);
         modifiers.apply_runes(runes, &stats);
         stats
     }
@@ -418,9 +501,11 @@ impl PlayerStats {
     pub const fn get_rune_bonus_stats(
         &mut self,
         runes: &[RuneId],
+        items: &[ItemId],
         modifiers: &mut Modifiers,
         adaptive_force: &mut f32,
         level: NonZeroU8,
+        game_map: GameMap,
     ) {
         let mut i = 0;
 
@@ -440,6 +525,19 @@ impl PlayerStats {
                         formulas::by_level(MIN_ADAPTIVE_FORCE, MAX_ADAPTIVE_FORCE, level)
                 }
                 RuneId::Health => self.max_health += rules::shards::HEALTH,
+                RuneId::JackOfAllTrades => {
+                    use runes::jack_of_all_trades::*;
+
+                    let stacks = ItemId::count_stats(items, game_map) as f32;
+
+                    if stacks >= STACKS {
+                        *adaptive_force += ADAPTIVE_FORCE
+                    }
+
+                    if stacks >= COMPLETION_STACKS {
+                        *adaptive_force += COMPLETION_ADAPTIVE_FORCE
+                    }
+                }
                 // Shards are never exceptions: a shard taken twice is listed twice
                 RuneId::AdaptiveForce => *adaptive_force += rules::shards::ADAPTIVE_FORCE,
                 RuneId::AttackSpeed => self.attack_speed += rules::shards::ATTACK_SPEED,
@@ -501,6 +599,12 @@ impl PlayerStats {
                             items::bloodletters_curse::VILE_DECAY_MAGIC_REDUCTION_PER_STACK
                                 * stacks,
                         )
+                    }
+                    ItemId::GuinsoosRageblade => {
+                        use items::guinsoos_rageblade::*;
+
+                        self.attack_speed += SEETHING_STRIKE_ATTACK_SPEED_PER_STACK
+                            * stacks.min(SEETHING_STRIKE_MAX_STACKS)
                     }
                     // The penetration is a condition, not stacks. Its resistances are
                     // left out
@@ -664,6 +768,23 @@ impl PlayerStats {
                     )
             }
             ChampionId::Sion => self.max_health += stacks as f32,
+            ChampionId::Thresh => {
+                self.ability_power += champions::thresh::SOUL_ABILITY_POWER * stacks as f32;
+                self.armor += champions::thresh::SOUL_ARMOR * stacks as f32;
+            }
+            ChampionId::Senna => {
+                use champions::senna::*;
+
+                self.attack_damage += MIST_ATTACK_DAMAGE * stacks as f32;
+                self.crit_chance += MIST_CRIT_CHANCE * (stacks / MIST_CRIT_STACKS as u32) as f32;
+            }
+            ChampionId::Tryndamere => {
+                use champions::tryndamere::{BATTLE_FURY_MAX_CRIT_CHANCE, BATTLE_FURY_MAX_FURY};
+
+                // The stacks are his Fury
+                self.crit_chance +=
+                    BATTLE_FURY_MAX_CRIT_CHANCE * (stacks as f32 / BATTLE_FURY_MAX_FURY).min(1.0)
+            }
             ChampionId::Darius => {
                 self.armor_penetration_percent = formulas::compose_percentage(
                     self.armor_penetration_percent,
@@ -850,6 +971,7 @@ pub fn calculator_with_combo(
         attack_type,
         level,
         focused_will: ValueException::stacks_of(item_exceptions, ItemId::SpearOfShojin),
+        seething_strike: ValueException::stacks_of(item_exceptions, ItemId::GuinsoosRageblade),
     };
 
     let combo = combo_source.expand(combo)?;

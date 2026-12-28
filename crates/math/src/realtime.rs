@@ -452,6 +452,7 @@ fn eval<'a>(
         attack_type: current_player_cache_attack_type,
         level,
         focused_will: 0,
+        seething_strike: 0,
     };
 
     let combo = combo_source.expand(combo).map_err(RealtimeError::Combo)?;
@@ -505,6 +506,7 @@ fn eval<'a>(
                 items: &e_items,
                 champion_id: e_champion_id,
                 level: e_level,
+                stacks: player.estimated_stacks(e_champion_id, game_time),
                 earth_dragons: enemy_earth_dragons,
                 game_map,
                 ..Default::default()

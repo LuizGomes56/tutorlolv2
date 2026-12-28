@@ -896,6 +896,12 @@ impl EnemyState<'_> {
                 e_default_stats.armor += mode_armor;
                 e_default_stats.magic_resist += mode_magic_resist;
 
+                // Before the dragons, which multiply it as the rest of his armor
+                if matches!(champion_id, ChampionId::Thresh) {
+                    core::hint::cold_path();
+                    e_default_stats.armor += champions::thresh::SOUL_ARMOR * stacks as f32;
+                }
+
                 let bonus_mana = e_default_stats.infer_stats(items, earth_dragons, game_map);
                 // Warmog's Vitality only scales the health granted by items, which
                 // also includes the health that Awe converts from mana below
@@ -968,6 +974,46 @@ impl EnemyState<'_> {
                     }
                     ChampionId::Sion => {
                         e_default_stats.max_health += stacks as f32;
+                    }
+                    // His bonus health turns into attack damage
+                    ChampionId::Pyke => e_default_stats.max_health = base_stats.max_health,
+                    ChampionId::Vladimir => {
+                        let mut bonus_stats = PlayerStats::default();
+
+                        bonus_stats.get_item_bonus_stats(items, &mut 0.0, game_map);
+
+                        let bonus_health = e_default_stats.max_health - base_stats.max_health;
+                        let mut amplifier = 1.0;
+                        let mut ap_per_health = 0.0;
+                        let mut i = 0;
+
+                        while i < items.len() {
+                            match items[i] {
+                                ItemId::RabadonsDeathcap => {
+                                    amplifier += items::rabadons_deathcap::MAGICAL_OPUS_AP_AMPLIFIER
+                                }
+                                ItemId::WoogletsWitchcap => {
+                                    amplifier += items::wooglets_witchcap::MAGICAL_OPUS_AP_AMPLIFIER
+                                }
+                                ItemId::Riftmaker => {
+                                    ap_per_health +=
+                                        items::riftmaker::VOID_INFUSION_BONUS_HEALTH_RATIO
+                                }
+                                _ => {}
+                            }
+
+                            i += 1;
+                        }
+
+                        let (_, health) = formulas::crimson_pact(
+                            bonus_stats.ability_power + ap_per_health * bonus_health,
+                            bonus_health,
+                            amplifier,
+                            ap_per_health,
+                            1.0,
+                        );
+
+                        e_default_stats.max_health += health;
                     }
                     ChampionId::Ornn => {
                         use champions::ornn::{

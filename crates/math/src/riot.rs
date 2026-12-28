@@ -1008,6 +1008,27 @@ impl RiotAllPlayers<'_> {
         id == ChampionId::Gnar && self.raw_champion_name == MEGA_GNAR_RAW_CHAMPION
     }
 
+    /// Permanent stacks of this player, which the API never reports. The scoreboard
+    /// tells the least that [`ChampionId::Sion`] and [`ChampionId::Swain`] have, and
+    /// the others are the usual at `game_time`, see [`ChampionId::avg_stacks`]
+    #[cfg(feature = "engine")]
+    pub const fn estimated_stacks(&self, id: ChampionId, game_time: f32) -> u32 {
+        let takedowns = self.scores.kills as u32 + self.scores.assists as u32;
+
+        match id {
+            // Bonus health, more for champions than for minions. Large minions count
+            // as the others, since the score doesn't tell them apart
+            ChampionId::Sion => {
+                use crate::libgen::champions::sion::*;
+
+                SOUL_FURNACE_HEALTH_PER_KILL as u32 * self.scores.creep_score as u32
+                    + SOUL_FURNACE_HEALTH_PER_LARGE_KILL as u32 * takedowns
+            }
+            ChampionId::Swain => takedowns,
+            _ => id.avg_stacks(game_time) as u32,
+        }
+    }
+
     /// Whether this Neeko is disguised. Disguised as a non-champion, the API
     /// reports the disguise's level instead of hers
     pub fn is_disguised_neeko(&self, id: ChampionId) -> bool {

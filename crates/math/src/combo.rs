@@ -26,7 +26,7 @@ pub use crate::model::MAX_COMBO_STEPS;
 pub const MAX_TABLE_BYTES: usize = 1 << 20;
 
 /// Guinsoo's Rageblade's Seething Strike applies on-hit effects twice on every
-/// this many attacks
+/// this many attacks, once it has all of its stacks
 pub const SEETHING_STRIKE_ATTACKS: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +98,8 @@ pub struct ComboSource<'a> {
     pub level: core::num::NonZeroU8,
     /// Stacks of Spear of Shojin before the combo, which the row's modifiers hold
     pub focused_will: u32,
+    /// Stacks of Guinsoo's Rageblade before the combo, whose attacks add the others
+    pub seething_strike: u32,
 }
 
 /// The target of one row, as the table evaluated it
@@ -1078,11 +1080,17 @@ impl ComboSource<'_> {
                 _ => 0,
             };
 
-            // Preserve the existing fully-stacked Guinsoo approximation:
-            // every third attack applies on-hits twice, but is only one attack.
-            let seething_strike = guinsoo
-                && is_attack
-                && (counters.attacks + 1).is_multiple_of(SEETHING_STRIKE_ATTACKS);
+            // Every third attack at maximum stacks applies on-hits twice, but is only
+            // one attack: the seventh is the first from no stacks
+            let seething_strike = guinsoo && is_attack && {
+                const MAX_STACKS: u32 =
+                    items::guinsoos_rageblade::SEETHING_STRIKE_MAX_STACKS as u32;
+
+                let attacks = counters.attacks + 1 + self.seething_strike.min(MAX_STACKS);
+
+                attacks > MAX_STACKS
+                    && (attacks - MAX_STACKS).is_multiple_of(SEETHING_STRIKE_ATTACKS)
+            };
 
             let crit = matches!(attack_step, ComboStep::Crit);
 

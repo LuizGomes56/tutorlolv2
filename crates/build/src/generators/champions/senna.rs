@@ -2,7 +2,16 @@ use super::*;
 
 impl Generator for Senna {
     fn generate(&mut self) -> MayFail {
-        self.take_nth("Innate - Relic Cannon", 0, P(_1))?
+        // Attack damage for each stack, and critical strike chance for every few
+        let [attack_damage, crit_stacks, crit_chance] =
+            self.description(Key::P, "Mist")?.capture(regex!(
+                r"gains ([\d.]+) bonus attack damage\. For every (\d+) stacks, .*? and ([\d.]+)% critical strike chance"
+            ))?;
+
+        self.constant("MIST_ATTACK_DAMAGE", attack_damage)?
+            .constant("MIST_CRIT_STACKS", crit_stacks)?
+            .constant("MIST_CRIT_CHANCE", crit_chance)?
+            .take_nth("Innate - Relic Cannon", 0, P(_1))?
             .take("Innate - Weakened Soul", P(Void))?
             .edit(P(Void), Formula::stop_at_last_level)
             .take("Physical Damage", Q(Void))?

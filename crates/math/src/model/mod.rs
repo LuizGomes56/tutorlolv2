@@ -853,6 +853,7 @@ impl Damages<'_> {
 ///
 /// | Exception | Each stack |
 /// |---|---|
+/// | [`ItemId::GuinsoosRageblade`] | 8% attack speed if the stats are inferred, up to 4 stacks. A combo adds its own |
 /// | [`ItemId::Riftmaker`] | A second in combat: 2% more damage, up to 8% |
 /// | [`ItemId::SpearOfShojin`] | 3% more ability damage, up to 12%. A combo adds its own |
 ///

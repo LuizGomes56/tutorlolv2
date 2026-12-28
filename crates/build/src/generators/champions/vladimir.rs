@@ -2,7 +2,13 @@ use super::*;
 
 impl Generator for Vladimir {
     fn generate(&mut self) -> MayFail {
-        self.take("Magic Damage", Q(Min))?
+        let [bonus_health, ability_power] = self.description(Key::P, "Innate")?.capture(regex!(
+            r"\(([\d.]+)% bonus health\) as ability power and \(([\d.]+)% AP\) as bonus health"
+        ))?;
+
+        self.constant("CRIMSON_PACT_BONUS_HEALTH_RATIO", bonus_health / 100.0)?
+            .constant("CRIMSON_PACT_AP_RATIO", ability_power / 100.0)?
+            .take("Magic Damage", Q(Min))?
             .take("Increased Damage", Q(Max))?
             .take("Magic Damage Per Tick", W(Min))?
             .take("Total Magic Damage", W(Max))?

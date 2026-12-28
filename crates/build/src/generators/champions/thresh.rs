@@ -2,7 +2,13 @@ use super::*;
 
 impl Generator for Thresh {
     fn generate(&mut self) -> MayFail {
-        self.take("Magic Damage", Q(Void))?
+        let [ability_power, armor] = self.description(Key::P, "Soul")?.capture(regex!(
+            r"gains ([\d.]+) ability power and ([\d.]+) bonus armor"
+        ))?;
+
+        self.constant("SOUL_ABILITY_POWER", ability_power)?
+            .constant("SOUL_ARMOR", armor)?
+            .take("Magic Damage", Q(Void))?
             .take("Magic Damage", E(Void))?
             .take("Minimum Bonus Magic Damage", E(_1Min))?
             .take("Maximum Bonus Magic Damage", E(_1Max))?

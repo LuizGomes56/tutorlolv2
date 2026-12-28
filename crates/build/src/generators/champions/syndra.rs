@@ -2,7 +2,13 @@ use super::*;
 
 impl Generator for Syndra {
     fn generate(&mut self) -> MayFail {
-        self.take("Magic Damage", Q(Void))?
+        let [splinters, amplifier] = self.description(Key::P, "Innate")?.capture(regex!(
+            r"At (\d+) Splinters of Wrath, .*? increasing her ability power by ([\d.]+)%"
+        ))?;
+
+        self.constant("TRANSCENDENCE_STACKS", splinters)?
+            .constant("TRANSCENDENCE_AP_AMPLIFIER", amplifier / 100.0)?
+            .take("Magic Damage", Q(Void))?
             .take("Bonus True Damage", W(Void))?
             .take("Magic Damage", W(Min))?
             .take("Total Mixed Damage", W(Max))?;

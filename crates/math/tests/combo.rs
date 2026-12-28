@@ -745,13 +745,13 @@ fn guinsoo_advances_onhit_passives_but_not_attack_passives() {
             ChampionId::Gnar,
             "Gnar",
             AbilityId::W(AbilityName::Void),
-            &[3, 5, 7, 9][..],
+            &[3, 6, 8][..],
         ),
         (
             ChampionId::TwistedFate,
             "Twisted Fate",
             AbilityId::E(AbilityName::Void),
-            &[3, 6, 9][..],
+            &[4, 7][..],
         ),
         (
             ChampionId::Kennen,
@@ -770,7 +770,7 @@ fn guinsoo_advances_onhit_passives_but_not_attack_passives() {
         for (i, &damage) in combo_of(&out).steps.iter().enumerate() {
             let n = i + 1;
             let expected = table.attacks.basic_attack
-                + wrath * if n % 3 == 0 { 2 } else { 1 }
+                + wrath * if n == 7 { 2 } else { 1 }
                 + if proc_attacks.contains(&n) { proc } else { 0 };
             close_damage(damage, expected, 3);
         }

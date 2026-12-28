@@ -202,12 +202,36 @@ impl ItemId {
         false
     }
 
+    /// Number of different stats that `items` give on `game_map`, flat and percent ones
+    /// apart: the stacks of [`RuneId::JackOfAllTrades`](crate::RuneId::JackOfAllTrades),
+    /// which doesn't count adaptive force
+    #[cfg(feature = "engine")]
+    pub const fn count_stats(items: &[Self], game_map: GameMap) -> u32 {
+        let mut found = 0u32;
+        let mut i = 0;
+
+        while i < items.len() {
+            let stats = items[i].stats_on(game_map);
+            let mut j = 0;
+
+            while j < stats.len() {
+                found |= 1 << stats[j].0 as u32;
+                j += 1;
+            }
+
+            i += 1;
+        }
+
+        (found & !(1 << StatName::AdaptiveForce as u32)).count_ones()
+    }
+
     /// Items of the current player that need stacks, or a condition to be met, see
     /// [`ValueException`](crate::model::ValueException)
     #[cfg(feature = "client-data")]
-    pub const ALLY_EXCEPTIONS: [Self; 18] = [
+    pub const ALLY_EXCEPTIONS: [Self; 19] = [
         Self::AbyssalMask,
         Self::Bloodsong,
+        Self::GuinsoosRageblade,
         Self::HauntingGuise,
         Self::HorizonFocus,
         Self::ImmortalPath,

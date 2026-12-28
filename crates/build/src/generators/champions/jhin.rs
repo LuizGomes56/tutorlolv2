@@ -5,7 +5,30 @@ impl Generator for Jhin {
         let w_minions = self.ratio_against(Key::W, "minions")?;
         let e_minions = self.ratio_against(Key::E, "minions")?;
 
-        self.take("Innate - Death In 4 Acts", P(Void))?
+        const EVERY_MOMENT_MATTERS: &str = "Innate - Every Moment Matters";
+
+        let attack_damage = self
+            .value(EVERY_MOMENT_MATTERS, Key::P)?
+            .default_values()
+            .ok_or("[Jhin] Every Moment Matters has no values")?
+            .into_iter()
+            .map(|percent| percent / 100.0)
+            .collect::<Vec<_>>();
+
+        // More for each 1% of these stats
+        let [crit, attack_speed] = self
+            .description(Key::P, EVERY_MOMENT_MATTERS)?
+            .capture(regex!(
+                r"\+ ([\d.]+)% per 1% critical strike chance\) \(\+ ([\d.]+)% per 1% bonus attack speed\)AD"
+            ))?;
+
+        self.constant("EVERY_MOMENT_MATTERS_AD_RATIO", attack_damage)?
+            .constant("EVERY_MOMENT_MATTERS_CRIT_RATIO", crit / 100.0)?
+            .constant(
+                "EVERY_MOMENT_MATTERS_ATTACK_SPEED_RATIO",
+                attack_speed / 100.0,
+            )?
+            .take("Innate - Death In 4 Acts", P(Void))?
             .comment(P(Void), "Fourth shot bonus damage")
             .take("Physical Damage", Q(Min))?
             .take("Maximum Final Bounce Physical Damage", Q(Max))?

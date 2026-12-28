@@ -675,3 +675,72 @@ fn the_exception_of_riftmaker_holds_its_seconds_in_combat() {
     input.active_player.data.items = &[ItemId::Riftmaker];
     close(increase(&calculator(input).damages, 0), [1.0; 3], "owned");
 }
+
+/// Confirmed in game: with no stacks, the first attack that applies on-hit effects twice
+/// is the seventh, then every third. Each stack at the start brings the first one closer
+#[test]
+fn guinsoos_rageblade_needs_stacks_to_repeat_onhit_effects() {
+    use math::calculator::calculator_with_combo;
+
+    const COMBO: [ComboStep; 16] = [ComboStep::Attack; 16];
+
+    let evaluate = |stacks| {
+        let exceptions = [ValueException::pack_item_id(
+            ItemId::GuinsoosRageblade,
+            stacks,
+        )];
+        let enemies = [InputMinData {
+            stats: Some(EnemyStats {
+                armor: 0.0,
+                magic_resist: 0.0,
+                current_health: 1e6,
+                max_health: 1e6,
+            }),
+            champion_id: ChampionId::Garen,
+            ..Default::default()
+        }];
+        let input = InputGame {
+            active_player: InputActivePlayer {
+                data: InputMinData {
+                    champion_id: ChampionId::Ashe,
+                    items: &[ItemId::GuinsoosRageblade],
+                    item_exceptions: &exceptions,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            enemy_players: &enemies,
+            ..Default::default()
+        };
+        let out = calculator_with_combo(input, &COMBO).unwrap();
+        let steps = out.damages.combo(0).unwrap().steps.to_vec();
+        let doubled = (1..=COMBO.len())
+            .filter(|n| steps[n - 1] > steps[0] + 10)
+            .collect::<Vec<_>>();
+
+        (doubled, out.current_player.current_stats.attack_speed)
+    };
+
+    let (doubled, attack_speed) = evaluate(0);
+    let ratio = ChampionId::Ashe
+        .stats_on(GameMap::SummonersRift)
+        .attack_speed_ratio;
+
+    assert_eq!(doubled, [7, 10, 13, 16]);
+
+    for (stacks, doubled) in [
+        (1, &[6, 9, 12, 15][..]),
+        (3, &[4, 7, 10, 13, 16][..]),
+        (4, &[3, 6, 9, 12, 15][..]),
+        (9, &[3, 6, 9, 12, 15][..]),
+    ] {
+        let (repeats, faster) = evaluate(stacks);
+
+        assert_eq!(repeats, doubled, "{stacks} stacks");
+        // 8% attack speed for each, up to 4
+        let bonus = 0.08 * stacks.min(4) as f32 * ratio;
+        assert!((faster - attack_speed - bonus).abs() < 1e-3);
+    }
+
+    assert!(ItemId::exceptions(true).contains_const(ItemId::GuinsoosRageblade as _));
+}

@@ -16,6 +16,7 @@ crate::decl_runes!(
     GhostPoro,
     GraspOfTheUndying,
     HailOfBlades,
+    JackOfAllTrades,
     LastStand,
     LegendAlacrity,
     LethalTempo,
