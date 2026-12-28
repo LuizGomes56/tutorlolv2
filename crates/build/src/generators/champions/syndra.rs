@@ -6,7 +6,15 @@ impl Generator for Syndra {
             r"At (\d+) Splinters of Wrath, .*? increasing her ability power by ([\d.]+)%"
         ))?;
 
+        let [execute_splinters, execute] = self
+            .description(Key::R, "Transcendent Bonus")?
+            .capture(regex!(
+                r"Collecting (\d+) Splinters of Wrath .*? below ([\d.]+)% of their maximum health"
+            ))?;
+
         self.constant("TRANSCENDENCE_STACKS", splinters)?
+            .constant("R_EXECUTE_STACKS", execute_splinters)?
+            .constant("R_EXECUTE_MAX_HEALTH_RATIO", execute / 100.0)?
             .constant("TRANSCENDENCE_AP_AMPLIFIER", amplifier / 100.0)?
             .take("Magic Damage", Q(Void))?
             .take("Bonus True Damage", W(Void))?

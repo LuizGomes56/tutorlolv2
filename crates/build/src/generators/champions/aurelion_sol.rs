@@ -9,7 +9,17 @@ impl Generator for AurelionSol {
             return Err("[AurelionSol] Q: no number in \"Burst damage health ratio\"".into());
         };
 
-        self.take("Magic Damage per Second", Q(_1))?
+        // As shares of the maximum health, by each point of Stardust
+        let [execute, per_stardust, points] = self.description(Key::E, "Active")?.capture(
+            regex!(r"execute below ([\d.]+)% \(\+ ([\d.]+)% per (\d+) Stardust\)"),
+        )?;
+
+        self.constant("E_EXECUTE_MAX_HEALTH_RATIO", execute / 100.0)?
+            .constant(
+                "E_EXECUTE_MAX_HEALTH_RATIO_PER_STACK",
+                per_stardust / 100.0 / points,
+            )?
+            .take("Magic Damage per Second", Q(_1))?
             .take("Bonus Magic Damage", Q(_2))?
             .take("Magic Damage per Tick", Q(Min))?
             .take("Total Maximum Magic Damage", Q(Max))?

@@ -270,7 +270,7 @@ fn cached_map_values_keep_source_damage_units_and_stats() {
             count += 1;
         }
     }
-    assert_eq!(count, 107);
+    assert_eq!(count, 108);
 }
 
 #[test]

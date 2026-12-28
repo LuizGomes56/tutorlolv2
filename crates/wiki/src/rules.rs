@@ -1,5 +1,5 @@
 //! Values of the game that belong to no champion, item or rune: the multipliers of
-//! the elemental drakes, the stat shards, the global stats of ARAM: Mayhem, the
+//! the elemental drakes, the buffs of dragons that deal damage, the stat shards, the global stats of ARAM: Mayhem, the
 //! resistances of turrets and the soft caps of movement speed.
 
 use crate::{HTTP_CLIENT, JsonRead, JsonWrite, MayFail};
@@ -16,16 +16,29 @@ const ARAM_MAYHEM_PAGE: &str = "ARAM:_Mayhem";
 /// Buff of each [`Drakes`] stack, as shown in `Dragon Slayer`
 const INFERNAL_MIGHT_PAGE: &str = "Template:Buff_data_Infernal_Might";
 const MOUNTAINOUS_VIGOR_PAGE: &str = "Template:Buff_data_Mountainous_Vigor";
+/// Souls that deal damage
+const INFERNAL_SOUL_PAGE: &str = "Template:Buff_data_Infernal_Dragon_Soul";
+const HEXTECH_SOUL_PAGE: &str = "Template:Buff_data_Hextech_Dragon_Soul";
+/// Buff of the Elder Dragon
+const ASPECT_PAGE: &str = "Template:Buff_data_Aspect_of_the_Dragon";
+/// Buff of Baron Nashor, and the one of each Void Grub
+const HAND_OF_BARON_PAGE: &str = "Template:Buff_data_Hand_of_Baron";
+const TOUCH_OF_THE_VOID_PAGE: &str = "Template:Buff_data_Touch_of_the_Void";
 /// Page holding the infobox of every turret and the Bulwark passive
 const TURRET_PAGE: &str = "Turret";
 /// Page holding the soft caps of movement speed, under `== Movement speed caps ==`
 const MOVEMENT_SPEED_PAGE: &str = "Movement_speed";
 
-const PAGES: [&str; 6] = [
+const PAGES: [&str; 11] = [
     RUNE_PAGE,
     ARAM_MAYHEM_PAGE,
     INFERNAL_MIGHT_PAGE,
     MOUNTAINOUS_VIGOR_PAGE,
+    INFERNAL_SOUL_PAGE,
+    HEXTECH_SOUL_PAGE,
+    ASPECT_PAGE,
+    HAND_OF_BARON_PAGE,
+    TOUCH_OF_THE_VOID_PAGE,
     TURRET_PAGE,
     MOVEMENT_SPEED_PAGE,
 ];
@@ -33,6 +46,10 @@ const PAGES: [&str; 6] = [
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Rules {
     pub drakes: Drakes,
+    pub souls: Souls,
+    pub aspect_of_the_dragon: AspectOfTheDragon,
+    pub hand_of_baron: HandOfBaron,
+    pub touch_of_the_void: TouchOfTheVoid,
     pub shards: Shards,
     pub aram_mayhem: AramMayhem,
     pub turret: Turret,
@@ -75,6 +92,56 @@ pub struct Drakes {
     pub infernal: f64,
     /// Armor and magic resistance of Mountainous Vigor
     pub mountain: f64,
+}
+
+/// The souls that deal damage. The others don't
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Souls {
+    pub infernal: InfernalSoul,
+    /// True damage
+    pub hextech: ByLevel,
+}
+
+/// Adaptive damage, whose ratios are as `0.225` for 22.5%
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct InfernalSoul {
+    pub damage: f64,
+    pub bonus_attack_damage: f64,
+    pub ability_power: f64,
+    pub bonus_health: f64,
+}
+
+/// Buff of the Elder Dragon: a burn that grows with the minutes of the game, and an
+/// execute of champions
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AspectOfTheDragon {
+    /// True damage of the whole burn up to `first_minute`
+    pub min_damage: f64,
+    /// True damage of the whole burn from `last_minute` on
+    pub max_damage: f64,
+    pub first_minute: f64,
+    pub last_minute: f64,
+    /// Minutes between each value of the damage, which grows in steps
+    pub minute_step: f64,
+    /// Share of the maximum health below which champions die, as `0.2` for 20%
+    pub execute: f64,
+    /// Seconds
+    pub duration: f64,
+}
+
+/// Stats by the minute at which Baron Nashor was killed, which grow between them
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HandOfBaron {
+    pub minutes: Vec<f64>,
+    pub attack_damage: Vec<f64>,
+    pub ability_power: Vec<f64>,
+}
+
+/// True damage of the whole burn on structures, for each number of Void Grubs killed
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TouchOfTheVoid {
+    pub melee: [f64; 3],
+    pub ranged: [f64; 3],
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -138,6 +205,14 @@ pub fn parse() -> MayFail {
             mountain: Drakes::per_stack(&read(MOUNTAINOUS_VIGOR_PAGE)?)
                 .map_err(|e| format!("[rules] {MOUNTAINOUS_VIGOR_PAGE}: {e}"))?,
         },
+        souls: Souls::from_pages(&read(INFERNAL_SOUL_PAGE)?, &read(HEXTECH_SOUL_PAGE)?)
+            .map_err(|e| format!("[rules] {INFERNAL_SOUL_PAGE}, {HEXTECH_SOUL_PAGE}: {e}"))?,
+        aspect_of_the_dragon: AspectOfTheDragon::from_page(&read(ASPECT_PAGE)?)
+            .map_err(|e| format!("[rules] {ASPECT_PAGE}: {e}"))?,
+        hand_of_baron: HandOfBaron::from_page(&read(HAND_OF_BARON_PAGE)?)
+            .map_err(|e| format!("[rules] {HAND_OF_BARON_PAGE}: {e}"))?,
+        touch_of_the_void: TouchOfTheVoid::from_page(&read(TOUCH_OF_THE_VOID_PAGE)?)
+            .map_err(|e| format!("[rules] {TOUCH_OF_THE_VOID_PAGE}: {e}"))?,
         shards: Shards::from_page(&read(RUNE_PAGE)?)
             .map_err(|e| format!("[rules] {RUNE_PAGE}: {e}"))?,
         aram_mayhem: AramMayhem::from_page(&read(ARAM_MAYHEM_PAGE)?)
@@ -207,6 +282,137 @@ impl Drakes {
         }
 
         Ok(per_stack / 100.0)
+    }
+}
+
+impl Souls {
+    pub fn from_pages(infernal: &str, hextech: &str) -> MayFail<Self> {
+        let [damage, bonus_attack_damage, ability_power, bonus_health] = capture(
+            infernal,
+            // Verbose mode: spaces of the text are written as `\ `
+            regex!(
+                r"(?x)
+                dealing\ ([\d.]+)
+                \ \{\{as\|\(\+\ \{\{fd\|([\d.]+)\}\}%\ '''bonus'''\ AD\)\}\}
+                \ \{\{as\|\(\+\ \{\{fd\|([\d.]+)\}\}%\ AP\)\}\}
+                \ \{\{as\|\(\+\ \{\{fd\|([\d.]+)\}\}%\ '''bonus'''\ health\)\}\}
+                \ \{\{tip\|adaptive\ damage\}\}"
+            ),
+        )?;
+
+        let [min, max] = capture(
+            hextech,
+            regex!(r"\{\{pplevel\|([\d.]+) to ([\d.]+)\}\} '''bonus''' true damage"),
+        )?;
+
+        Ok(Self {
+            infernal: InfernalSoul {
+                damage,
+                bonus_attack_damage: bonus_attack_damage / 100.0,
+                ability_power: ability_power / 100.0,
+                bonus_health: bonus_health / 100.0,
+            },
+            hextech: ByLevel { min, max },
+        })
+    }
+}
+
+impl AspectOfTheDragon {
+    pub fn from_page(src: &str) -> MayFail<Self> {
+        let [
+            min_damage,
+            max_damage,
+            first_minute,
+            last_minute,
+            minute_step,
+        ] = capture(
+            src,
+            regex!(
+                r"a burn that deals \{\{as\|\{\{pp\|type=minutes\|([\d.]+) to ([\d.]+)\|([\d.]+) to ([\d.]+) by ([\d.]+)"
+            ),
+        )?;
+
+        let [execute] = capture(
+            src,
+            regex!(r"'''below''' ([\d.]+)% of their '''maximum''' health"),
+        )?;
+
+        let [duration] = capture(src, regex!(r"\|duration *= *([\d.]+) seconds"))?;
+
+        Ok(Self {
+            min_damage,
+            max_damage,
+            first_minute,
+            last_minute,
+            minute_step,
+            execute: execute / 100.0,
+            duration,
+        })
+    }
+}
+
+impl HandOfBaron {
+    pub fn from_page(src: &str) -> MayFail<Self> {
+        let captures = regex!(
+            r"\{\{pp\|type=minutes\|([\d.;]+)\|([\d.;]+)\|color=AD.*? and \{\{pp\|type=minutes\|([\d.;]+)\|([\d.;]+)\|color=AP"
+        )
+        .captures(src)
+        .ok_or("No values by minute")?;
+
+        let list = |group: usize| -> MayFail<Vec<f64>> {
+            captures[group]
+                .split(';')
+                .map(|value| Ok(value.parse()?))
+                .collect()
+        };
+
+        let (attack_damage, minutes) = (list(1)?, list(2)?);
+        let ability_power = list(3)?;
+
+        if minutes != list(4)?
+            || minutes.len() != attack_damage.len()
+            || minutes.len() != ability_power.len()
+        {
+            return Err("Attack damage and ability power have different minutes".into());
+        }
+
+        Ok(Self {
+            minutes,
+            attack_damage,
+            ability_power,
+        })
+    }
+}
+
+impl TouchOfTheVoid {
+    pub fn from_page(src: &str) -> MayFail<Self> {
+        let [per_second] = capture(src, regex!(r"\{\{#vardefine:mDPS\|([\d.]+)\}\}"))?;
+        let [ranged_divisor] = capture(
+            src,
+            regex!(r"\{\{#vardefine:rDPS\|\{\{#expr:\{\{#var:mDPS\}\}/([\d.]+)\}\}\}\}"),
+        )?;
+
+        // Each tick is a share of the damage per second, times a factor by stacks
+        let [divisor, one, _, two, _, three] = capture(
+            src,
+            regex!(
+                r"(?x)
+                \{\{pp\|
+                \(\{\{\#var:mDPS\}\}/([\d.]+)\)\*([\d.]+);
+                \(\{\{\#var:mDPS\}\}/([\d.]+)\)\*([\d.]+);
+                \(\{\{\#var:mDPS\}\}/([\d.]+)\)\*([\d.]+)\|"
+            ),
+        )?;
+
+        let [duration] = capture(src, regex!(r"applies a burn for ([\d.]+) seconds"))?;
+        let [interval] = capture(src, regex!(r"every \{\{fd\|([\d.]+)\}\} seconds"))?;
+
+        let melee = [one, two, three].map(|n| per_second / divisor * n * duration / interval);
+
+        Ok(Self {
+            melee,
+            ranged: melee.map(|damage| damage / ranged_divisor),
+        })
     }
 }
 

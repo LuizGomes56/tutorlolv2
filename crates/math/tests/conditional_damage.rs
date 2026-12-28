@@ -1,6 +1,6 @@
 //! Damage increases that only apply while a condition is met, which the user turns
-//! on with an exception of any stacks but zero. Only the calculator has them: a live
-//! game doesn't say whether they are active
+//! on with an exception of any stacks but zero. A live game doesn't say whether they are
+//! active, so there they only count if the user knows it, see `known_game.rs`
 #![cfg(feature = "engine")]
 
 use core::num::NonZeroU8;

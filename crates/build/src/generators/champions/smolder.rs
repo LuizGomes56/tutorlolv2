@@ -24,7 +24,16 @@ impl Generator for Smolder {
             .description(Key::Q, "Tier 2 - 125 stacks")?
             .capture(regex!(r"sends forth (\d+) \("))?;
 
-        self.take_nth("Physical Damage", 0, Q(Min))?
+        let [execute] = self
+            .description(Key::Q, "Tier 3 - 225 stacks")?
+            .capture(regex!(
+                r"would leave them below ([\d.]+)% of their maximum health"
+            ))?;
+
+        // The stacks are in the name of the section
+        self.constant("Q_EXECUTE_STACKS", 225.0)?
+            .constant("Q_EXECUTE_MAX_HEALTH_RATIO", execute / 100.0)?
+            .take_nth("Physical Damage", 0, Q(Min))?
             .edit(Q(Min), |q| {
                 f![q * (1 + critical) * PhysicalMultiplier + q_passive * MagicMultiplier]
             })

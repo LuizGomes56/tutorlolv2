@@ -6,7 +6,7 @@
 use super::error::Error;
 use super::{from_js, model::Realtime, to_js};
 use crate::{
-    model::{self, ComboStep},
+    model::{self, ComboStep, KnownGame},
     riot::{RealtimeEvent, RealtimeRequest, RiotAllPlayers, RiotEventKind},
 };
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
@@ -31,6 +31,7 @@ pub struct RealtimeBuilder {
     combo: Box<[ComboStep]>,
     consume_components: bool,
     purchases: bool,
+    known: KnownGame,
 }
 
 #[wasm_bindgen(js_class = RealtimeBuilder, js_namespace = realtime)]
@@ -47,6 +48,7 @@ impl RealtimeBuilder {
             combo: Box::default(),
             consume_components: false,
             purchases: false,
+            known: KnownGame::default(),
         })
     }
 
@@ -69,6 +71,15 @@ impl RealtimeBuilder {
     pub fn with_purchases(mut self, purchases: bool) -> RealtimeBuilder {
         self.purchases = purchases;
         self
+    }
+
+    /// See [`crate::realtime::RealtimeBuilder::with_known`]
+    pub fn with_known(
+        mut self,
+        #[wasm_bindgen(unchecked_param_type = "KnownGame")] known: JsValue,
+    ) -> Result<RealtimeBuilder, Error> {
+        self.known = from_js(known)?;
+        Ok(self)
     }
 
     /// See [`crate::realtime::RealtimeBuilder::eval`]
@@ -140,6 +151,7 @@ impl Frame {
             combo,
             consume_components,
             purchases,
+            known,
         } = builder;
 
         let text = Owned::new(text.into_boxed_str());
@@ -153,6 +165,7 @@ impl Frame {
             combo,
             consume_components,
             purchases,
+            known,
         }));
 
         // SAFETY: as `source`, the request is freed after `realtime`

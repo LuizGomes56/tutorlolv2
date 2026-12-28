@@ -55,6 +55,12 @@ impl OutputGame {
         self.0.tower_damages.to_vec()
     }
 
+    /// See [`crate::model::OutputGame::tower_burn`]
+    #[wasm_bindgen(getter)]
+    pub fn tower_burn(&self) -> i32 {
+        self.0.tower_burn
+    }
+
     /// See [`crate::model::OutputGame::items_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<ItemId>[]")]
     pub fn items_meta(&self) -> Result<JsValue, Error> {
@@ -65,6 +71,12 @@ impl OutputGame {
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<RuneId>[]")]
     pub fn runes_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.runes_meta)
+    }
+
+    /// See [`crate::model::OutputGame::buffs_meta`]
+    #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<BuffId>[]")]
+    pub fn buffs_meta(&self) -> Result<JsValue, Error> {
+        to_js(&self.0.buffs_meta)
     }
 
     /// See [`crate::model::OutputGame::combo`]
@@ -209,6 +221,12 @@ impl Realtime {
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<RuneId>[]")]
     pub fn runes_meta(&self) -> Result<JsValue, Error> {
         to_js(&self.0.get().runes_meta)
+    }
+
+    /// See [`crate::model::Realtime::buffs_meta`]
+    #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<BuffId>[]")]
+    pub fn buffs_meta(&self) -> Result<JsValue, Error> {
+        to_js(&self.0.get().buffs_meta)
     }
 
     /// See [`crate::model::Realtime::game_time`]
@@ -491,6 +509,12 @@ impl DamageView {
         #[wasm_bindgen(unchecked_param_type = "RuneId | Rune")] rune_id: JsValue,
     ) -> Result<JsValue, Error> {
         to_js(&self.get().rune(from_js_id(rune_id)?))
+    }
+
+    /// See [`crate::model::DamageView::buffs`]
+    #[wasm_bindgen(unchecked_return_type = "Labeled<BuffId, number>[]")]
+    pub fn buffs(&self) -> Result<JsValue, Error> {
+        to_js(&self.get().buffs().collect::<Vec<_>>())
     }
 }
 

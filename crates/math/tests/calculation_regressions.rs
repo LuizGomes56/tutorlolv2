@@ -275,8 +275,11 @@ fn simulated_dragons_only_multiply_new_item_stats() {
         ..PlayerStats::default()
     };
     let dragons = Dragons {
-        ally_fire_dragons: 2,
-        ally_earth_dragons: 2,
+        ally: TeamDragons {
+            fire: 2,
+            earth: 2,
+            ..TeamDragons::default()
+        },
         ..Dragons::default()
     };
 

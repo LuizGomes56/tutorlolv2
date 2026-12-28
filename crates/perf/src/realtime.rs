@@ -192,16 +192,12 @@ pub fn generate_realtime(
         let mut events = Vec::new();
 
         for (dragon, count, killer) in [
-            (
-                "Earth",
-                game.dragons.ally_earth_dragons,
-                Some(own_id.clone()),
-            ),
-            ("Fire", game.dragons.ally_fire_dragons, Some(own_id.clone())),
+            ("Earth", game.dragons.ally.earth, Some(own_id.clone())),
+            ("Fire", game.dragons.ally.fire, Some(own_id.clone())),
             ("Chemtech", rng.index(3) as u16, Some(own_id.clone())),
             (
                 "Earth",
-                game.dragons.enemy_earth_dragons,
+                game.dragons.enemy.earth,
                 if enemies > 0 {
                     Some(format!("bench-{game_index}-player-{allies}#TEST"))
                 } else {

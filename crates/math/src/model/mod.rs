@@ -33,12 +33,16 @@ pub mod formulas;
 
 mod combo;
 mod damage_table;
+mod dragons;
+mod known_game;
 mod monsters;
 mod owned_input;
 mod views;
 
 pub use combo::*;
 pub use damage_table::{DamageTableMut, MonsterGroup};
+pub use dragons::*;
+pub use known_game::*;
 pub use monsters::*;
 pub use owned_input::*;
 pub use types::AbilityLevels;
@@ -131,15 +135,17 @@ pub struct Realtime<'a> {
     /// Vector of the [`TypeMetadata<RuneId>`] of all damaging runes the player had
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
 
+    /// Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+    pub buffs_meta: Box<[TypeMetadata<BuffId>]>,
+
     /// Game time in seconds
     pub game_time: u32,
 
     /// Level of each ability of the current player
     pub ability_levels: AbilityLevels,
 
-    /// Contains which dragons were associated, and to which team.
-    /// Only `Earth`, `Fire` and `Chemtech` dragons are considered,
-    /// since the others doesn't give any damage-related bonus
+    /// The dragons each team killed, their souls, and whether the player has the
+    /// Aspect of the Dragon
     pub dragons: Dragons,
 }
 
@@ -339,6 +345,9 @@ pub struct DamageEvalData {
     pub items: DamageKind<ItemId>,
     pub runes: DamageKind<RuneId>,
     pub rune_stacks: RuneStacks,
+    /// The dragons of the game, and their buffs that deal damage
+    pub dragons: Dragons,
+    pub buffs: Box<[TypeMetadata<BuffId>]>,
     /// The champion's basic attack, see [`crate::libgen::Champion::basic_attack`]
     pub basic_attack: Closure,
 }
@@ -714,6 +723,8 @@ pub struct DamageLayout {
     pub abilities: u16,
     pub items: u16,
     pub runes: u16,
+    /// Buffs of dragons, see [`BuffId`]
+    pub buffs: u16,
     /// Steps of the expanded combo, see [`ComboRow`]. Rows have no combo columns
     /// when it is `0`
     pub combo: u16,
@@ -730,6 +741,7 @@ impl DamageLayout {
             abilities: data.abilities.closures.len() as _,
             items: (data.items.closures.len() + if extra_pair { 2 } else { 0 }) as _,
             runes: data.runes.closures.len() as _,
+            buffs: data.buffs.len() as _,
             combo: 0,
         }
     }
@@ -756,6 +768,7 @@ impl DamageLayout {
             + self.abilities as usize
             + self.items as usize
             + self.runes as usize
+            + self.buffs as usize
             + self.combo_columns()
     }
 }
@@ -791,6 +804,8 @@ pub struct Damages<'a> {
     pub abilities: &'a [i32],
     pub items: &'a [i32],
     pub runes: &'a [i32],
+    /// One value for each buff of dragons, see [`BuffId`]
+    pub buffs: &'a [i32],
     pub ctx: Ctx,
 }
 
@@ -801,6 +816,7 @@ pub struct DamagesMut<'a> {
     pub abilities: &'a mut [i32],
     pub items: &'a mut [i32],
     pub runes: &'a mut [i32],
+    pub buffs: &'a mut [i32],
     /// Combo columns, see [`ComboRow`]. Empty without a combo
     pub combo: &'a mut [i32],
 }
@@ -841,6 +857,7 @@ impl Damages<'_> {
             + sum_slice(self.abilities)
             + sum_slice(self.items)
             + sum_slice(self.runes)
+            + sum_slice(self.buffs)
     }
 }
 
@@ -995,18 +1012,6 @@ impl ValueException {
     }
 }
 
-/// Holds the number of dragons and their types, associated to the ally or enemy team.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[cfg_attr(feature = "bincode", derive(bincode::Encode, bincode::Decode))]
-pub struct Dragons {
-    pub ally_fire_dragons: u16,
-    pub ally_earth_dragons: u16,
-    pub ally_chemtech_dragons: u16,
-    pub enemy_earth_dragons: u16,
-}
-
 #[derive(Copy, Clone, Debug, Default, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -1039,6 +1044,13 @@ pub struct InputActivePlayer<'a> {
     /// maximum health. Zero or less means full health. Supplied stats carry
     /// their own current health
     pub current_health: f32,
+    /// The player has the Hand of Baron: the game time in seconds at which Baron Nashor
+    /// was killed, by which its stats grow. Only read when the stats are inferred, as
+    /// supplied ones already have it
+    pub hand_of_baron: Option<u16>,
+    /// Void Grubs the player's team killed. They burn turrets, see
+    /// [`OutputGame::tower_burn`]
+    pub void_grubs: u8,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
@@ -1209,8 +1221,13 @@ pub struct OutputGame {
     pub current_player: OutputCurrentPlayer,
     pub enemies: Box<[OutputEnemy]>,
     pub tower_damages: [i32; L_TWRD],
+    /// True damage of the whole burn that the Touch of the Void adds to an attack
+    /// against a turret. Attacks refresh it, so those of a sequence don't add up
+    pub tower_burn: i32,
     pub items_meta: Box<[TypeMetadata<ItemId>]>,
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
+    /// Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+    pub buffs_meta: Box<[TypeMetadata<BuffId>]>,
     /// Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
     /// the columns of [`DamageTable::combo`]. Empty without a combo
     pub combo: Box<[ComboStep]>,
@@ -1317,6 +1334,15 @@ pub struct PlayerStats {
     pub current_mana: f32,
     /// Total movement speed, after the soft caps, as the game shows it
     pub move_speed: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub life_steal: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub omnivamp: f32,
+    /// In `0..100`. Read, not used by the engine yet
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub heal_shield_power: f32,
 }
 
 macro_rules! impl_default {
@@ -1347,7 +1373,6 @@ impl_default!(SimpleStats, 0, f32);
 impl_default!(DamageModifiers, 1, f32);
 impl_default!(AbilityModifiers, 1, f32);
 impl_default!(Modifiers, 1, f32);
-impl_default!(Dragons, 0, u8);
 impl_default!(RangeDamage, 0, i32);
 
 impl<T> Default for InputMinData<'_, T> {

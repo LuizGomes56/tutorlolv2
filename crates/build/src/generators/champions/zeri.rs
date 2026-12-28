@@ -10,7 +10,16 @@ impl Generator for Zeri {
         let q_ie_crit = self.value("Total Infinity Edge Damage", Key::Q)?;
         let w_ie_crit = self.value("Infinity Edge Damage", Key::W)?;
 
-        self.take_nth("Innate", 0, P(Min))?
+        // Written "70 + (160-70)/17*(x-1) for 20 (+ 20% AP) health"
+        let [min, max, ability_power] =
+            self.description(Key::P, "Innate")?.capture(regex!(
+                r"if they are below ([\d.]+) \+ \(([\d.]+)-[\d.]+\)/17\*\(x-1\) for \d+ \(\+ ([\d.]+)% AP\) health"
+            ))?;
+
+        self.constant("P_EXECUTE_MIN_HEALTH", min)?
+            .constant("P_EXECUTE_MAX_HEALTH", max)?
+            .constant("P_EXECUTE_AP_RATIO", ability_power / 100.0)?
+            .take_nth("Innate", 0, P(Min))?
             .take_nth("Innate", 2, P(Max))?
             .damage_type(P(Max), Magic)
             .take("Total Critical Strike Damage", Q(_1))?

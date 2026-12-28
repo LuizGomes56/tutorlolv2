@@ -74,6 +74,8 @@ async fn game_fetch(
                 is_mega_gnar: player.data.is_mega_gnar,
             },
             current_health: player.current_health,
+            hand_of_baron: None,
+            void_grubs: 0,
         },
         enemy_players: &enemies
             .iter()

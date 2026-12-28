@@ -94,6 +94,7 @@ fn infer(game_map: GameMap, item_exceptions: &[ValueException]) -> PlayerStats {
         runes: &[],
         modifiers: &mut modifiers,
         dragons: Dragons::default(),
+        hand_of_baron: None,
         ability_levels: AbilityLevels::default(),
         stacks: 0,
         level: level(),

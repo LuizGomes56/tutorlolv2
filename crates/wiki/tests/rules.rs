@@ -1,4 +1,7 @@
-use wiki::rules::{AramMayhem, ByLevel, Drakes, MoveSpeedCaps, Shards, Turret};
+use wiki::rules::{
+    AramMayhem, AspectOfTheDragon, ByLevel, Drakes, HandOfBaron, InfernalSoul, MoveSpeedCaps,
+    Shards, Souls, TouchOfTheVoid, Turret,
+};
 
 #[test]
 fn drake_buffs_read_the_ratio_of_one_stack() {
@@ -120,6 +123,79 @@ Unmodified basic attacks' damage against turrets is equal to {{as|100% '''base''
             ap_ratio: 0.6,
             bulwark_resists_per_stack: 30.0,
             bulwark_max_stacks: 4,
+        }
+    );
+}
+
+const INFERNAL_SOUL: &str = "|description  = Damaging basic attacks and abilities trigger an explosion around the target, dealing 100 {{as|(+ {{fd|22.5}}% '''bonus''' AD)}} {{as|(+ {{fd|13.5}}% AP)}} {{as|(+ {{fd|2.75}}% '''bonus''' health)}} {{tip|adaptive damage}} to the target and nearby enemies (3 second cooldown).";
+const HEXTECH_SOUL: &str = "|description  = Dealing damage to an enemy with a {{tip|basic attack}} causes them to be struck with electricity, dealing {{as|{{pplevel|25 to 50}} '''bonus''' true damage}} and {{tip|slow|slowing}} them by {{rd|45%|35%}} (8 second cooldown).";
+const ASPECT: &str = "\
+|description  = Damaging enemies inflicts them with a burn that deals {{as|{{pp|type=minutes|75 to 225|25 to 45 by 2}}|true damage}} {{as|true damage}} over {{fd|2.25}} seconds. Each tick of the burn deals {{as|{{pp|type=minutes|75/3 to 225/3|25 to 45 by 2}}|true damage}}.<br><br>{{sbc|Elder Immolation:}} Damaging an enemy champion while they are {{as|'''below''' 20% of their '''maximum''' health}} blasts them.
+|duration     = 150 seconds
+";
+
+#[test]
+fn souls_read_the_damage_of_the_infernal_and_hextech_ones() {
+    assert_eq!(
+        Souls::from_pages(INFERNAL_SOUL, HEXTECH_SOUL).unwrap(),
+        Souls {
+            infernal: InfernalSoul {
+                damage: 100.0,
+                bonus_attack_damage: 0.225,
+                ability_power: 0.135,
+                bonus_health: 0.0275,
+            },
+            hextech: ByLevel {
+                min: 25.0,
+                max: 50.0
+            },
+        }
+    );
+}
+
+#[test]
+fn the_aspect_of_the_dragon_reads_its_burn_and_its_execute() {
+    assert_eq!(
+        AspectOfTheDragon::from_page(ASPECT).unwrap(),
+        AspectOfTheDragon {
+            min_damage: 75.0,
+            max_damage: 225.0,
+            first_minute: 25.0,
+            last_minute: 45.0,
+            minute_step: 2.0,
+            execute: 0.2,
+            duration: 150.0,
+        }
+    );
+}
+
+#[test]
+fn the_hand_of_baron_reads_its_stats_by_minute() {
+    let src = "|description2 = Grants {{pp|type=minutes|12;14;16|20;22;24|color=AD|formula=The growth accelerates.}} {{as|'''bonus''' attack damage}} and {{pp|type=minutes|20;23;27|20;22;24|color=AP|formula=The growth accelerates.}} {{as|ability power}} determined by the time {{ui|Baron Nashor}} is slain.";
+
+    assert_eq!(
+        HandOfBaron::from_page(src).unwrap(),
+        HandOfBaron {
+            minutes: vec![20.0, 22.0, 24.0],
+            attack_damage: vec![12.0, 14.0, 16.0],
+            ability_power: vec![20.0, 23.0, 27.0],
+        }
+    );
+}
+
+#[test]
+fn the_touch_of_the_void_reads_its_whole_burn() {
+    let src = "\
+|description  = <!--
+-->{{#vardefine:mDPS|8}}<!-- base damage per second (at 1 stack)
+-->{{#vardefine:rDPS|{{#expr:{{#var:mDPS}}/2}}}}<!-- damage for ranged is always half of melee
+-->Gain a stack. Dealing damage applies a burn for 4 seconds that deals {{as|{{rd|{{pp|({{#var:mDPS}}/2)*1;({{#var:mDPS}}/2)*3;({{#var:mDPS}}/2)*4|1;2;3|formula=3 at 1 stack}}|{{pp|1;2;3}}}}|td}} {{as|true damage}} every {{fd|0.5}} seconds, for a total of 1.";
+
+    assert_eq!(
+        TouchOfTheVoid::from_page(src).unwrap(),
+        TouchOfTheVoid {
+            melee: [32.0, 96.0, 128.0],
+            ranged: [16.0, 48.0, 64.0],
         }
     );
 }

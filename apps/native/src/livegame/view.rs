@@ -491,22 +491,12 @@ fn scoreboard(game: &Game) -> [AnyElement; 2] {
 
 /// `DragonDisplay`. Dragon icons are AVIF only, so each row is labeled with its name.
 fn dragons(game: &Game) -> AnyElement {
-    const UNKNOWN: &str = "\u{2013}";
-
     let dragons = game.dragons;
     let rows = [
-        (
-            "Earth",
-            dragons.ally_earth_dragons.to_string(),
-            dragons.enemy_earth_dragons.to_string(),
-        ),
-        (
-            "Fire",
-            dragons.ally_fire_dragons.to_string(),
-            UNKNOWN.to_owned(),
-        ),
-        ("Ocean", UNKNOWN.to_owned(), UNKNOWN.to_owned()),
-        ("Chemtech", UNKNOWN.to_owned(), UNKNOWN.to_owned()),
+        ("Earth", dragons.ally.earth, dragons.enemy.earth),
+        ("Fire", dragons.ally.fire, dragons.enemy.fire),
+        ("Ocean", dragons.ally.water, dragons.enemy.water),
+        ("Chemtech", dragons.ally.chemtech, dragons.enemy.chemtech),
     ];
 
     let text = |text: String| Cell::new(div().child(text));
@@ -516,8 +506,8 @@ fn dragons(game: &Game) -> AnyElement {
         columns[0].push(Cell::new(
             div().text_sm().text_color(rgb(theme::STD_400)).child(name),
         ));
-        columns[1].push(text(allies));
-        columns[2].push(text(enemies));
+        columns[1].push(text(allies.to_string()));
+        columns[2].push(text(enemies.to_string()));
     }
 
     let [names, allies, enemies] = columns;

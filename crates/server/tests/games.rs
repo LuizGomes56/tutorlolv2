@@ -11,6 +11,7 @@ fn request(combo: &[ComboStep]) -> RealtimeRequest<'static> {
         combo: combo.into(),
         consume_components: false,
         purchases: true,
+        known: KnownGame::default(),
     }
 }
 

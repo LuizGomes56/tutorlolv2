@@ -23,8 +23,6 @@ pub fn DragonDisplay(props: &DragonDisplayProps) -> Html {
         }
     }
 
-    const UNKNOWN: &str = "\u{2013}";
-
     html! {
         <div class={classes!("box", "overflow-auto")}>
             <table class={classes!("data-table")}>
@@ -40,10 +38,10 @@ pub fn DragonDisplay(props: &DragonDisplayProps) -> Html {
                     </tr>
                 </thead>
                 <tbody>
-                    {row(dragons.ally_earth_dragons, dragons.enemy_earth_dragons, DragonImage::Earth)}
-                    {row(dragons.ally_fire_dragons, UNKNOWN, DragonImage::Fire)}
-                    {row(UNKNOWN, UNKNOWN, DragonImage::Ocean)}
-                    {row(UNKNOWN, UNKNOWN, DragonImage::Chemtech)}
+                    {row(dragons.ally.earth, dragons.enemy.earth, DragonImage::Earth)}
+                    {row(dragons.ally.fire, dragons.enemy.fire, DragonImage::Fire)}
+                    {row(dragons.ally.water, dragons.enemy.water, DragonImage::Ocean)}
+                    {row(dragons.ally.chemtech, dragons.enemy.chemtech, DragonImage::Chemtech)}
                 </tbody>
             </table>
         </div>

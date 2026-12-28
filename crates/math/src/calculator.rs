@@ -30,6 +30,8 @@ pub struct InferStats<'a> {
     pub runes: &'a [RuneId],
     pub modifiers: &'a mut Modifiers,
     pub dragons: Dragons,
+    /// See [`InputActivePlayer::hand_of_baron`]
+    pub hand_of_baron: Option<u16>,
     pub ability_levels: AbilityLevels,
     pub stacks: u32,
     pub level: NonZeroU8,
@@ -49,6 +51,7 @@ impl InferStats<'_> {
             runes,
             modifiers,
             dragons,
+            hand_of_baron,
             ability_levels,
             stacks,
             level,
@@ -100,6 +103,9 @@ impl InferStats<'_> {
             magic_penetration_percent: 0.0,
             crit_chance: 0.0,
             move_speed: cached_stats.inferred_move_speed(items, runes, game_map),
+            life_steal: bonus_stats.life_steal,
+            omnivamp: bonus_stats.omnivamp,
+            heal_shield_power: bonus_stats.heal_shield_power,
         };
 
         stats.ability_power += bonus_stats.ability_power;
@@ -150,6 +156,15 @@ impl InferStats<'_> {
             AdaptiveType::Physical => {
                 stats.attack_damage += formulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
             }
+        }
+
+        if let Some(killed_at) = hand_of_baron {
+            core::hint::cold_path();
+
+            let (attack_damage, ability_power) = formulas::hand_of_baron(killed_at);
+
+            stats.attack_damage += attack_damage;
+            stats.ability_power += ability_power;
         }
 
         stats.assign_item_exceptions(item_exceptions, attack_type, mode);
@@ -292,8 +307,8 @@ impl InferStats<'_> {
             stats.max_health += HEALTH + MAX_HEALTH_RATIO * stats.max_health;
         }
 
-        let fire = formulas::fire_dragon_mult(dragons.ally_fire_dragons);
-        let earth = formulas::earth_dragon_mult(dragons.ally_earth_dragons);
+        let fire = formulas::fire_dragon_mult(dragons.ally.fire);
+        let earth = formulas::earth_dragon_mult(dragons.ally.earth);
 
         match champion_id {
             ChampionId::Vladimir => {
@@ -472,12 +487,15 @@ impl PlayerStats {
                     StatName::AttackSpeed => self.attack_speed += v,
                     StatName::CritChance => self.crit_chance += v,
                     StatName::CritDamage => self.crit_damage += v,
+                    StatName::HealAndShieldPower => self.heal_shield_power += v,
                     StatName::Health => self.max_health += v,
                     StatName::Lethality => self.armor_penetration_flat += v,
+                    StatName::LifeSteal => self.life_steal += v,
                     StatName::MagicPenetration => self.magic_penetration_flat += v,
                     StatName::MagicPenetrationPercent => magic_pen = v,
                     StatName::MagicResist => self.magic_resist += v,
                     StatName::Mana => self.max_mana += v,
+                    StatName::Omnivamp => self.omnivamp += v,
                     _ => {}
                 }
                 j += 1;
@@ -849,6 +867,8 @@ pub fn calculator_with_combo(
                 abilities: ability_levels,
                 runes: current_player_raw_runes,
                 rune_exceptions,
+                hand_of_baron,
+                void_grubs,
                 current_health,
                 data:
                     InputMinData {
@@ -886,6 +906,7 @@ pub fn calculator_with_combo(
             runes: current_player_raw_runes,
             modifiers: &mut modifiers,
             dragons,
+            hand_of_baron,
             ability_levels,
             stacks,
             level,
@@ -959,6 +980,8 @@ pub fn calculator_with_combo(
         items: DamageKind::items(&current_player_items, attack_type),
         runes: DamageKind::runes(&current_player_runes, attack_type),
         rune_stacks: RuneStacks::from_exceptions(rune_exceptions),
+        dragons,
+        buffs: dragons.buffs(),
         basic_attack: current_player_cache.basic_attack,
     };
 
@@ -1019,7 +1042,7 @@ pub fn calculator_with_combo(
         &eval_data,
         champion_modifiers,
         shred,
-        game.dragons.enemy_earth_dragons,
+        game.dragons.enemy.earth,
         EnemyMap {
             champion_id: current_player_champion_id,
             game_map,
@@ -1055,7 +1078,9 @@ pub fn calculator_with_combo(
         damages,
         items_meta: eval_data.items.metadata,
         runes_meta: eval_data.runes.metadata,
+        buffs_meta: eval_data.buffs,
         tower_damages,
+        tower_burn: crate::helpers::round(formulas::touch_of_the_void(void_grubs, attack_type)),
         enemies,
         combo,
     })

@@ -240,9 +240,9 @@ impl Calculator {
             Field::Level(target) => data(target).0.to_string(),
             Field::Stat(Target::Player, stat) => stat.format(self.player.data.stats.get(stat)),
             Field::Stat(Target::Enemy(i), stat) => stat.format(self.enemies[i].stats.get(stat)),
-            Field::AllyFire => self.dragons.ally_fire_dragons.to_string(),
-            Field::AllyEarth => self.dragons.ally_earth_dragons.to_string(),
-            Field::EnemyEarth => self.dragons.enemy_earth_dragons.to_string(),
+            Field::AllyFire => self.dragons.ally.fire.to_string(),
+            Field::AllyEarth => self.dragons.ally.earth.to_string(),
+            Field::EnemyEarth => self.dragons.enemy.earth.to_string(),
             Field::ChampionStacks(target) => data(target).1.to_string(),
             Field::ItemStacks(target, item) => data(target)
                 .2
@@ -295,9 +295,9 @@ impl Calculator {
                     |data| data.stats.set(stat, value),
                 );
             }
-            Field::AllyFire => self.dragons.ally_fire_dragons = int() as u16,
-            Field::AllyEarth => self.dragons.ally_earth_dragons = int() as u16,
-            Field::EnemyEarth => self.dragons.enemy_earth_dragons = int() as u16,
+            Field::AllyFire => self.dragons.ally.fire = int() as u16,
+            Field::AllyEarth => self.dragons.ally.earth = int() as u16,
+            Field::EnemyEarth => self.dragons.enemy.earth = int() as u16,
             Field::ChampionStacks(target) => {
                 let stacks = int();
                 self.target_data(

@@ -122,7 +122,8 @@ impl<'a> DamageTableMut<'a> {
         let (attacks, rest) = row.split_at(DamageLayout::ATTACKS);
         let (abilities, rest) = rest.split_at(layout.abilities as usize);
         let (items, rest) = rest.split_at(layout.items as usize);
-        let (runes, _) = rest.split_at(layout.runes as usize);
+        let (runes, rest) = rest.split_at(layout.runes as usize);
+        let (buffs, _) = rest.split_at(layout.buffs as usize);
 
         Damages {
             attacks: Attacks {
@@ -136,6 +137,7 @@ impl<'a> DamageTableMut<'a> {
             abilities,
             items,
             runes,
+            buffs,
             ctx,
         }
     }
@@ -161,7 +163,8 @@ impl<'a> DamageTableMut<'a> {
         let (attacks, rest) = row.split_at_mut(DamageLayout::ATTACKS);
         let (abilities, rest) = rest.split_at_mut(self.layout.abilities as usize);
         let (items, rest) = rest.split_at_mut(self.layout.items as usize);
-        let (runes, combo) = rest.split_at_mut(self.layout.runes as usize);
+        let (runes, rest) = rest.split_at_mut(self.layout.runes as usize);
+        let (buffs, combo) = rest.split_at_mut(self.layout.buffs as usize);
 
         DamagesMut {
             // We're sure that the length is always 4 in this case
@@ -169,6 +172,7 @@ impl<'a> DamageTableMut<'a> {
             abilities,
             items,
             runes,
+            buffs,
             combo,
         }
     }
@@ -301,6 +305,7 @@ mod tests {
             abilities: 0,
             items: 0,
             runes: 0,
+            buffs: 0,
             combo: 0,
         };
         let mut values = [0; 16];

@@ -126,6 +126,7 @@ impl Game {
                 combo: combo.into(),
                 consume_components,
                 purchases: true,
+                known: Default::default(),
             };
             let response = crate::api::send::<::api::Realtime>(&request)?;
             Ok(response.decode()?.into())

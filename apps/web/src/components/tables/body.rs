@@ -710,6 +710,7 @@ pub(crate) fn empty_damages() -> Damages<'static> {
         abilities: &[],
         items: &[],
         runes: &[],
+        buffs: &[],
         ctx: *CTX,
     }
 }

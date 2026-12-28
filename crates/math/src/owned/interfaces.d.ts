@@ -79,6 +79,11 @@ export type Attrs = { trigger: Trigger, area: boolean, role: AttackRole, };
 
 export type BasicStats = { armor: number, attack_damage: number, attack_speed: number, magic_resist: number, max_health: number, max_mana: number, };
 
+/**
+ * Buffs that deal damage and belong to no champion, item or rune
+ */
+export type BuffId = "InfernalSoul" | "HextechSoul" | "AspectOfTheDragon";
+
 /** The abilities of each champion, by its id */
 export type ChampionAbilities = {
     Aatrox: "P" | "QMin" | "Q1Min" | "Q2Min" | "Q3Min" | "QMax" | "Q1Max" | "Q2Max" | "Q3Max" | "WMin" | "WMax";
@@ -611,6 +616,10 @@ export type CurrentPlayer = { riot_id: string, base_stats: BasicStats, bonus_sta
 
 export type DamageLayout = { abilities: number, items: number, runes: number, 
 /**
+ * Buffs of dragons, see [`BuffId`]
+ */
+buffs: number, 
+/**
  * Steps of the expanded combo, see [`ComboRow`]. Rows have no combo columns
  * when it is `0`
  */
@@ -678,12 +687,28 @@ export type DamageType = "Physical" | "Magic" | "Mixed" | "True" | "Adaptive" | 
  * View type over the `damages` each holds. One single allocation
  * and what consumers used to get from `&Damages`
  */
-export type Damages = { attacks: Attacks, abilities: Array<number>, items: Array<number>, runes: Array<number>, ctx: Ctx, };
+export type Damages = { attacks: Attacks, abilities: Array<number>, items: Array<number>, runes: Array<number>, 
+/**
+ * One value for each buff of dragons, see [`BuffId`]
+ */
+buffs: Array<number>, ctx: Ctx, };
 
 /**
- * Holds the number of dragons and their types, associated to the ally or enemy team.
+ * Dragon Soul, of the team that killed four elemental dragons. Only those of
+ * [`BuffId::of_soul`] deal damage
  */
-export type Dragons = { ally_fire_dragons: number, ally_earth_dragons: number, ally_chemtech_dragons: number, enemy_earth_dragons: number, };
+export type DragonSoul = "Air" | "Chemtech" | "Earth" | "Fire" | "Hextech" | "Water";
+
+/**
+ * The dragons of each team, the player's being `ally`, and the buff of the Elder Dragon
+ */
+export type Dragons = { ally: TeamDragons, enemy: TeamDragons, 
+/**
+ * The player has the Aspect of the Dragon: the current game time in seconds, as the
+ * damage of its burn grows with it, even while the buff lasts. It isn't a buff of
+ * the team, as those who die lose it
+ */
+aspect: number | null, };
 
 export type Enemy = { riot_id: string, base_stats: SimpleStats, bonus_stats: SimpleStats, current_stats: EnemyStats, real_armor: number, real_magic_resist: number, level: number, champion_id: ChampionId, team: Team, position: Position, };
 
@@ -1327,6 +1352,49 @@ damage: number,
 score: number, };
 
 /**
+ * What is known about the enemy with a Riot ID, see [`KnownGame`]
+ */
+export type KnownEnemy = { 
+/**
+ * As the frame writes it, see [`Enemy::riot_id`]. Ignored if no enemy has it
+ */
+riot_id: string, 
+/**
+ * Current health as a share of the maximum, from 0 to 1, as a health bar shows it.
+ * Full health if it isn't known, as Riot doesn't send the health of enemies
+ */
+health_ratio?: number, 
+/**
+ * Stacks of the champion, instead of
+ * [`RiotAllPlayers::estimated_stacks`](crate::riot::RiotAllPlayers::estimated_stacks)
+ */
+stacks?: number, 
+/**
+ * Stacks of the enemy's items that raise their stats, see [`ValueException`]
+ */
+item_exceptions?: Array<ValueException>, };
+
+/**
+ * What is known about a live game beyond its frame, see
+ * [`crate::realtime::RealtimeBuilder::with_known`]. All of it is optional: the default
+ * knows nothing, and what isn't given is estimated, or counts as not active
+ */
+export type KnownGame = { 
+/**
+ * Stacks of the player's champion, instead of [`ChampionId::avg_stacks`]
+ */
+stacks?: number, 
+/**
+ * Stacks and conditions of the player's items, see [`ValueException`]. Each counts
+ * on the rows that have its item. Riot's stats already include the stats they give
+ */
+item_exceptions?: Array<ValueException>, 
+/**
+ * Stacks and conditions of the player's runes. Those of other runes don't count
+ */
+rune_exceptions?: Array<ValueException>, enemies?: Array<KnownEnemy>, };
+
+/**
  * A damage and the metadata of what deals it
  */
 export type Labeled<T, D> = { metadata: TypeMetadata<T>, damage: D, };
@@ -1392,16 +1460,33 @@ export type OutputGame = {
  * A row per enemy, then a row per monster if [`InputGame::monsters`]. With a
  * combo, each row also holds its results, see [`DamageTable::combo`]
  */
-damages: DamageTable, current_player: OutputCurrentPlayer, enemies: Array<OutputEnemy>, tower_damages: [number, number, number, number, number], items_meta: Array<TypeMetadata<ItemId>>, runes_meta: Array<TypeMetadata<RuneId>>, 
+damages: DamageTable, current_player: OutputCurrentPlayer, enemies: Array<OutputEnemy>, tower_damages: [number, number, number, number, number], 
+/**
+ * True damage of the whole burn that the Touch of the Void adds to an attack
+ * against a turret. Attacks refresh it, so those of a sequence don't add up
+ */
+tower_burn: number, items_meta: Array<TypeMetadata<ItemId>>, runes_meta: Array<TypeMetadata<RuneId>>, 
+/**
+ * Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+ */
+buffs_meta: Array<TypeMetadata<BuffId>>, 
 /**
  * Steps of the combo after [`crate::combo::ComboSource::expand`], labels of
  * the columns of [`DamageTable::combo`]. Empty without a combo
  */
 combo: Array<ComboStep>, };
 
-export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, };
+export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, 
+/**
+ * See [`InputActivePlayer::hand_of_baron`]
+ */
+hand_of_baron?: number, 
+/**
+ * See [`InputActivePlayer::void_grubs`]
+ */
+void_grubs?: number, };
 
-export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: Dragons, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
+export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: { ally?: Partial<TeamDragons>, enemy?: Partial<TeamDragons>, aspect?: number | null }, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
 
 export type OwnedInputMinData<T> = { stats: T | null, items: Array<ItemId>, item_exceptions: Array<ValueException>, stacks: number, level: number, champion_id: ChampionId, is_mega_gnar: boolean, };
 
@@ -1414,7 +1499,19 @@ export type PlayerStats = { ability_power: number, armor: number, armor_penetrat
 /**
  * Total movement speed, after the soft caps, as the game shows it
  */
-move_speed: number, };
+move_speed: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+life_steal: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+omnivamp: number, 
+/**
+ * In `0..100`. Read, not used by the engine yet
+ */
+heal_shield_power: number, };
 
 /**
  * Represents each playable position or `lane` that a champion can
@@ -1485,6 +1582,10 @@ items_meta: Array<TypeMetadata<ItemId>>,
  */
 runes_meta: Array<TypeMetadata<RuneId>>, 
 /**
+ * Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
+ */
+buffs_meta: Array<TypeMetadata<BuffId>>, 
+/**
  * Game time in seconds
  */
 game_time: number, 
@@ -1493,9 +1594,8 @@ game_time: number,
  */
 ability_levels: AbilityLevels, 
 /**
- * Contains which dragons were associated, and to which team.
- * Only `Earth`, `Fire` and `Chemtech` dragons are considered,
- * since the others doesn't give any damage-related bonus
+ * The dragons each team killed, their souls, and whether the player has the
+ * Aspect of the Dragon
  */
 dragons: Dragons, };
 
@@ -1787,6 +1887,33 @@ export type TargetKind = "Champion" | "Minion" | "Monster" | "EpicMonster";
  * - `ORDER` and any other variant matches [`Team::Blue`]
  */
 export type Team = "Blue" | "Red";
+
+/**
+ * Holds the number of dragons of each type that a team killed, and its soul. The names
+ * are those of Riot: `air` is the Cloud Drake, `earth` the Mountain, `fire` the Infernal
+ * and `water` the Ocean
+ */
+export type TeamDragons = { 
+/**
+ * Read, not used by the engine yet
+ */
+air: number, 
+/**
+ * Read, not used by the engine yet
+ */
+chemtech: number, earth: number, 
+/**
+ * Read, not used by the engine yet, see [`Dragons::aspect`]
+ */
+elder: number, fire: number, 
+/**
+ * Read, not used by the engine yet
+ */
+hextech: number, 
+/**
+ * Read, not used by the engine yet
+ */
+water: number, soul: DragonSoul | null, };
 
 /**
  * When the damage of an item, rune or ability happens, relative to basic attacks.

@@ -8,6 +8,12 @@ use super::*;
 pub struct OwnedInputGame {
     pub active_player: OwnedInputActivePlayer,
     pub enemy_players: Box<[OwnedInputMinData<EnemyStats>]>,
+    #[cfg_attr(
+        feature = "ts",
+        ts(
+            type = "{ ally?: Partial<TeamDragons>, enemy?: Partial<TeamDragons>, aspect?: number | null }"
+        )
+    )]
     pub dragons: Dragons,
     #[cfg_attr(feature = "serde", serde(default))]
     pub game_map: GameMap,
@@ -28,6 +34,14 @@ pub struct OwnedInputActivePlayer {
     pub data: OwnedInputMinData<PlayerStats>,
     #[cfg_attr(feature = "serde", serde(default))]
     pub current_health: f32,
+    /// See [`InputActivePlayer::hand_of_baron`]
+    #[cfg_attr(feature = "serde", serde(default))]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub hand_of_baron: Option<u16>,
+    /// See [`InputActivePlayer::void_grubs`]
+    #[cfg_attr(feature = "serde", serde(default))]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<u8>"))]
+    pub void_grubs: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, PartialOrd)]
@@ -86,6 +100,8 @@ impl OwnedInputActivePlayer {
             abilities: self.abilities,
             data: self.data.as_input(),
             current_health: self.current_health,
+            hand_of_baron: self.hand_of_baron,
+            void_grubs: self.void_grubs,
         }
     }
 }
@@ -221,6 +237,18 @@ impl OwnedInputGame {
 
     pub fn with_dragons(mut self, dragons: Dragons) -> Self {
         self.dragons = dragons;
+        self
+    }
+
+    /// Baron Nashor was killed at `seconds`, see [`InputActivePlayer::hand_of_baron`]
+    pub fn with_hand_of_baron(mut self, seconds: u16) -> Self {
+        self.active_player.hand_of_baron = Some(seconds);
+        self
+    }
+
+    /// See [`InputActivePlayer::void_grubs`]
+    pub fn with_void_grubs(mut self, void_grubs: u8) -> Self {
+        self.active_player.void_grubs = void_grubs;
         self
     }
 

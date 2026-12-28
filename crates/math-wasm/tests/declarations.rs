@@ -50,12 +50,14 @@ impl Declarations {
         // Returned by the views of `math::owned::model`
         declarations.visit::<Labeled<AbilityId, i32>>();
         declarations.visit::<Labeled<ItemId, RangeDamage>>();
+        declarations.visit::<Labeled<math::model::BuffId, i32>>();
         declarations.visit::<Attacks>();
         declarations.visit::<Ctx>();
         declarations.visit::<Monster>();
         // Read and returned by `math::owned::realtime`
         declarations.visit::<RiotRealtime<'static>>();
         declarations.visit::<Realtime<'static>>();
+        declarations.visit::<math::model::KnownGame>();
         declarations.visit::<RiotEvent<'static>>();
         declarations.visit::<math::owned::error::ErrorKind>();
         declarations.visit::<math::model::Damages<'static>>();

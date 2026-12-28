@@ -268,6 +268,7 @@ fn builder_options_reach_the_result() {
         combo: combo.into(),
         consume_components: true,
         purchases: true,
+        known: KnownGame::default(),
     };
     let consumed = input
         .builder()

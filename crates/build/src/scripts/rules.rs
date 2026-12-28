@@ -1,4 +1,4 @@
-//! Generates the constants of the drakes, the stat shards, ARAM: Mayhem and turrets.
+//! Generates the constants of the drakes and the buffs of dragons, the stat shards, ARAM: Mayhem and turrets.
 
 use crate::MayFail;
 use wiki::rules::Rules;
@@ -6,6 +6,10 @@ use wiki::rules::Rules;
 pub fn rules_code(rules: &Rules) -> MayFail<String> {
     let Rules {
         drakes,
+        souls,
+        aspect_of_the_dragon: aspect,
+        hand_of_baron: baron,
+        touch_of_the_void: void,
         shards,
         aram_mayhem,
         turret,
@@ -13,6 +17,10 @@ pub fn rules_code(rules: &Rules) -> MayFail<String> {
     } = rules;
 
     let float = |value: f64| format!("{:?}f32", value as f32);
+    let list = |values: &[f64]| {
+        let values = values.iter().map(|&value| float(value)).collect::<Vec<_>>();
+        format!("[{}]", values.join(","))
+    };
 
     Ok(format!(
         "pub mod rules {{
@@ -22,6 +30,43 @@ pub fn rules_code(rules: &Rules) -> MayFail<String> {
                 pub const INFERNAL_MIGHT: f32 = {};
                 /// Armor and magic resistance of Mountainous Vigor
                 pub const MOUNTAINOUS_VIGOR: f32 = {};
+            }}
+
+            /// Dragon Souls that deal damage
+            pub mod souls {{
+                pub const INFERNAL_DAMAGE: f32 = {};
+                pub const INFERNAL_BONUS_AD_RATIO: f32 = {};
+                pub const INFERNAL_AP_RATIO: f32 = {};
+                pub const INFERNAL_BONUS_HEALTH_RATIO: f32 = {};
+                /// True damage from level 1 to level 18
+                pub const HEXTECH_DAMAGE: [f32; 2] = [{}, {}];
+            }}
+
+            /// Buff of the Elder Dragon
+            pub mod aspect_of_the_dragon {{
+                /// True damage of the whole burn, from the first of `MINUTES` to the last
+                pub const DAMAGE: [f32; 2] = [{}, {}];
+                pub const MINUTES: [f32; 2] = [{}, {}];
+                /// Minutes between each value of the damage
+                pub const MINUTE_STEP: f32 = {};
+                /// Share of the maximum health below which champions are executed
+                pub const EXECUTE_MAX_HEALTH_RATIO: f32 = {};
+                /// Seconds
+                pub const DURATION: f32 = {};
+            }}
+
+            /// Buff of Baron Nashor, by the minute it was killed
+            pub mod hand_of_baron {{
+                pub const MINUTES: [f32; {}] = {};
+                pub const ATTACK_DAMAGE: [f32; {}] = {};
+                pub const ABILITY_POWER: [f32; {}] = {};
+            }}
+
+            /// Buff of the Void Grubs
+            pub mod touch_of_the_void {{
+                /// True damage of the whole burn on structures, by the number of stacks
+                pub const MELEE_DAMAGE: [f32; {}] = {};
+                pub const RANGED_DAMAGE: [f32; {}] = {};
             }}
 
             /// Stat shards of the rune page
@@ -76,6 +121,29 @@ pub fn rules_code(rules: &Rules) -> MayFail<String> {
         }}",
         float(drakes.infernal),
         float(drakes.mountain),
+        float(souls.infernal.damage),
+        float(souls.infernal.bonus_attack_damage),
+        float(souls.infernal.ability_power),
+        float(souls.infernal.bonus_health),
+        float(souls.hextech.min),
+        float(souls.hextech.max),
+        float(aspect.min_damage),
+        float(aspect.max_damage),
+        float(aspect.first_minute),
+        float(aspect.last_minute),
+        float(aspect.minute_step),
+        float(aspect.execute),
+        float(aspect.duration),
+        baron.minutes.len(),
+        list(&baron.minutes),
+        baron.attack_damage.len(),
+        list(&baron.attack_damage),
+        baron.ability_power.len(),
+        list(&baron.ability_power),
+        void.melee.len(),
+        list(&void.melee),
+        void.ranged.len(),
+        list(&void.ranged),
         float(shards.adaptive_force),
         float(shards.attack_speed),
         float(shards.health),

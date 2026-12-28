@@ -88,9 +88,10 @@ pub struct ComboRow<'a> {
     pub steps: &'a [i32],
     /// Sum of every step. It may exceed the starting health (overkill)
     pub total: i32,
-    /// Health after the last step, negative after an overkill
+    /// Health after the last step, negative after an overkill. An execute takes no
+    /// health, so it may be positive though [`Self::kill_step`] killed the target
     pub final_health: i32,
-    /// Index of the step that brings health to `0`, if any. For an empowered
+    /// Index of the step that brings health to `0` or executes the target, if any. For an empowered
     /// attack, this is the associated Attack or Crit column.
     pub kill_step: Option<usize>,
 }
