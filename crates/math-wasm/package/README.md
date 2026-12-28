@@ -50,9 +50,11 @@ A result has only the damages against each enemy unless more is asked for, which
 takes longer and makes the result larger:
 
 - `dragons` of the calculator takes the soul of the player's team and the Aspect of the
-  Dragon, as `{ ally: { soul: "Fire" }, aspect: 2100 }`, where `aspect` is the game time in
-  seconds at which the Elder Dragon was killed. A live game tells both. Their damage is in
-  `view.buffs()`.
+  Dragon, as `{ ally: { soul: "Fire" }, aspect: 2100 }`, where `aspect` is the current game
+  time in seconds. A live game tells both. Their damage is in `view.buffs()`.
+- `active_player.hand_of_baron` of the calculator is the game time in seconds at which Baron
+  Nashor was killed, and `void_grubs` how many the team killed, whose burn on turrets is
+  `output.tower_burn`.
 - `with_monsters(true)` adds the monsters to the calculator. Without it,
   `monster_view`, `monster_damages` and `monster_combo` are `undefined`
 - `with_purchases(true)` adds to realtime the items the champion commonly builds,

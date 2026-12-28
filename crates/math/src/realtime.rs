@@ -291,7 +291,9 @@ fn eval<'a>(
     let current_player_team = current_player.team.parse().unwrap_or_default();
     let mut dragons = get_dragons(events, all_players, current_player_team);
 
-    dragons.aspect = current_player.aspect_of_the_dragon(events, all_players, game_time);
+    dragons.aspect = current_player
+        .has_aspect_of_the_dragon(events, all_players, game_time)
+        .then_some(game_time as u16);
 
     let enemy_earth_dragons = dragons.enemy.earth;
 
@@ -776,18 +778,17 @@ fn eval<'a>(
 }
 
 impl RiotAllPlayers<'_> {
-    /// When the Elder Dragon whose buff the player still has was killed, in seconds of
-    /// the game, see [`Dragons::aspect`]. The buff ends with its duration or the
-    /// player's death. It counts for one who was dead when the dragon was killed but
+    /// Whether the player still has the buff of an Elder Dragon, see [`Dragons::aspect`].
+    /// It ends with its duration or the player's death. It counts for one who was dead when the dragon was killed but
     /// is alive by now, as the events don't say when players respawn
-    pub fn aspect_of_the_dragon(
+    pub fn has_aspect_of_the_dragon(
         &self,
         events: &[RealtimeEvent],
         players: &[RiotAllPlayers],
         game_time: f32,
-    ) -> Option<u16> {
+    ) -> bool {
         if self.is_dead {
-            return None;
+            return false;
         }
 
         let mut killed_at = None;
@@ -811,8 +812,7 @@ impl RiotAllPlayers<'_> {
         }
 
         killed_at
-            .filter(|time| game_time - time < crate::rules::aspect_of_the_dragon::DURATION)
-            .map(|time| time as u16)
+            .is_some_and(|time| game_time - time < crate::rules::aspect_of_the_dragon::DURATION)
     }
 }
 
@@ -821,7 +821,7 @@ impl RiotAllPlayers<'_> {
 /// all players in the game needs to be provided so the dragon kill per team
 /// can be assigned correctly. Kills by anything but a player are ignored.
 /// [`Dragons::aspect`] is left out, as it depends on the player, see
-/// [`RiotAllPlayers::aspect_of_the_dragon`]
+/// [`RiotAllPlayers::has_aspect_of_the_dragon`]
 pub fn get_dragons(events: &[RealtimeEvent], players: &[RiotAllPlayers], team: Team) -> Dragons {
     let mut dragons = Dragons::default();
 

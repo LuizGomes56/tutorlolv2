@@ -1,6 +1,6 @@
 use wiki::rules::{
-    AramMayhem, AspectOfTheDragon, ByLevel, Drakes, InfernalSoul, MoveSpeedCaps, Shards, Souls,
-    Turret,
+    AramMayhem, AspectOfTheDragon, ByLevel, Drakes, HandOfBaron, InfernalSoul, MoveSpeedCaps,
+    Shards, Souls, TouchOfTheVoid, Turret,
 };
 
 #[test]
@@ -162,8 +162,40 @@ fn the_aspect_of_the_dragon_reads_its_burn_and_its_execute() {
             max_damage: 225.0,
             first_minute: 25.0,
             last_minute: 45.0,
+            minute_step: 2.0,
             execute: 0.2,
             duration: 150.0,
+        }
+    );
+}
+
+#[test]
+fn the_hand_of_baron_reads_its_stats_by_minute() {
+    let src = "|description2 = Grants {{pp|type=minutes|12;14;16|20;22;24|color=AD|formula=The growth accelerates.}} {{as|'''bonus''' attack damage}} and {{pp|type=minutes|20;23;27|20;22;24|color=AP|formula=The growth accelerates.}} {{as|ability power}} determined by the time {{ui|Baron Nashor}} is slain.";
+
+    assert_eq!(
+        HandOfBaron::from_page(src).unwrap(),
+        HandOfBaron {
+            minutes: vec![20.0, 22.0, 24.0],
+            attack_damage: vec![12.0, 14.0, 16.0],
+            ability_power: vec![20.0, 23.0, 27.0],
+        }
+    );
+}
+
+#[test]
+fn the_touch_of_the_void_reads_its_whole_burn() {
+    let src = "\
+|description  = <!--
+-->{{#vardefine:mDPS|8}}<!-- base damage per second (at 1 stack)
+-->{{#vardefine:rDPS|{{#expr:{{#var:mDPS}}/2}}}}<!-- damage for ranged is always half of melee
+-->Gain a stack. Dealing damage applies a burn for 4 seconds that deals {{as|{{rd|{{pp|({{#var:mDPS}}/2)*1;({{#var:mDPS}}/2)*3;({{#var:mDPS}}/2)*4|1;2;3|formula=3 at 1 stack}}|{{pp|1;2;3}}}}|td}} {{as|true damage}} every {{fd|0.5}} seconds, for a total of 1.";
+
+    assert_eq!(
+        TouchOfTheVoid::from_page(src).unwrap(),
+        TouchOfTheVoid {
+            melee: [32.0, 96.0, 128.0],
+            ranged: [16.0, 48.0, 64.0],
         }
     );
 }

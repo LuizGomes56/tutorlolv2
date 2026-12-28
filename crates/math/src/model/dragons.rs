@@ -14,9 +14,9 @@ use types::Attrs;
 pub struct Dragons {
     pub ally: TeamDragons,
     pub enemy: TeamDragons,
-    /// The player has the Aspect of the Dragon: the game time in seconds at which the
-    /// Elder Dragon was killed, as the damage of its burn grows with it. It isn't a
-    /// buff of the team, as those who die lose it
+    /// The player has the Aspect of the Dragon: the current game time in seconds, as the
+    /// damage of its burn grows with it, even while the buff lasts. It isn't a buff of
+    /// the team, as those who die lose it
     pub aspect: Option<u16>,
 }
 
@@ -121,12 +121,16 @@ impl Dragons {
             BuffId::AspectOfTheDragon => {
                 let [min, max] = aspect::DAMAGE;
                 let [first, last] = aspect::MINUTES;
+                const STEP: f32 = aspect::MINUTE_STEP;
                 let minute = match self.aspect {
                     Some(seconds) => seconds as f32 / 60.0,
                     None => return 0.0,
                 };
 
-                min + (max - min) * ((minute - first) / (last - first)).clamp(0.0, 1.0)
+                // It changes halfway between the minutes of the wiki, as measured in game
+                let step = crate::helpers::round((minute - first) / STEP) as f32;
+
+                min + (max - min) * (step * STEP / (last - first)).clamp(0.0, 1.0)
             }
         }
     }

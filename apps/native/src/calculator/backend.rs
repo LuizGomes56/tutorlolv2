@@ -104,6 +104,8 @@ impl Snapshot {
                 abilities: self.abilities,
                 data: self.player.input(),
                 current_health: self.current_health,
+                hand_of_baron: None,
+                void_grubs: 0,
             },
             enemy_players: &enemies,
             dragons: self.dragons,

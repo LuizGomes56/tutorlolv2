@@ -55,6 +55,12 @@ impl OutputGame {
         self.0.tower_damages.to_vec()
     }
 
+    /// See [`crate::model::OutputGame::tower_burn`]
+    #[wasm_bindgen(getter)]
+    pub fn tower_burn(&self) -> i32 {
+        self.0.tower_burn
+    }
+
     /// See [`crate::model::OutputGame::items_meta`]
     #[wasm_bindgen(getter, unchecked_return_type = "TypeMetadata<ItemId>[]")]
     pub fn items_meta(&self) -> Result<JsValue, Error> {

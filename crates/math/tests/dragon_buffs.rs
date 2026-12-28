@@ -118,11 +118,22 @@ fn the_other_souls_deal_no_damage() {
 
 #[test]
 fn the_aspect_of_the_dragon_burns_more_with_the_minutes() {
-    for (minutes, damage) in [(3, 75.0), (25, 75.0), (35, 150.0), (45, 225.0), (60, 225.0)] {
-        let out = calculator(input(aspect(minutes * 60), 18));
+    // Measured in game, but for the first and the last
+    for (minutes, seconds, damage) in [
+        (3, 0, 75),
+        (25, 0, 75),
+        (27, 0, 90),
+        (38, 50, 180),
+        (40, 0, 195),
+        (41, 10, 195),
+        (42, 30, 210),
+        (44, 20, 225),
+        (60, 0, 225),
+    ] {
+        let out = calculator(input(aspect(minutes * 60 + seconds), 18));
 
         assert_eq!(kinds(&out), [BuffId::AspectOfTheDragon]);
-        close(out.damages.row(0).buffs[0], damage);
+        assert_eq!(out.damages.row(0).buffs[0], damage, "{minutes}:{seconds}");
     }
 }
 
@@ -263,14 +274,15 @@ fn a_live_game_knows_who_has_the_aspect_of_the_dragon() {
     let aspect = |time, events| realtime(&frame(time, events)).unwrap().dragons.aspect;
     let elder = || kill(2100.0, "Elder", "ally");
 
-    assert_eq!(aspect(2101.0, vec![elder()]), Some(2100));
-    assert_eq!(aspect(2249.0, vec![elder()]), Some(2100));
+    assert_eq!(aspect(2101.0, vec![elder()]), Some(2101));
+    // Its burn grows while the player has it
+    assert_eq!(aspect(2249.0, vec![elder()]), Some(2249));
     // It lasts 150 seconds, and ends with the death of the player
     assert_eq!(aspect(2251.0, vec![elder()]), None);
     assert_eq!(aspect(2150.0, vec![elder(), death(2120.0, "self")]), None);
     assert_eq!(
         aspect(2150.0, vec![elder(), death(2120.0, "ally")]),
-        Some(2100)
+        Some(2150)
     );
     // Those who were dead when it was killed don't get it
     let mut dead = frame(2101.0, vec![death(2090.0, "self"), elder()]);

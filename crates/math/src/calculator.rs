@@ -30,6 +30,8 @@ pub struct InferStats<'a> {
     pub runes: &'a [RuneId],
     pub modifiers: &'a mut Modifiers,
     pub dragons: Dragons,
+    /// See [`InputActivePlayer::hand_of_baron`]
+    pub hand_of_baron: Option<u16>,
     pub ability_levels: AbilityLevels,
     pub stacks: u32,
     pub level: NonZeroU8,
@@ -49,6 +51,7 @@ impl InferStats<'_> {
             runes,
             modifiers,
             dragons,
+            hand_of_baron,
             ability_levels,
             stacks,
             level,
@@ -153,6 +156,15 @@ impl InferStats<'_> {
             AdaptiveType::Physical => {
                 stats.attack_damage += formulas::ADAPTIVE_FORCE_AD_RATIO * adaptive_force
             }
+        }
+
+        if let Some(killed_at) = hand_of_baron {
+            core::hint::cold_path();
+
+            let (attack_damage, ability_power) = formulas::hand_of_baron(killed_at);
+
+            stats.attack_damage += attack_damage;
+            stats.ability_power += ability_power;
         }
 
         stats.assign_item_exceptions(item_exceptions, attack_type, mode);
@@ -855,6 +867,8 @@ pub fn calculator_with_combo(
                 abilities: ability_levels,
                 runes: current_player_raw_runes,
                 rune_exceptions,
+                hand_of_baron,
+                void_grubs,
                 current_health,
                 data:
                     InputMinData {
@@ -892,6 +906,7 @@ pub fn calculator_with_combo(
             runes: current_player_raw_runes,
             modifiers: &mut modifiers,
             dragons,
+            hand_of_baron,
             ability_levels,
             stacks,
             level,
@@ -1065,6 +1080,7 @@ pub fn calculator_with_combo(
         runes_meta: eval_data.runes.metadata,
         buffs_meta: eval_data.buffs,
         tower_damages,
+        tower_burn: crate::helpers::round(formulas::touch_of_the_void(void_grubs, attack_type)),
         enemies,
         combo,
     })

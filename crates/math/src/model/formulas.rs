@@ -1,6 +1,6 @@
 use crate::libgen::{champions, items, rules, runes};
 use core::num::NonZeroU8;
-use types::{AdaptiveType, Ctx, GameMap};
+use types::{AdaptiveType, AttackType, Ctx, GameMap};
 
 /// Movement speed above this value is reduced by [`MS_FIRST_CAP_RATIO`]
 pub const MS_FIRST_CAP: f32 = rules::move_speed::FIRST_CAP;
@@ -249,6 +249,50 @@ pub const fn by_level(min: f32, max: f32, level: NonZeroU8) -> f32 {
     let level = if level.get() > 18 { 18 } else { level.get() };
 
     min + (max - min) / 17.0 * (level - 1) as f32
+}
+
+/// Value at `x` of the line that joins the points of `xs` and `ys`, which `xs` sorts.
+/// It is the first value before them, and the last one after
+pub const fn interpolate<const N: usize>(xs: &[f32; N], ys: &[f32; N], x: f32) -> f32 {
+    let mut i = 1;
+
+    while i < N {
+        if x < xs[i] {
+            let share = ((x - xs[i - 1]) / (xs[i] - xs[i - 1])).max(0.0);
+
+            return ys[i - 1] + (ys[i] - ys[i - 1]) * share;
+        }
+
+        i += 1;
+    }
+
+    ys[N - 1]
+}
+
+/// Attack damage and ability power of the Hand of Baron, by the second of the game at
+/// which Baron Nashor was killed
+pub const fn hand_of_baron(killed_at: u16) -> (f32, f32) {
+    use crate::rules::hand_of_baron::*;
+
+    let minute = killed_at as f32 / 60.0;
+
+    (
+        interpolate(&MINUTES, &ATTACK_DAMAGE, minute),
+        interpolate(&MINUTES, &ABILITY_POWER, minute),
+    )
+}
+
+/// True damage of the whole burn of the Touch of the Void on turrets, by the Void Grubs
+/// the team killed. Those above the last stack count as it
+pub const fn touch_of_the_void(void_grubs: u8, attack_type: AttackType) -> f32 {
+    use crate::rules::touch_of_the_void::*;
+
+    let damages = match attack_type {
+        AttackType::Melee => &MELEE_DAMAGE,
+        AttackType::Ranged => &RANGED_DAMAGE,
+    };
+
+    by_rank(damages, void_grubs)
 }
 
 /// Adaptive force of the runes that collect up to `max_stacks` stacks of

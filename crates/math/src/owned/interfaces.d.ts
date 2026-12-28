@@ -704,9 +704,9 @@ export type DragonSoul = "Air" | "Chemtech" | "Earth" | "Fire" | "Hextech" | "Wa
  */
 export type Dragons = { ally: TeamDragons, enemy: TeamDragons, 
 /**
- * The player has the Aspect of the Dragon: the game time in seconds at which the
- * Elder Dragon was killed, as the damage of its burn grows with it. It isn't a
- * buff of the team, as those who die lose it
+ * The player has the Aspect of the Dragon: the current game time in seconds, as the
+ * damage of its burn grows with it, even while the buff lasts. It isn't a buff of
+ * the team, as those who die lose it
  */
 aspect: number | null, };
 
@@ -1460,7 +1460,12 @@ export type OutputGame = {
  * A row per enemy, then a row per monster if [`InputGame::monsters`]. With a
  * combo, each row also holds its results, see [`DamageTable::combo`]
  */
-damages: DamageTable, current_player: OutputCurrentPlayer, enemies: Array<OutputEnemy>, tower_damages: [number, number, number, number, number], items_meta: Array<TypeMetadata<ItemId>>, runes_meta: Array<TypeMetadata<RuneId>>, 
+damages: DamageTable, current_player: OutputCurrentPlayer, enemies: Array<OutputEnemy>, tower_damages: [number, number, number, number, number], 
+/**
+ * True damage of the whole burn that the Touch of the Void adds to an attack
+ * against a turret. Attacks refresh it, so those of a sequence don't add up
+ */
+tower_burn: number, items_meta: Array<TypeMetadata<ItemId>>, runes_meta: Array<TypeMetadata<RuneId>>, 
 /**
  * Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
  */
@@ -1471,7 +1476,15 @@ buffs_meta: Array<TypeMetadata<BuffId>>,
  */
 combo: Array<ComboStep>, };
 
-export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, };
+export type OwnedInputActivePlayer = { runes: Array<RuneId>, rune_exceptions: Array<ValueException>, abilities: AbilityLevels, data: OwnedInputMinData<PlayerStats>, current_health: number, 
+/**
+ * See [`InputActivePlayer::hand_of_baron`]
+ */
+hand_of_baron?: number, 
+/**
+ * See [`InputActivePlayer::void_grubs`]
+ */
+void_grubs?: number, };
 
 export type OwnedInputGame = { active_player: OwnedInputActivePlayer, enemy_players: Array<OwnedInputMinData<EnemyStats>>, dragons: { ally?: Partial<TeamDragons>, enemy?: Partial<TeamDragons>, aspect?: number | null }, game_map: GameMap, combo: Array<ComboStep>, monsters: boolean, };
 

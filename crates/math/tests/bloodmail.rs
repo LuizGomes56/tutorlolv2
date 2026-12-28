@@ -36,6 +36,7 @@ fn infer(current_health: f32) -> PlayerStats {
         runes: &[],
         modifiers: &mut modifiers,
         dragons: Dragons::default(),
+        hand_of_baron: None,
         ability_levels: AbilityLevels::default(),
         stacks: 0,
         level: NonZeroU8::new(18).unwrap(),

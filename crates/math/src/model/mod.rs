@@ -1044,6 +1044,13 @@ pub struct InputActivePlayer<'a> {
     /// maximum health. Zero or less means full health. Supplied stats carry
     /// their own current health
     pub current_health: f32,
+    /// The player has the Hand of Baron: the game time in seconds at which Baron Nashor
+    /// was killed, by which its stats grow. Only read when the stats are inferred, as
+    /// supplied ones already have it
+    pub hand_of_baron: Option<u16>,
+    /// Void Grubs the player's team killed. They burn turrets, see
+    /// [`OutputGame::tower_burn`]
+    pub void_grubs: u8,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
@@ -1214,6 +1221,9 @@ pub struct OutputGame {
     pub current_player: OutputCurrentPlayer,
     pub enemies: Box<[OutputEnemy]>,
     pub tower_damages: [i32; L_TWRD],
+    /// True damage of the whole burn that the Touch of the Void adds to an attack
+    /// against a turret. Attacks refresh it, so those of a sequence don't add up
+    pub tower_burn: i32,
     pub items_meta: Box<[TypeMetadata<ItemId>]>,
     pub runes_meta: Box<[TypeMetadata<RuneId>]>,
     /// Buffs of dragons that deal damage, in the order of [`Damages::buffs`]
