@@ -1,0 +1,109 @@
+name: Math tests and performance
+
+on:
+  pull_request:
+    paths:
+      - ".github/actions/game-data/**"
+      - ".github/workflows/performance.yml"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "crates/build/**"
+      - "crates/codec/**"
+      - "crates/math/**"
+      - "crates/perf/**"
+      - "crates/types/**"
+      - "crates/wiki/**"
+  # Pull requests can only read the caches of their own branch and of `master`. This
+  # compiles the dependencies once for all of them when they change
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/performance.yml"
+      - "Cargo.lock"
+      - "Cargo.toml"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch or commit to compare against
+        default: master
+
+permissions:
+  contents: read
+
+# A new push replaces the run of the previous one
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: ./.github/actions/game-data
+        with:
+          url: ${{ vars.GAME_DATA_URL }}
+      # Keeps the compiled dependencies between runs, not the crates of this repository
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the engine, its build script and the performance harness
+        run: cargo test --locked --no-fail-fast -p math -p build -p perf --features math/client
+      # The features change what compiles. In the same job, it reuses most dependencies
+      - name: Test only math, as other projects build it
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --no-fail-fast -p math
+
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request is checked out merged: its first parent is the target branch
+          fetch-depth: 2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: ./.github/actions/game-data
+        with:
+          url: ${{ vars.GAME_DATA_URL }}
+      - name: Check out the version to compare against
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          base=HEAD^1
+
+          if [ -n "$BASE" ]; then
+            git fetch --depth 1 origin "$BASE"
+            base=FETCH_HEAD
+          fi
+
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          cp -r cache "$RUNNER_TEMP/base/"
+      # After the checkout above, as it restores the `target` of both versions
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            ${{ runner.temp }}/base
+      # Each has its own `target`: in a shared one Cargo takes the crates of the first
+      # version as up to date and compares it with itself
+      - name: Build both versions
+        run: |
+          (cd "$RUNNER_TEMP/base" && cargo build --locked --profile perf -p perf) &
+          base=$!
+          cargo build --locked --profile perf -p perf
+          wait "$base"
+      # Both run on this same machine and in turns, so its speed doesn't matter
+      - name: Compare
+        shell: bash
+        run: |
+          cargo perf --compare "$RUNNER_TEMP/base/target/perf" target/perf \
+            | tee -a "$GITHUB_STEP_SUMMARY"

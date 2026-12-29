@@ -134,6 +134,15 @@ fn walk(root: &Path, dir: &Path, keep: &dyn Fn(&Path) -> bool, out: &mut Vec<Pat
     Ok(())
 }
 
+/// Every file under `dir`, relative to `root`
+pub fn files(root: &Path, dir: &Path) -> MayFail<Vec<PathBuf>> {
+    let mut files = Vec::new();
+
+    walk(root, dir, &|_| true, &mut files)?;
+
+    Ok(files)
+}
+
 /// Packs the archived cache `cache/{version}`, generated files included but not its
 /// ranked matches, into `bundles/{version}.tar.zst`. Extracting it restores the folder. Returns
 /// where it was saved

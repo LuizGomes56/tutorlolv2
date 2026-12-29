@@ -1,0 +1,1432 @@
+{
+  "Events": [
+    {
+      "EventID": 0,
+      "EventName": "GameStart",
+      "EventTime": 0.03215929865837097
+    },
+    {
+      "EventID": 1,
+      "EventName": "MinionsSpawning",
+      "EventTime": 50.03459930419922
+    },
+    {
+      "Assisters": [],
+      "EventID": 2,
+      "EventName": "ChampionKill",
+      "EventTime": 75.96458435058594,
+      "KillerName": "Player1",
+      "VictimName": "Player2"
+    },
+    {
+      "EventID": 3,
+      "EventName": "FirstBlood",
+      "EventTime": 75.96458435058594,
+      "Recipient": "Player3"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 4,
+      "EventName": "ChampionKill",
+      "EventTime": 81.94017791748047,
+      "KillerName": "Player4",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [],
+      "EventID": 5,
+      "EventName": "ChampionKill",
+      "EventTime": 107.26033782958984,
+      "KillerName": "Player9",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 6,
+      "EventName": "ChampionKill",
+      "EventTime": 119.021728515625,
+      "KillerName": "Player9",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 7,
+      "EventName": "ChampionKill",
+      "EventTime": 127.1998062133789,
+      "KillerName": "Player5",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 8,
+      "EventName": "ChampionKill",
+      "EventTime": 130.03746032714844,
+      "KillerName": "Player6",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 9,
+      "EventName": "ChampionKill",
+      "EventTime": 133.14144897460938,
+      "KillerName": "Player6",
+      "VictimName": "Player9"
+    },
+    {
+      "EventID": 10,
+      "EventName": "Multikill",
+      "EventTime": 133.14144897460938,
+      "KillStreak": 2,
+      "KillerName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player11",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 11,
+      "EventName": "ChampionKill",
+      "EventTime": 133.5882568359375,
+      "KillerName": "Player2",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 12,
+      "EventName": "ChampionKill",
+      "EventTime": 133.9290771484375,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player8"
+      ],
+      "EventID": 13,
+      "EventName": "ChampionKill",
+      "EventTime": 139.26266479492188,
+      "KillerName": "Player7",
+      "VictimName": "Player2"
+    },
+    {
+      "EventID": 14,
+      "EventName": "Multikill",
+      "EventTime": 139.26266479492188,
+      "KillStreak": 2,
+      "KillerName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 15,
+      "EventName": "ChampionKill",
+      "EventTime": 164.48040771484375,
+      "KillerName": "Player1",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 16,
+      "EventName": "ChampionKill",
+      "EventTime": 168.7520294189453,
+      "KillerName": "Player9",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 17,
+      "EventName": "ChampionKill",
+      "EventTime": 188.9193878173828,
+      "KillerName": "Player11",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 18,
+      "EventName": "ChampionKill",
+      "EventTime": 204.09466552734375,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 19,
+      "EventName": "ChampionKill",
+      "EventTime": 205.5914764404297,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player11"
+      ],
+      "EventID": 20,
+      "EventName": "ChampionKill",
+      "EventTime": 208.33224487304688,
+      "KillerName": "Player9",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player11",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 21,
+      "EventName": "ChampionKill",
+      "EventTime": 209.9017791748047,
+      "KillerName": "Player10",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player8"
+      ],
+      "EventID": 22,
+      "EventName": "ChampionKill",
+      "EventTime": 237.45669555664062,
+      "KillerName": "Player4",
+      "VictimName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 23,
+      "EventName": "ChampionKill",
+      "EventTime": 262.7738342285156,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 24,
+      "EventName": "ChampionKill",
+      "EventTime": 263.1076354980469,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player5"
+      ],
+      "EventID": 25,
+      "EventName": "ChampionKill",
+      "EventTime": 269.5177917480469,
+      "KillerName": "Player10",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player8"
+      ],
+      "EventID": 26,
+      "EventName": "ChampionKill",
+      "EventTime": 285.72601318359375,
+      "KillerName": "Player7",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 27,
+      "EventName": "ChampionKill",
+      "EventTime": 320.97503662109375,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 28,
+      "EventName": "ChampionKill",
+      "EventTime": 325.45782470703125,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 29,
+      "EventName": "ChampionKill",
+      "EventTime": 330.6651306152344,
+      "KillerName": "Player11",
+      "VictimName": "Player7"
+    },
+    {
+      "EventID": 30,
+      "EventName": "Multikill",
+      "EventTime": 330.6651306152344,
+      "KillStreak": 2,
+      "KillerName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4"
+      ],
+      "EventID": 31,
+      "EventName": "ChampionKill",
+      "EventTime": 332.335205078125,
+      "KillerName": "Player8",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1"
+      ],
+      "EventID": 32,
+      "EventName": "ChampionKill",
+      "EventTime": 354.9567565917969,
+      "KillerName": "Player8",
+      "VictimName": "Player10"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 33,
+      "EventName": "ChampionKill",
+      "EventTime": 370.8107604980469,
+      "KillerName": "Player7",
+      "VictimName": "Player9"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 34,
+      "EventName": "ChampionKill",
+      "EventTime": 379.8363342285156,
+      "KillerName": "Player7",
+      "VictimName": "Player2"
+    },
+    {
+      "EventID": 35,
+      "EventName": "Multikill",
+      "EventTime": 379.8363342285156,
+      "KillStreak": 2,
+      "KillerName": "Player7"
+    },
+    {
+      "Assisters": [],
+      "EventID": 36,
+      "EventName": "ChampionKill",
+      "EventTime": 383.24755859375,
+      "KillerName": "Player2",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 37,
+      "EventName": "ChampionKill",
+      "EventTime": 428.3768005371094,
+      "KillerName": "Player7",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 38,
+      "EventName": "ChampionKill",
+      "EventTime": 432.5259704589844,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "EventID": 39,
+      "EventName": "Multikill",
+      "EventTime": 432.5259704589844,
+      "KillStreak": 2,
+      "KillerName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 40,
+      "EventName": "ChampionKill",
+      "EventTime": 434.177734375,
+      "KillerName": "Player9",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 41,
+      "EventName": "ChampionKill",
+      "EventTime": 441.0578918457031,
+      "KillerName": "Player2",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11"
+      ],
+      "EventID": 42,
+      "EventName": "ChampionKill",
+      "EventTime": 447.74896240234375,
+      "KillerName": "Player9",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 43,
+      "EventName": "ChampionKill",
+      "EventTime": 453.3753356933594,
+      "KillerName": "Player2",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 44,
+      "EventName": "ChampionKill",
+      "EventTime": 489.2258605957031,
+      "KillerName": "Player9",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 45,
+      "EventName": "ChampionKill",
+      "EventTime": 492.1019287109375,
+      "KillerName": "Player7",
+      "VictimName": "Player10"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 46,
+      "EventName": "ChampionKill",
+      "EventTime": 493.1789855957031,
+      "KillerName": "Player4",
+      "VictimName": "Player9"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 47,
+      "EventName": "ChampionKill",
+      "EventTime": 494.3290710449219,
+      "KillerName": "Player4",
+      "VictimName": "Player11"
+    },
+    {
+      "EventID": 48,
+      "EventName": "Multikill",
+      "EventTime": 494.3290710449219,
+      "KillStreak": 2,
+      "KillerName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10"
+      ],
+      "EventID": 49,
+      "EventName": "ChampionKill",
+      "EventTime": 498.6380310058594,
+      "KillerName": "Player5",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 50,
+      "EventName": "ChampionKill",
+      "EventTime": 501.1090087890625,
+      "KillerName": "Player4",
+      "VictimName": "Player5"
+    },
+    {
+      "EventID": 51,
+      "EventName": "Multikill",
+      "EventTime": 501.1090087890625,
+      "KillStreak": 3,
+      "KillerName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player1"
+      ],
+      "EventID": 52,
+      "EventName": "ChampionKill",
+      "EventTime": 503.0589294433594,
+      "KillerName": "Player4",
+      "VictimName": "Player2"
+    },
+    {
+      "EventID": 53,
+      "EventName": "Multikill",
+      "EventTime": 503.0589294433594,
+      "KillStreak": 4,
+      "KillerName": "Player4"
+    },
+    {
+      "Acer": "Player4",
+      "AcingTeam": "ORDER",
+      "EventID": 54,
+      "EventName": "Ace",
+      "EventTime": 503.0589294433594
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player11",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 55,
+      "EventName": "ChampionKill",
+      "EventTime": 505.6793518066406,
+      "KillerName": "Player2",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player4"
+      ],
+      "EventID": 56,
+      "EventName": "TurretKilled",
+      "EventTime": 514.3565063476562,
+      "KillerName": "Player1",
+      "TurretKilled": "Turret_TChaos_L1_P3_671196429_0"
+    },
+    {
+      "EventID": 57,
+      "EventName": "FirstBrick",
+      "EventTime": 514.3565063476562,
+      "KillerName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player9"
+      ],
+      "EventID": 58,
+      "EventName": "ChampionKill",
+      "EventTime": 537.7963256835938,
+      "KillerName": "Player10",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 59,
+      "EventName": "ChampionKill",
+      "EventTime": 539.4193725585938,
+      "KillerName": "Player9",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4"
+      ],
+      "EventID": 60,
+      "EventName": "ChampionKill",
+      "EventTime": 556.5473022460938,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 61,
+      "EventName": "ChampionKill",
+      "EventTime": 557.1051025390625,
+      "KillerName": "Player11",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 62,
+      "EventName": "TurretKilled",
+      "EventTime": 557.8364868164062,
+      "KillerName": "Player2",
+      "TurretKilled": "Turret_TOrder_L1_P3_2250400266_0"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1"
+      ],
+      "EventID": 63,
+      "EventName": "ChampionKill",
+      "EventTime": 557.9817504882812,
+      "KillerName": "Player7",
+      "VictimName": "Player11"
+    },
+    {
+      "EventID": 64,
+      "EventName": "Multikill",
+      "EventTime": 557.9817504882812,
+      "KillStreak": 2,
+      "KillerName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 65,
+      "EventName": "ChampionKill",
+      "EventTime": 560.2409057617188,
+      "KillerName": "Player9",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player1"
+      ],
+      "EventID": 66,
+      "EventName": "ChampionKill",
+      "EventTime": 575.0408935546875,
+      "KillerName": "Player4",
+      "VictimName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 67,
+      "EventName": "ChampionKill",
+      "EventTime": 579.6988525390625,
+      "KillerName": "Player4",
+      "VictimName": "Player9"
+    },
+    {
+      "EventID": 68,
+      "EventName": "Multikill",
+      "EventTime": 579.6988525390625,
+      "KillStreak": 2,
+      "KillerName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 69,
+      "EventName": "ChampionKill",
+      "EventTime": 586.779296875,
+      "KillerName": "Player4",
+      "VictimName": "Player10"
+    },
+    {
+      "EventID": 70,
+      "EventName": "Multikill",
+      "EventTime": 586.779296875,
+      "KillStreak": 3,
+      "KillerName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player5"
+      ],
+      "EventID": 71,
+      "EventName": "ChampionKill",
+      "EventTime": 604.5798950195312,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player5"
+      ],
+      "EventID": 72,
+      "EventName": "ChampionKill",
+      "EventTime": 611.631103515625,
+      "KillerName": "Player11",
+      "VictimName": "Player4"
+    },
+    {
+      "EventID": 73,
+      "EventName": "Multikill",
+      "EventTime": 611.631103515625,
+      "KillStreak": 2,
+      "KillerName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player2"
+      ],
+      "EventID": 74,
+      "EventName": "ChampionKill",
+      "EventTime": 625.2315673828125,
+      "KillerName": "Player9",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player9"
+      ],
+      "EventID": 75,
+      "EventName": "ChampionKill",
+      "EventTime": 632.581298828125,
+      "KillerName": "Player11",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 76,
+      "EventName": "ChampionKill",
+      "EventTime": 636.3359375,
+      "KillerName": "Player11",
+      "VictimName": "Player6"
+    },
+    {
+      "EventID": 77,
+      "EventName": "Multikill",
+      "EventTime": 636.3359375,
+      "KillStreak": 2,
+      "KillerName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 78,
+      "EventName": "ChampionKill",
+      "EventTime": 655.3626708984375,
+      "KillerName": "Player9",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 79,
+      "EventName": "ChampionKill",
+      "EventTime": 657.127197265625,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 80,
+      "EventName": "TurretKilled",
+      "EventTime": 664.303955078125,
+      "KillerName": "Player9",
+      "TurretKilled": "Turret_TOrder_L1_P2_2032291219_0"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player4"
+      ],
+      "EventID": 81,
+      "EventName": "ChampionKill",
+      "EventTime": 665.3828735351562,
+      "KillerName": "Player7",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player11"
+      ],
+      "EventID": 82,
+      "EventName": "ChampionKill",
+      "EventTime": 667.8157958984375,
+      "KillerName": "Player9",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player8"
+      ],
+      "EventID": 83,
+      "EventName": "ChampionKill",
+      "EventTime": 672.8004150390625,
+      "KillerName": "Player6",
+      "VictimName": "Player9"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 84,
+      "EventName": "InhibKilled",
+      "EventTime": 674.2225952148438,
+      "InhibKilled": "Inhib_TOrder_L1_P1_196971597_0",
+      "KillerName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player8"
+      ],
+      "EventID": 85,
+      "EventName": "ChampionKill",
+      "EventTime": 689.9240112304688,
+      "KillerName": "Player1",
+      "VictimName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 86,
+      "EventName": "ChampionKill",
+      "EventTime": 691.1459350585938,
+      "KillerName": "Player6",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 87,
+      "EventName": "ChampionKill",
+      "EventTime": 704.9237060546875,
+      "KillerName": "Player11",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 88,
+      "EventName": "ChampionKill",
+      "EventTime": 723.60400390625,
+      "KillerName": "Player7",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 89,
+      "EventName": "ChampionKill",
+      "EventTime": 723.7446899414062,
+      "KillerName": "Player11",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player9"
+      ],
+      "EventID": 90,
+      "EventName": "ChampionKill",
+      "EventTime": 736.2964477539062,
+      "KillerName": "Player2",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player8"
+      ],
+      "EventID": 91,
+      "EventName": "ChampionKill",
+      "EventTime": 745.9295654296875,
+      "KillerName": "Player6",
+      "VictimName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player8"
+      ],
+      "EventID": 92,
+      "EventName": "ChampionKill",
+      "EventTime": 778.9656372070312,
+      "KillerName": "Player7",
+      "VictimName": "Player9"
+    },
+    {
+      "Assisters": [
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 93,
+      "EventName": "ChampionKill",
+      "EventTime": 782.6331176757812,
+      "KillerName": "Player6",
+      "VictimName": "Player10"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 94,
+      "EventName": "ChampionKill",
+      "EventTime": 788.072265625,
+      "KillerName": "Player4",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 95,
+      "EventName": "ChampionKill",
+      "EventTime": 788.4664916992188,
+      "KillerName": "Player6",
+      "VictimName": "Player5"
+    },
+    {
+      "EventID": 96,
+      "EventName": "Multikill",
+      "EventTime": 788.4664916992188,
+      "KillStreak": 2,
+      "KillerName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1"
+      ],
+      "EventID": 97,
+      "EventName": "ChampionKill",
+      "EventTime": 805.4196166992188,
+      "KillerName": "Player8",
+      "VictimName": "Player2"
+    },
+    {
+      "Acer": "Player8",
+      "AcingTeam": "ORDER",
+      "EventID": 98,
+      "EventName": "Ace",
+      "EventTime": 805.4196166992188
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player1",
+        "Player4"
+      ],
+      "EventID": 99,
+      "EventName": "TurretKilled",
+      "EventTime": 811.5819091796875,
+      "KillerName": "Player8",
+      "TurretKilled": "Turret_TChaos_L1_P2_620863572_0"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 100,
+      "EventName": "InhibKilled",
+      "EventTime": 815.689208984375,
+      "InhibKilled": "Inhib_TChaos_L1_P1_2432143522_0",
+      "KillerName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 101,
+      "EventName": "ChampionKill",
+      "EventTime": 824.6680908203125,
+      "KillerName": "Player7",
+      "VictimName": "Player9"
+    },
+    {
+      "Assisters": [],
+      "EventID": 102,
+      "EventName": "ChampionKill",
+      "EventTime": 827.3869018554688,
+      "KillerName": "Player11",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player9"
+      ],
+      "EventID": 103,
+      "EventName": "ChampionKill",
+      "EventTime": 828.1568603515625,
+      "KillerName": "Player5",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 104,
+      "EventName": "ChampionKill",
+      "EventTime": 839.0202026367188,
+      "KillerName": "Player4",
+      "VictimName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player11"
+      ],
+      "EventID": 105,
+      "EventName": "ChampionKill",
+      "EventTime": 843.0580444335938,
+      "KillerName": "Player5",
+      "VictimName": "Player4"
+    },
+    {
+      "Assisters": [
+        "Player10"
+      ],
+      "EventID": 106,
+      "EventName": "ChampionKill",
+      "EventTime": 844.7041625976562,
+      "KillerName": "Player2",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 107,
+      "EventName": "ChampionKill",
+      "EventTime": 852.8504028320312,
+      "KillerName": "Player2",
+      "VictimName": "Player1"
+    },
+    {
+      "EventID": 108,
+      "EventName": "Multikill",
+      "EventTime": 852.8504028320312,
+      "KillStreak": 2,
+      "KillerName": "Player2"
+    },
+    {
+      "Acer": "Player2",
+      "AcingTeam": "CHAOS",
+      "EventID": 109,
+      "EventName": "Ace",
+      "EventTime": 852.8504028320312
+    },
+    {
+      "Assisters": [
+        "Player7"
+      ],
+      "EventID": 110,
+      "EventName": "ChampionKill",
+      "EventTime": 884.2200927734375,
+      "KillerName": "Player6",
+      "VictimName": "Player2"
+    },
+    {
+      "Assisters": [
+        "Player8"
+      ],
+      "EventID": 111,
+      "EventName": "ChampionKill",
+      "EventTime": 896.5442504882812,
+      "KillerName": "Player1",
+      "VictimName": "Player10"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player11",
+        "Player9"
+      ],
+      "EventID": 112,
+      "EventName": "ChampionKill",
+      "EventTime": 896.792236328125,
+      "KillerName": "Player5",
+      "VictimName": "Player8"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player11"
+      ],
+      "EventID": 113,
+      "EventName": "ChampionKill",
+      "EventTime": 898.7460327148438,
+      "KillerName": "Player9",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player1",
+        "Player8"
+      ],
+      "EventID": 114,
+      "EventName": "ChampionKill",
+      "EventTime": 900.1132202148438,
+      "KillerName": "Player4",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 115,
+      "EventName": "ChampionKill",
+      "EventTime": 902.0725708007812,
+      "KillerName": "Player11",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player7",
+        "Player8"
+      ],
+      "EventID": 116,
+      "EventName": "ChampionKill",
+      "EventTime": 903.7449340820312,
+      "KillerName": "Player1",
+      "VictimName": "Player9"
+    },
+    {
+      "EventID": 117,
+      "EventName": "Multikill",
+      "EventTime": 903.7449340820312,
+      "KillStreak": 2,
+      "KillerName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 118,
+      "EventName": "ChampionKill",
+      "EventTime": 908.6466064453125,
+      "KillerName": "Player11",
+      "VictimName": "Player4"
+    },
+    {
+      "EventID": 119,
+      "EventName": "Multikill",
+      "EventTime": 908.6466064453125,
+      "KillStreak": 2,
+      "KillerName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player7",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 120,
+      "EventName": "ChampionKill",
+      "EventTime": 921.4767456054688,
+      "KillerName": "Player1",
+      "VictimName": "Player11"
+    },
+    {
+      "EventID": 121,
+      "EventName": "InhibRespawned",
+      "EventTime": 924.2085571289062,
+      "InhibRespawned": "Inhib_TOrder_L1_P1_196971597_0"
+    },
+    {
+      "Assisters": [
+        "Player11"
+      ],
+      "EventID": 122,
+      "EventName": "ChampionKill",
+      "EventTime": 937.3206787109375,
+      "KillerName": "Player2",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player9"
+      ],
+      "EventID": 123,
+      "EventName": "ChampionKill",
+      "EventTime": 991.972900390625,
+      "KillerName": "Player10",
+      "VictimName": "Player6"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player11",
+        "Player9"
+      ],
+      "EventID": 124,
+      "EventName": "ChampionKill",
+      "EventTime": 993.03564453125,
+      "KillerName": "Player10",
+      "VictimName": "Player4"
+    },
+    {
+      "EventID": 125,
+      "EventName": "Multikill",
+      "EventTime": 993.03564453125,
+      "KillStreak": 2,
+      "KillerName": "Player10"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5"
+      ],
+      "EventID": 126,
+      "EventName": "InhibKilled",
+      "EventTime": 998.8272094726562,
+      "InhibKilled": "Inhib_TOrder_L1_P1_196971597_0",
+      "KillerName": "Player11"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player11",
+        "Player5"
+      ],
+      "EventID": 127,
+      "EventName": "ChampionKill",
+      "EventTime": 999.3392333984375,
+      "KillerName": "Player9",
+      "VictimName": "Player1"
+    },
+    {
+      "Assisters": [
+        "Player6",
+        "Player1",
+        "Player4",
+        "Player8"
+      ],
+      "EventID": 128,
+      "EventName": "ChampionKill",
+      "EventTime": 1006.0084838867188,
+      "KillerName": "Player7",
+      "VictimName": "Player5"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 129,
+      "EventName": "ChampionKill",
+      "EventTime": 1006.5462036132812,
+      "KillerName": "Player11",
+      "VictimName": "Player7"
+    },
+    {
+      "Assisters": [
+        "Player2",
+        "Player10",
+        "Player5",
+        "Player9"
+      ],
+      "EventID": 130,
+      "EventName": "ChampionKill",
+      "EventTime": 1008.0441284179688,
+      "KillerName": "Player11",
+      "VictimName": "Player8"
+    },
+    {
+      "EventID": 131,
+      "EventName": "Multikill",
+      "EventTime": 1008.0441284179688,
+      "KillStreak": 2,
+      "KillerName": "Player11"
+    },
+    {
+      "Acer": "Player11",
+      "AcingTeam": "CHAOS",
+      "EventID": 132,
+      "EventName": "Ace",
+      "EventTime": 1008.0441284179688
+    },
+    {
+      "Assisters": [
+        "Player2"
+      ],
+      "EventID": 133,
+      "EventName": "TurretKilled",
+      "EventTime": 1010.7760620117188,
+      "KillerName": "Player11",
+      "TurretKilled": "Turret_TOrder_L1_P4_2267177885_0"
+    },
+    {
+      "Assisters": [
+        "Player10",
+        "Player11"
+      ],
+      "EventID": 134,
+      "EventName": "TurretKilled",
+      "EventTime": 1013.1514282226562,
+      "KillerName": "Player2",
+      "TurretKilled": "Turret_TOrder_L1_P5_1477396591_0"
+    },
+    {
+      "EventID": 135,
+      "EventName": "GameEnd",
+      "EventTime": 1020.364501953125,
+      "Result": "Lose"
+    }
+  ]
+}

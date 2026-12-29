@@ -16,6 +16,8 @@ archives
 fixtures/
 **/conv
 build_output
+# Responses of the game client with made-up player names, which the tests compile in
+!/crates/math/tests/fixtures/
 /crates/perf/fixtures/
 /crates/perf/results/
 /crates/perf/__pycache__/

@@ -6332,6 +6332,9 @@ dependencies = [
 [[package]]
 name = "perf_runner"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "phf"

@@ -1,0 +1,284 @@
+{
+  "activePlayer": {
+    "abilities": {
+      "E": {
+        "abilityLevel": 0,
+        "displayName": "Nimbus Strike",
+        "id": "MonkeyKingNimbus",
+        "rawDescription": "GeneratedTip_Spell_MonkeyKingNimbus_Description",
+        "rawDisplayName": "GeneratedTip_Spell_MonkeyKingNimbus_DisplayName"
+      },
+      "Passive": {
+        "displayName": "Stone Skin",
+        "id": "MonkeyKingPassive",
+        "rawDescription": "GeneratedTip_Passive_MonkeyKingPassive_Description",
+        "rawDisplayName": "GeneratedTip_Passive_MonkeyKingPassive_DisplayName"
+      },
+      "Q": {
+        "abilityLevel": 0,
+        "displayName": "Crushing Blow",
+        "id": "MonkeyKingDoubleAttack",
+        "rawDescription": "GeneratedTip_Spell_MonkeyKingDoubleAttack_Description",
+        "rawDisplayName": "GeneratedTip_Spell_MonkeyKingDoubleAttack_DisplayName"
+      },
+      "R": {
+        "abilityLevel": 0,
+        "displayName": "Cyclone",
+        "id": "MonkeyKingSpinToWin",
+        "rawDescription": "GeneratedTip_Spell_MonkeyKingSpinToWin_Description",
+        "rawDisplayName": "GeneratedTip_Spell_MonkeyKingSpinToWin_DisplayName"
+      },
+      "W": {
+        "abilityLevel": 0,
+        "displayName": "Warrior Trickster",
+        "id": "MonkeyKingDecoy",
+        "rawDescription": "GeneratedTip_Spell_MonkeyKingDecoy_Description",
+        "rawDisplayName": "GeneratedTip_Spell_MonkeyKingDecoy_DisplayName"
+      }
+    },
+    "championStats": {
+      "abilityHaste": 0.0,
+      "abilityPower": 0.0,
+      "armor": 35.5,
+      "armorPenetrationFlat": 0.0,
+      "armorPenetrationPercent": 1.0,
+      "attackDamage": 71.4000015258789,
+      "attackRange": 175.0,
+      "attackSpeed": 0.7755399942398071,
+      "bonusArmorPenetrationPercent": 1.0,
+      "bonusMagicPenetrationPercent": 1.0,
+      "critChance": 0.0,
+      "critDamage": 200.0,
+      "currentHealth": 620.0,
+      "healShieldPower": 0.0,
+      "healthRegenRate": 1.534000039100647,
+      "lifeSteal": 0.0,
+      "magicLethality": 0.0,
+      "magicPenetrationFlat": 0.0,
+      "magicPenetrationPercent": 1.0,
+      "magicResist": 28.0,
+      "maxHealth": 620.0,
+      "moveSpeed": 740.0,
+      "omnivamp": 0.0,
+      "physicalLethality": 0.0,
+      "physicalVamp": 0.0,
+      "resourceMax": 330.0,
+      "resourceRegenRate": 1.600000023841858,
+      "resourceType": "MANA",
+      "resourceValue": 330.0,
+      "spellVamp": 0.0,
+      "tenacity": 5.0
+    },
+    "currentGold": 500.0,
+    "fullRunes": {
+      "generalRunes": [
+        {
+          "displayName": "Press the Attack",
+          "id": 8005,
+          "rawDescription": "perk_tooltip_PressTheAttack",
+          "rawDisplayName": "perk_displayname_PressTheAttack"
+        },
+        {
+          "displayName": "Triumph",
+          "id": 9111,
+          "rawDescription": "perk_tooltip_9111",
+          "rawDisplayName": "perk_displayname_9111"
+        },
+        {
+          "displayName": "Legend: Alacrity",
+          "id": 9104,
+          "rawDescription": "perk_tooltip_9104",
+          "rawDisplayName": "perk_displayname_9104"
+        },
+        {
+          "displayName": "Last Stand",
+          "id": 8299,
+          "rawDescription": "perk_tooltip_8234",
+          "rawDisplayName": "perk_displayname_8234"
+        },
+        {
+          "displayName": "Bone Plating",
+          "id": 8473,
+          "rawDescription": "perk_tooltip_BonePlatingTooltip",
+          "rawDisplayName": "perk_displayname_BonePlating"
+        },
+        {
+          "displayName": "Overgrowth",
+          "id": 8451,
+          "rawDescription": "perk_tooltip_Overgrowth",
+          "rawDisplayName": "perk_displayname_Overgrowth"
+        }
+      ],
+      "keystone": {
+        "displayName": "Press the Attack",
+        "id": 8005,
+        "rawDescription": "perk_tooltip_PressTheAttack",
+        "rawDisplayName": "perk_displayname_PressTheAttack"
+      },
+      "primaryRuneTree": {
+        "displayName": "Precision",
+        "id": 8000,
+        "rawDescription": "perkstyle_tooltip_7201",
+        "rawDisplayName": "perkstyle_displayname_7201"
+      },
+      "secondaryRuneTree": {
+        "displayName": "Resolve",
+        "id": 8400,
+        "rawDescription": "perkstyle_tooltip_7204",
+        "rawDisplayName": "perkstyle_displayname_7204"
+      },
+      "statRunes": [
+        {
+          "id": 5005,
+          "rawDescription": "perk_tooltip_StatModAttackSpeed"
+        },
+        {
+          "id": 5008,
+          "rawDescription": "perk_tooltip_StatModAdaptive"
+        },
+        {
+          "id": 5001,
+          "rawDescription": "perk_tooltip_StatModHealthScaling"
+        }
+      ]
+    },
+    "level": 1,
+    "riotId": "Player1#TAG",
+    "riotIdGameName": "Player1",
+    "riotIdTagLine": "TAG",
+    "summonerName": "Player1#TAG",
+    "teamRelativeColors": true
+  },
+  "allPlayers": [
+    {
+      "championName": "Wukong",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_MonkeyKing",
+      "rawSkinName": "game_character_displayname_MonkeyKing",
+      "respawnTimer": 0.0,
+      "riotId": "Player1#TAG",
+      "riotIdGameName": "Player1",
+      "riotIdTagLine": "TAG",
+      "runes": {
+        "keystone": {
+          "displayName": "Press the Attack",
+          "id": 8005,
+          "rawDescription": "perk_tooltip_PressTheAttack",
+          "rawDisplayName": "perk_displayname_PressTheAttack"
+        },
+        "primaryRuneTree": {
+          "displayName": "Precision",
+          "id": 8000,
+          "rawDescription": "perkstyle_tooltip_7201",
+          "rawDisplayName": "perkstyle_displayname_7201"
+        },
+        "secondaryRuneTree": {
+          "displayName": "Resolve",
+          "id": 8400,
+          "rawDescription": "perkstyle_tooltip_7204",
+          "rawDisplayName": "perkstyle_displayname_7204"
+        }
+      },
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Wukong",
+      "summonerName": "Player1#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Ignite",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerDot_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerDot_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Renata Glasc",
+      "isBot": true,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "UTILITY",
+      "rawChampionName": "game_character_displayname_Renata",
+      "rawSkinName": "game_character_displayname_Renata",
+      "respawnTimer": 0.0,
+      "riotId": "Player2#TAG",
+      "riotIdGameName": "Player2",
+      "riotIdTagLine": "TAG",
+      "runes": {
+        "keystone": {
+          "displayName": "Arcane Comet",
+          "id": 8229,
+          "rawDescription": "perk_tooltip_ArcaneComet",
+          "rawDisplayName": "perk_displayname_ArcaneComet"
+        },
+        "primaryRuneTree": {
+          "displayName": "Sorcery",
+          "id": 8200,
+          "rawDescription": "perkstyle_tooltip_7202",
+          "rawDisplayName": "perkstyle_displayname_7202"
+        },
+        "secondaryRuneTree": {
+          "displayName": "Domination",
+          "id": 8100,
+          "rawDescription": "perkstyle_tooltip_7200",
+          "rawDisplayName": "perkstyle_displayname_7200"
+        }
+      },
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Renata Glasc",
+      "summonerName": "Player3",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Heal",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHeal_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHeal_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    }
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventID": 0,
+        "EventName": "GameStart",
+        "EventTime": 0.0403607003390789
+      }
+    ]
+  },
+  "gameData": {
+    "gameMode": "PRACTICETOOL",
+    "gameTime": 17.851816177368164,
+    "mapName": "Map11",
+    "mapNumber": 11,
+    "mapTerrain": "Default"
+  }
+}

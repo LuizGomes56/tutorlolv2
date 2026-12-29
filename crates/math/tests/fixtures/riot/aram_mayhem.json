@@ -1,0 +1,594 @@
+{
+  "activePlayer": {
+    "abilities": {
+      "E": {
+        "abilityLevel": 0,
+        "displayName": "Wild Rush",
+        "id": "SamiraE",
+        "rawDescription": "GeneratedTip_Spell_SamiraE_Description",
+        "rawDisplayName": "GeneratedTip_Spell_SamiraE_DisplayName"
+      },
+      "Passive": {
+        "displayName": "Daredevil Impulse",
+        "id": "SamiraPassive",
+        "rawDescription": "GeneratedTip_Passive_SamiraPassive_Description",
+        "rawDisplayName": "GeneratedTip_Passive_SamiraPassive_DisplayName"
+      },
+      "Q": {
+        "abilityLevel": 0,
+        "displayName": "Flair",
+        "id": "SamiraQ",
+        "rawDescription": "GeneratedTip_Spell_SamiraQ_Description",
+        "rawDisplayName": "GeneratedTip_Spell_SamiraQ_DisplayName"
+      },
+      "R": {
+        "abilityLevel": 0,
+        "displayName": "Inferno Trigger",
+        "id": "SamiraR",
+        "rawDescription": "GeneratedTip_Spell_SamiraR_Description",
+        "rawDisplayName": "GeneratedTip_Spell_SamiraR_DisplayName"
+      },
+      "W": {
+        "abilityLevel": 0,
+        "displayName": "Blade Whirl",
+        "id": "SamiraW",
+        "rawDescription": "GeneratedTip_Spell_SamiraW_Description",
+        "rawDisplayName": "GeneratedTip_Spell_SamiraW_DisplayName"
+      }
+    },
+    "championStats": {
+      "abilityHaste": 0.0,
+      "abilityPower": 0.0,
+      "armor": 32.932498931884766,
+      "armorPenetrationFlat": 0.0,
+      "armorPenetrationPercent": 1.0,
+      "attackDamage": 61.42499923706055,
+      "attackRange": 500.0,
+      "attackSpeed": 0.690028190612793,
+      "bonusArmorPenetrationPercent": 1.0,
+      "bonusMagicPenetrationPercent": 1.0,
+      "critChance": 0.25,
+      "critDamage": 200.0,
+      "currentHealth": 854.005859375,
+      "healShieldPower": 0.0,
+      "healthRegenRate": 0.8122499585151672,
+      "lifeSteal": 0.0,
+      "magicLethality": 0.0,
+      "magicPenetrationFlat": 0.0,
+      "magicPenetrationPercent": 1.0,
+      "magicResist": 34.622501373291016,
+      "maxHealth": 854.005859375,
+      "moveSpeed": 335.0,
+      "omnivamp": 0.0,
+      "physicalLethality": 0.0,
+      "physicalVamp": 0.0,
+      "resourceMax": 405.04998779296875,
+      "resourceRegenRate": 2.6682939529418945,
+      "resourceType": "MANA",
+      "resourceValue": 405.04998779296875,
+      "spellVamp": 0.0,
+      "tenacity": 5.0
+    },
+    "currentGold": 1400.0,
+    "fullRunes": {},
+    "level": 3,
+    "riotId": "Player1#TAG",
+    "riotIdGameName": "Player1",
+    "riotIdTagLine": "TAG",
+    "summonerName": "Player1#TAG",
+    "teamRelativeColors": true
+  },
+  "allPlayers": [
+    {
+      "championName": "Nunu & Willump",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Hextech Alternator",
+          "itemID": 3145,
+          "price": 300,
+          "rawDescription": "GeneratedTip_Item_3145_Description",
+          "rawDisplayName": "Item_3145_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Boots",
+          "itemID": 1001,
+          "price": 300,
+          "rawDescription": "GeneratedTip_Item_1001_Description",
+          "rawDisplayName": "Item_1001_Name",
+          "slot": 1
+        },
+        {
+          "canUse": true,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Poro-Snax",
+          "itemID": 220013,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_220013_Description",
+          "rawDisplayName": "Item_2052_Name",
+          "slot": 6
+        }
+      ],
+      "level": 3,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Nunu",
+      "rawSkinName": "game_character_displayname_Nunu",
+      "respawnTimer": 0.0,
+      "riotId": "Player2#TAG",
+      "riotIdGameName": "Player2",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Nunu & Willump",
+      "summonerName": "Player2#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Ghost",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHaste_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Akshan",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Pickaxe",
+          "itemID": 1037,
+          "price": 875,
+          "rawDescription": "GeneratedTip_Item_1037_Description",
+          "rawDisplayName": "Item_1037_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Long Sword",
+          "itemID": 1036,
+          "price": 350,
+          "rawDescription": "GeneratedTip_Item_1036_Description",
+          "rawDisplayName": "Item_1036_Name",
+          "slot": 1
+        },
+        {
+          "canUse": true,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Poro-Snax",
+          "itemID": 220013,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_220013_Description",
+          "rawDisplayName": "Item_2052_Name",
+          "slot": 6
+        }
+      ],
+      "level": 3,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Akshan",
+      "rawSkinName": "game_character_skin_displayname_Akshan_17",
+      "respawnTimer": 0.0,
+      "riotId": "Player3#TAG",
+      "riotIdGameName": "Player3",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 17,
+      "skinName": "Crystal Rose Akshan (Obsidian)",
+      "summonerName": "Player3#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Ghost",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHaste_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Alistar",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": true,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Poro-Snax",
+          "itemID": 220013,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_220013_Description",
+          "rawDisplayName": "Item_2052_Name",
+          "slot": 6
+        }
+      ],
+      "level": 3,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Alistar",
+      "rawSkinName": "game_character_displayname_Alistar",
+      "respawnTimer": 0.0,
+      "riotId": "Player4#TAG",
+      "riotIdGameName": "Player4",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Alistar",
+      "summonerName": "Player4#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Mark",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Samira",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": true,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Poro-Snax",
+          "itemID": 2052,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_2052_Description",
+          "rawDisplayName": "Item_2052_Name",
+          "slot": 6
+        }
+      ],
+      "level": 3,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Samira",
+      "rawSkinName": "game_character_displayname_Samira",
+      "respawnTimer": 0.0,
+      "riotId": "Player1#TAG",
+      "riotIdGameName": "Player1",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Samira",
+      "summonerName": "Player1#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Mark",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Morgana",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Hextech Alternator",
+          "itemID": 3145,
+          "price": 300,
+          "rawDescription": "GeneratedTip_Item_3145_Description",
+          "rawDisplayName": "Item_3145_Name",
+          "slot": 0
+        },
+        {
+          "canUse": true,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Poro-Snax",
+          "itemID": 220013,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_220013_Description",
+          "rawDisplayName": "Item_2052_Name",
+          "slot": 6
+        }
+      ],
+      "level": 3,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Morgana",
+      "rawSkinName": "game_character_skin_displayname_Morgana_2",
+      "respawnTimer": 0.0,
+      "riotId": "Player5#TAG",
+      "riotIdGameName": "Player5",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 2,
+      "skinName": "Sinful Succulence Morgana",
+      "summonerName": "Player5#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Mark",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Twisted Fate",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_TwistedFate",
+      "rawSkinName": "game_character_displayname_TwistedFate",
+      "respawnTimer": 0.0,
+      "riotId": "Player6#TAG",
+      "riotIdGameName": "Player6",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Twisted Fate",
+      "summonerName": "Player6#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Ghost",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHaste_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Ziggs",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Ziggs",
+      "rawSkinName": "game_character_displayname_Ziggs",
+      "respawnTimer": 0.0,
+      "riotId": "Player7#TAG",
+      "riotIdGameName": "Player7",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Ziggs",
+      "summonerName": "Player7#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Heal",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHeal_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHeal_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Zeri",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Zeri",
+      "rawSkinName": "game_character_displayname_Zeri",
+      "respawnTimer": 0.0,
+      "riotId": "Player8#TAG",
+      "riotIdGameName": "Player8",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Zeri",
+      "summonerName": "Player8#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Ghost",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHaste_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Sejuani",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Sejuani",
+      "rawSkinName": "game_character_displayname_Sejuani",
+      "respawnTimer": 0.0,
+      "riotId": "Player9#TAG",
+      "riotIdGameName": "Player9",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 0,
+      "skinName": "Sejuani",
+      "summonerName": "Player9#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Mark",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerSnowball_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Varus",
+      "isBot": false,
+      "isDead": false,
+      "items": [],
+      "level": 1,
+      "position": "NONE",
+      "rawChampionName": "game_character_displayname_Varus",
+      "rawSkinName": "game_character_skin_displayname_Varus_3",
+      "respawnTimer": 0.0,
+      "riotId": "Player10#TAG",
+      "riotIdGameName": "Player10",
+      "riotIdTagLine": "TAG",
+      "runes": null,
+      "scores": {
+        "assists": 0,
+        "creepScore": 0,
+        "deaths": 0,
+        "kills": 0,
+        "wardScore": 0.0
+      },
+      "skinID": 3,
+      "skinName": "Arctic Ops Varus",
+      "summonerName": "Player10#TAG",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Ghost",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerHaste_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Flash",
+          "rawDescription": "GeneratedTip_SummonerSpell_SummonerFlash_Description",
+          "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"
+        }
+      },
+      "team": "CHAOS"
+    }
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventID": 0,
+        "EventName": "GameStart",
+        "EventTime": 0.03215929865837097
+      }
+    ]
+  },
+  "gameData": {
+    "gameMode": "KIWI",
+    "gameTime": 38.52370071411133,
+    "mapName": "Map12",
+    "mapNumber": 12,
+    "mapTerrain": "Default"
+  }
+}
