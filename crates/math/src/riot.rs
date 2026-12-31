@@ -954,22 +954,6 @@ where
     )
 }
 
-/// Parses an internal key, retrying in lowercase because the game's casing
-/// is not consistent (`FiddleSticks`)
-fn parse_key(key: &str) -> Option<ChampionId> {
-    if let Ok(id) = key.parse() {
-        return Some(id);
-    }
-
-    let mut buffer = [0u8; 32];
-    let lower = buffer.get_mut(..key.len())?;
-
-    lower.copy_from_slice(key.as_bytes());
-    lower.make_ascii_lowercase();
-
-    core::str::from_utf8(lower).ok()?.parse().ok()
-}
-
 impl RiotAllPlayers<'_> {
     /// The real champion. Extra work happens only for the champions that can
     /// transform: Neeko can wear another champion's name, which would parse
@@ -986,7 +970,7 @@ impl RiotAllPlayers<'_> {
         self.champion_name
             .parse()
             .ok()
-            .or_else(|| skin_key.and_then(parse_key))
+            .or_else(|| skin_key.and_then(ChampionId::from_name))
             // Unknown entity names used to mean a Neeko disguise
             .unwrap_or(ChampionId::Neeko)
     }
@@ -995,7 +979,8 @@ impl RiotAllPlayers<'_> {
     /// no champion name and a skin of its own
     pub fn is_champion(&self) -> bool {
         !self.champion_name.is_empty()
-            || raw_skin_key(self.raw_skin_name).is_some_and(|key| parse_key(key).is_some())
+            || raw_skin_key(self.raw_skin_name)
+                .is_some_and(|key| ChampionId::from_name(key).is_some())
     }
 
     /// Whether `name` is this player's. Events name players without the tag of

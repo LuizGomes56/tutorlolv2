@@ -14,7 +14,7 @@ use {
         path::Path,
         sync::OnceLock,
     },
-    types::{AttackType, DamageIndex, GameMap, MapMode, Tag},
+    types::{AttackType, DamageIndex, GameMap, MapMode, NameKey, Tag},
     wiki::{
         JsonRead, JsonWrite,
         champions::WikiChampion,
@@ -332,7 +332,8 @@ where
                 let aliases = [key, value.name()]
                     .into_iter()
                     .chain(extras)
-                    .map(types::name_key)
+                    .map(|name| NameKey::<1024>::new(name).expect("a name over 1024 bytes"))
+                    .map(|alias| alias.as_str().to_owned())
                     .filter(|alias| !alias.is_empty())
                     .collect::<BTreeSet<_>>();
 
@@ -363,6 +364,7 @@ where
             }
         }
 
+        let longest = owners.keys().map(|alias| alias.len()).max().unwrap_or(0);
         let owners = &owners;
         let arguments = aliases_by_key
             .iter()
@@ -380,10 +382,16 @@ where
         format!(
             "impl {enum_name} {{
                 /// Resolves a name in any supported language to its variant. Case, spaces
-                /// and punctuation don't matter, see [`types::name_key`]
+                /// and punctuation don't matter, see [`types::NameKey`]
                 pub fn from_name(name: &str) -> Option<Self> {{
-                    let name = types::name_key(name);
-                    hashify::map!(name.as_bytes(), {enum_name}, {arguments}).copied()
+                    let get = |name: &[u8]| {{
+                        hashify::map_ignore_case!(name, {enum_name}, {arguments}).copied()
+                    }};
+
+                    // Most names are their own key once the case of `A` to `Z` is ignored,
+                    // and `realtime` reads ten on each call
+                    get(name.as_bytes())
+                        .or_else(|| get(types::NameKey::<{longest}>::new(name)?.as_bytes()))
                 }}
             }}"
         )

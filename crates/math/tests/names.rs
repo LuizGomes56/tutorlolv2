@@ -103,6 +103,7 @@ fn text_without_letters_resolves_to_nothing() {
 
 #[test]
 fn unknown_names_resolve_to_nothing() {
+    assert_eq!(ItemId::from_name(&"Nashor's Tooth".repeat(100)), None);
     assert_eq!(ItemId::from_name("Nashor"), None);
     assert_eq!(RuneId::from_name("Electro"), None);
 }
