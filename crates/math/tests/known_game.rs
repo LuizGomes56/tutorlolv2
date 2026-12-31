@@ -5,7 +5,7 @@
 
 use core::num::NonZeroU8;
 use math::{
-    ChampionId, ItemId, RuneId,
+    AdaptiveType, ChampionId, ItemId, RuneId,
     model::*,
     realtime::{RealtimeBuilder, realtime},
     riot::*,
@@ -316,4 +316,34 @@ fn unknown_fields_may_be_missing() {
         known(r#"{"enemies":[{"riot_id":"Sion","health_ratio":0.5}]}"#),
         enemy(KnownEnemy::new("Sion").with_health_ratio(0.5))
     );
+}
+
+/// Spear of Shojin raises the damage of abilities, and its attack damage passes the ability
+/// power. Both only count on the rows that have it, against every enemy
+#[test]
+fn each_purchase_keeps_its_modifiers_against_every_enemy() {
+    const SHOJIN: ItemId = ItemId::SpearOfShojin;
+
+    let input = game("Garen", &[], None, &["Garen", "Lux", "Ahri"]);
+    let known =
+        KnownGame::default().with_item_exceptions([ValueException::pack_item_id(SHOJIN, 4)]);
+    let output = RealtimeBuilder::new(&input)
+        .with_known(&known)
+        .with_candidates(&[ItemId::Boots, SHOJIN])
+        .eval()
+        .unwrap();
+
+    assert_eq!(output.damages.rows(), 9);
+
+    for r in 0..9 {
+        let Modifiers { damages, abilities } = output.damages.modifiers(r);
+        let has_shojin = r % 3 == 2;
+        let adaptive_type = match has_shojin {
+            true => AdaptiveType::Physical,
+            false => AdaptiveType::Magic,
+        };
+
+        assert_eq!(abilities.q > 1.0, has_shojin, "row {r}");
+        assert_eq!(damages.adaptive_type, adaptive_type, "row {r}");
+    }
 }

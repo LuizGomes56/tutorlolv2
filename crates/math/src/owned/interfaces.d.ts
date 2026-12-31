@@ -46,6 +46,12 @@ export type AttackSpeedRatio = number;
 export type AttackType = "Melee" | "Ranged";
 
 /**
+ * The part of [`Modifiers`] that is the same against every target, which a
+ * [`DamageTable`] stores once per attacker state
+ */
+export type AttackerModifiers = { adaptive_type: AdaptiveType, abilities: AbilityModifiers, };
+
+/**
  * Holds the damage of the basic attack, critical strike damage, and onhits
  */
 export type Attacks = { 
@@ -654,10 +660,10 @@ values: Array<number>,
  */
 attackers: Array<CtxAttacker>, targets: Array<CtxTarget>, 
 /**
- * Modifiers of each row, which depend on both parts: every damage of the
- * row is its formula times them, see [`DamageTable::modifiers`]
+ * The modifiers are split the same way: those of each attacker state, and
+ * those of each row, which depend on both parts. See [`DamageTable::modifiers`]
  */
-modifiers: Array<Modifiers>, };
+attacker_modifiers: Array<AttackerModifiers>, row_modifiers: Array<RowModifiers>, };
 
 /**
  * Defines what is the damage type of some entity.
@@ -1765,6 +1771,12 @@ export type RiotStatRune = { id: number, rawDescription: string, };
 export type RiotSummonerSpell = { displayName: string, rawDescription: string, rawDisplayName: string, };
 
 export type RiotSummonerSpells = { summonerSpellOne: RiotSummonerSpell, summonerSpellTwo: RiotSummonerSpell, };
+
+/**
+ * The part of [`Modifiers`] that changes with the target, which a [`DamageTable`]
+ * stores for each row
+ */
+export type RowModifiers = { multipliers: DamageMultipliers, global_mod: number, };
 
 /** The fields of `CtxFields` the formulas of each rune read */
 export type RuneCtx = {

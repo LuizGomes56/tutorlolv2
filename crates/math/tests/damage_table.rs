@@ -17,13 +17,15 @@ const ROW_VALUES: [i32; 8] = {
         enemy_armor: 45.0,
         ..unsafe { core::mem::zeroed() }
     }];
-    let mut modifiers = [const { Modifiers::default() }];
+    let mut attacker_modifiers = [const { Modifiers::default().attacker() }];
+    let mut row_modifiers = [const { Modifiers::default().row() }];
     let mut table = DamageTableMut::new(
         layout,
         &mut values,
         &mut attackers,
         &mut targets,
-        &mut modifiers,
+        &mut attacker_modifiers,
+        &mut row_modifiers,
     );
     assert!(table.rows() == 1);
     assert!(table.layout().stride() == 8);
@@ -85,6 +87,37 @@ fn borrowed_table_rejects_inconsistent_storage() {
         &mut [0; 3],
         &mut [CtxAttacker::default()],
         &mut [CtxTarget::default()],
-        &mut [const { Modifiers::default() }],
+        &mut [const { Modifiers::default().attacker() }],
+        &mut [const { Modifiers::default().row() }],
     );
+}
+
+// Encodes with bincode, which only the workspace turns on for `math`
+#[cfg(feature = "bincode")]
+#[test]
+fn rows_only_store_what_depends_on_the_target() {
+    const ATTACKERS: usize = 3;
+
+    let size = |targets| {
+        let layout = DamageLayout {
+            abilities: 0,
+            items: 0,
+            runes: 0,
+            buffs: 0,
+            combo: 0,
+        };
+        let table = DamageTable::zeroed(layout, targets, ATTACKERS);
+
+        bincode::encode_to_vec(table, bincode::config::standard())
+            .unwrap()
+            .len()
+    };
+    let target = bincode::encode_to_vec(CtxTarget::default(), bincode::config::standard())
+        .unwrap()
+        .len();
+    // The damages of the attacks, zero, and the multipliers of physical, magic and true
+    // damage and of all of them
+    let row = DamageLayout::ATTACKS + 4 * size_of::<f32>();
+
+    assert_eq!(size(2) - size(1), target + ATTACKERS * row);
 }
