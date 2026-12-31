@@ -16,6 +16,7 @@ mod entity;
 mod fixed;
 mod game;
 mod metadata;
+mod name_key;
 mod stats;
 
 #[cfg(feature = "yew")]
@@ -23,7 +24,7 @@ pub mod yew;
 
 pub use {
     ability::*, attack_speed_ratio::*, ctx::*, damage::*, entity::*, fixed::*, game::*,
-    metadata::*, stats::*,
+    metadata::*, name_key::*, stats::*,
 };
 
 use core::{fmt::Display, str::FromStr};
