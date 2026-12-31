@@ -789,9 +789,10 @@ pub struct DamageTable {
     /// each part once keeps every value that differs between rows
     pub(crate) attackers: Box<[CtxAttacker]>,
     pub(crate) targets: Box<[CtxTarget]>,
-    /// Modifiers of each row, which depend on both parts: every damage of the
-    /// row is its formula times them, see [`DamageTable::modifiers`]
-    pub(crate) modifiers: Box<[Modifiers]>,
+    /// The modifiers are split the same way: those of each attacker state, and
+    /// those of each row, which depend on both parts. See [`DamageTable::modifiers`]
+    pub(crate) attacker_modifiers: Box<[AttackerModifiers]>,
+    pub(crate) row_modifiers: Box<[RowModifiers]>,
 }
 
 /// View type over the `damages` each holds. One single allocation
@@ -1145,6 +1146,67 @@ impl Modifiers {
             ..Self::default()
         }
     }
+
+    /// Joins what [`Self::attacker`] and [`Self::row`] took apart
+    pub(crate) const fn join(attacker: AttackerModifiers, row: RowModifiers) -> Self {
+        let AttackerModifiers {
+            adaptive_type,
+            abilities,
+        } = attacker;
+        let RowModifiers {
+            multipliers,
+            global_mod,
+        } = row;
+
+        Self {
+            damages: DamageModifiers {
+                adaptive_type,
+                physical_mod: multipliers.physical,
+                magic_mod: multipliers.magic,
+                true_mod: multipliers.true_damage,
+                global_mod,
+            },
+            abilities,
+        }
+    }
+
+    /// The part that is the same against every target
+    pub const fn attacker(&self) -> AttackerModifiers {
+        AttackerModifiers {
+            adaptive_type: self.damages.adaptive_type,
+            abilities: self.abilities,
+        }
+    }
+
+    /// The part that changes with the target
+    pub const fn row(&self) -> RowModifiers {
+        RowModifiers {
+            multipliers: self.damages.multipliers(),
+            global_mod: self.damages.global_mod,
+        }
+    }
+}
+
+/// The part of [`Modifiers`] that is the same against every target, which a
+/// [`DamageTable`] stores once per attacker state
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
+pub struct AttackerModifiers {
+    pub adaptive_type: AdaptiveType,
+    pub abilities: AbilityModifiers,
+}
+
+/// The part of [`Modifiers`] that changes with the target, which a [`DamageTable`]
+/// stores for each row
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "bincode", derive(bincode::Decode, bincode::Encode))]
+pub struct RowModifiers {
+    pub multipliers: DamageMultipliers,
+    pub global_mod: f32,
 }
 
 /// Holds float values that will be multiplied by the damages of each ability
