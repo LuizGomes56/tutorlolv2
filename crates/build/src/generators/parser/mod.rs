@@ -3,10 +3,8 @@ use {
         MayFail,
         generators::{GeneratorExt, utils::SaveTo},
     },
-    heck::{
-        ToKebabCase, ToLowerCamelCase, ToPascalCase, ToShoutyKebabCase, ToShoutySnakeCase,
-        ToSnakeCase, ToTitleCase, ToTrainCase, ToUpperCamelCase,
-    },
+    heck::{ToShoutySnakeCase, ToSnakeCase},
+    lazy_regex::regex,
     rayon::iter::{IntoParallelRefIterator, ParallelIterator},
     serde::{Deserialize, Serialize, de::DeserializeOwned},
     serde_json::Value,
@@ -213,6 +211,14 @@ impl MapValueExt for WikiRune {
 
 pub type GeneratorFnSig<T, U> = fn(T) -> MayFail<Box<dyn GeneratorExt<U>>>;
 
+/// Riot's name as the game shows it. A few carry markup and a price after the name:
+/// `<rarityLegendary>Fire at Will</rarityLegendary><br><subtitleLeft>…`
+pub fn plain_name(name: &str) -> String {
+    let name = name.split("<br>").next().unwrap_or_default();
+
+    regex!("<[^>]*>").replace_all(name, "").into_owned()
+}
+
 #[allow(dead_code)]
 pub trait Parser<T, U>
 where
@@ -299,7 +305,7 @@ where
                         .get(&Self::language_key(key, value))
                         .into_iter()
                         .flatten()
-                        .cloned()
+                        .map(|name| plain_name(name))
                         .chain(Self::more_aliases(key).iter().map(|&alias| alias.into()))
                         .collect();
 
@@ -312,39 +318,25 @@ where
     fn name_lookup(&self, extras: Option<BTreeMap<String, Vec<String>>>) -> String {
         let enum_name = Self::TAG.enum_name();
 
-        fn get_aliases<'a>(id: &'a str, name: &'a str) -> Vec<String> {
-            let get = |s: &str| {
-                [
-                    s.to_string(),
-                    s.to_lowercase(),
-                    s.to_uppercase(),
-                    s.to_pascal_case(),
-                    s.to_kebab_case(),
-                    s.to_shouty_kebab_case(),
-                    s.to_shouty_snake_case(),
-                    s.to_lower_camel_case(),
-                    s.to_upper_camel_case(),
-                    s.to_title_case(),
-                    s.to_train_case(),
-                ]
-            };
-
-            [get(id), get(name)].concat()
-        }
-
         let aliases_by_key = self
             .map()
             .iter()
             .map(|(key, value)| {
-                let mut aliases = get_aliases(key, value.name());
+                let extras = extras
+                    .as_ref()
+                    .and_then(|extras| extras.get(key))
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str);
 
-                if let Some(extra) = &extras
-                    && let Some(extra_aliases) = extra.get(key)
-                {
-                    extra_aliases.iter().cloned().for_each(|a| aliases.push(a));
-                }
+                let aliases = [key, value.name()]
+                    .into_iter()
+                    .chain(extras)
+                    .map(types::name_key)
+                    .filter(|alias| !alias.is_empty())
+                    .collect::<BTreeSet<_>>();
 
-                (key.as_str(), value, BTreeSet::from_iter(aliases))
+                (key.as_str(), value, aliases)
             })
             .collect::<Vec<_>>();
 
@@ -387,8 +379,10 @@ where
         // around 3x faster than `phf` and over 5x faster than a `match` on these aliases
         format!(
             "impl {enum_name} {{
-                /// Resolves any alias, in any supported language, to its variant
+                /// Resolves a name in any supported language to its variant. Case, spaces
+                /// and punctuation don't matter, see [`types::name_key`]
                 pub fn from_name(name: &str) -> Option<Self> {{
+                    let name = types::name_key(name);
                     hashify::map!(name.as_bytes(), {enum_name}, {arguments}).copied()
                 }}
             }}"

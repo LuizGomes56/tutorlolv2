@@ -401,19 +401,4 @@ impl AbilityName {
             Self::Mega => "mega",
         }
     }
-
-    pub const fn cast_max(&self) -> Self {
-        let byte = *self as u8;
-        assert!(byte < Self::Mega as u8);
-
-        match byte >= Self::Max as u8 {
-            true => *self,
-            false if byte < Self::Min as u8 => Self::from_repr(byte + (Self::JMP << 1)).unwrap(),
-            false => Self::from_repr(byte + Self::JMP).unwrap(),
-        }
-    }
-
-    pub const fn cast_min(&self) -> Self {
-        Self::from_repr(self.cast_max() as u8 - Self::JMP).unwrap()
-    }
 }

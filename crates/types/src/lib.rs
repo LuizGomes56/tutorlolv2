@@ -26,8 +26,22 @@ pub use {
     metadata::*, stats::*,
 };
 
+use alloc::string::String;
 use core::{fmt::Display, str::FromStr};
 use strum::EnumCount;
+
+/// What is left of a name after dropping its case, spaces and punctuation, as `kaisa` for
+/// `Kai'Sa` and `KAI SA`. The build script stores the names of champions, items and runes
+/// this way, and `from_name` converts what it is given, so both must use this function
+pub fn name_key(name: &str) -> String {
+    // Through uppercase first, since lowercase alone keeps apart letters that are the
+    // same one in uppercase: `ß` and `SS`, or `σ` and `ς`
+    name.chars()
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
 
 // Keep the existing string error type when deriving parsers.
 type ParseError = &'static str;

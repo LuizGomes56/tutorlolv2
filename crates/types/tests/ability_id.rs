@@ -51,23 +51,3 @@ fn ability_id_is_a_json_string() {
     assert_eq!(serde_json::from_str::<AbilityId>(r#""W3Min""#).unwrap(), id);
     assert!(serde_json::from_str::<AbilityId>(r#"{"W":"_3Min"}"#).is_err());
 }
-
-#[test]
-fn casts_keep_the_number_of_the_name() {
-    use AbilityName::*;
-
-    for [name, min, max] in [
-        [Void, Min, Max],
-        [_1, _1Min, _1Max],
-        [_2, _2Min, _2Max],
-        [_3, _3Min, _3Max],
-        [_4, _4Min, _4Max],
-        [_5, _5Min, _5Max],
-        [_6, _6Min, _6Max],
-    ] {
-        for from in [name, min, max] {
-            assert_eq!(from.cast_min(), min, "{from:?}");
-            assert_eq!(from.cast_max(), max, "{from:?}");
-        }
-    }
-}

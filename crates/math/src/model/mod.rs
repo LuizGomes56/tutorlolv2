@@ -1172,14 +1172,11 @@ impl AbilityModifiers {
     }
 
     pub const fn modifier(&self, ability_id: AbilityId) -> f32 {
-        match match ability_id {
-            AbilityId::Q(v) => Some((v, self.q)),
-            AbilityId::W(v) => Some((v, self.w)),
-            AbilityId::E(v) => Some((v, self.e)),
-            AbilityId::R(v) => Some((v, self.r)),
-            _ => None,
-        } {
-            Some((v, mul)) if v as u8 <= AbilityName::Mega as u8 => mul,
+        match ability_id {
+            AbilityId::Q(_) => self.q,
+            AbilityId::W(_) => self.w,
+            AbilityId::E(_) => self.e,
+            AbilityId::R(_) => self.r,
             _ => 1.0,
         }
     }

@@ -109,7 +109,7 @@ impl Comparison {
     pub fn new(args: impl IntoIterator<Item = OsString>) -> Result<Self> {
         let mut folders = Vec::new();
         let mut rounds = 36;
-        let mut limit = 10.0;
+        let mut limit = 5.0;
         let mut args = args.into_iter();
 
         while let Some(arg) = args.next() {

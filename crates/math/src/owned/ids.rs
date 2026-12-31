@@ -164,7 +164,8 @@ fn classes<Id: Copy, Class>(ids: &[Id], class: fn(Id) -> Class) -> Vec<Class> {
 #[wasm_bindgen]
 impl Champion {
     /// The champion of a name in any language the game client uses, as
-    /// `"Vex"` or `"薇可丝"`. See [`crate::ChampionId::from_name`]
+    /// `"Vex"` or `"薇可丝"`. Case, spaces and punctuation don't matter. See
+    /// [`crate::ChampionId::from_name`]
     pub fn from_name(name: &str) -> Option<Champion> {
         crate::ChampionId::from_name(name).map(Self)
     }
@@ -274,8 +275,8 @@ impl Champion {
 
 #[wasm_bindgen]
 impl Item {
-    /// The item of a name in any language the game client uses. See
-    /// [`crate::ItemId::from_name`]
+    /// The item of a name in any language the game client uses. Case,
+    /// spaces and punctuation don't matter. See [`crate::ItemId::from_name`]
     pub fn from_name(name: &str) -> Option<Item> {
         crate::ItemId::from_name(name).map(Self)
     }
@@ -324,8 +325,8 @@ impl Item {
 
 #[wasm_bindgen]
 impl Rune {
-    /// The rune of a name in any language the game client uses. See
-    /// [`crate::RuneId::from_name`]
+    /// The rune of a name in any language the game client uses. Case,
+    /// spaces and punctuation don't matter. See [`crate::RuneId::from_name`]
     pub fn from_name(name: &str) -> Option<Rune> {
         crate::RuneId::from_name(name).map(Self)
     }

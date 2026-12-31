@@ -15,9 +15,7 @@ use {
         fmt::Write,
         write,
     },
-    types::{
-        AbilityId, AbilityName, CtxVar, DamageType, DevMergeData, MergeData, Tag, TypeMetadata,
-    },
+    types::{AbilityId, CtxVar, DamageType, DevMergeData, MergeData, Tag, TypeMetadata},
     wiki::champions::WikiChampion,
 };
 
@@ -313,10 +311,10 @@ impl Build for Champion {
             };
 
             let ability_mod = match meta.kind {
-                AbilityId::Q(v) if v as u8 <= AbilityName::Mega as u8 => "modifiers.abilities.q",
-                AbilityId::W(v) if v as u8 <= AbilityName::Mega as u8 => "modifiers.abilities.w",
-                AbilityId::E(v) if v as u8 <= AbilityName::Mega as u8 => "modifiers.abilities.e",
-                AbilityId::R(v) if v as u8 <= AbilityName::Mega as u8 => "modifiers.abilities.r",
+                AbilityId::Q(_) => "modifiers.abilities.q",
+                AbilityId::W(_) => "modifiers.abilities.w",
+                AbilityId::E(_) => "modifiers.abilities.e",
+                AbilityId::R(_) => "modifiers.abilities.r",
                 _ => "1.0",
             };
 
