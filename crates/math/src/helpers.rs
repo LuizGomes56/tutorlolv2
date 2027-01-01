@@ -650,6 +650,16 @@ impl PlayerStats {
         self.with_purchase_stats(item, &[], fire, earth, game_map)
     }
 
+    /// Stats that the items owned before a purchase give: the ones it kept and the ones
+    /// it `consumed`
+    const fn of_items(kept: &[ItemId], consumed: &[ItemId], game_map: GameMap) -> Self {
+        let mut stats = Self::default();
+
+        stats.get_item_bonus_stats(kept, &mut 0.0, game_map);
+        stats.get_item_bonus_stats(consumed, &mut 0.0, game_map);
+        stats
+    }
+
     /// Stats after buying `item`, without those of the owned items it `consumed`,
     /// see [`ItemId::consume_components`]
     pub(crate) const fn with_purchase_stats(
@@ -1196,6 +1206,7 @@ impl SelfState {
 
     /// Estimate a purchase from observed live stats rather than replacing them
     /// with inferred totals. Unknown stacks and temporary effects remain observed.
+    /// The attack speed of runes, which Jhin's stats don't show, is taken as none
     pub const fn simulated_purchase(
         &self,
         item: ItemId,
@@ -1209,6 +1220,7 @@ impl SelfState {
             owned,
             &[],
             champion,
+            0.0,
             formulas::fire_dragon_mult(dragons.ally.fire),
             formulas::earth_dragon_mult(dragons.ally.earth),
             game_map,
@@ -1218,7 +1230,8 @@ impl SelfState {
     /// Prepare a purchase using dragon multipliers shared by all candidates.
     /// `owned` are the items kept after the purchase, and `consumed` the owned
     /// components it used up, whose stats are removed, see
-    /// [`ItemId::consume_components`]
+    /// [`ItemId::consume_components`]. `rune_attack_speed` is the percent that the runes
+    /// give, which only Jhin reads
     #[allow(clippy::too_many_arguments)]
     pub(crate) const fn simulated_purchase_with_multipliers(
         &self,
@@ -1226,12 +1239,72 @@ impl SelfState {
         owned: &[ItemId],
         consumed: &[ItemId],
         champion: ChampionId,
+        rune_attack_speed: f32,
         fire: f32,
         earth: f32,
         game_map: GameMap,
     ) -> Self {
-        let current = self.current_stats;
+        let observed = self.current_stats;
+        let kept_ap = ApPassives::new(champion, self.stacks).with_items(owned, game_map);
+        let owned_ap = kept_ap.with_items(consumed, game_map);
+
+        // Passives that turn some stats into others are undone here, as the observed stats
+        // include them, and apply again to the stats after the purchase
+        let mut current = observed;
+        let mut owned_attack_speed = rune_attack_speed;
+
+        match champion {
+            ChampionId::Jhin => {
+                core::hint::cold_path();
+
+                // His own attack speed is fixed, so it doesn't show the one of his items
+                owned_attack_speed += PlayerStats::of_items(owned, consumed, game_map).attack_speed;
+                current.attack_damage *= fire
+                    / (fire
+                        + formulas::every_moment_matters(
+                            self.level.get(),
+                            observed.crit_chance,
+                            owned_attack_speed,
+                        ));
+            }
+            // His maximum health doesn't show the one of his items
+            ChampionId::Pyke => {
+                core::hint::cold_path();
+                current.max_health += PlayerStats::of_items(owned, consumed, game_map).max_health;
+            }
+            ChampionId::Vladimir => {
+                core::hint::cold_path();
+
+                let (ability_power, bonus_health) = formulas::undo_crimson_pact(
+                    observed.ability_power / fire,
+                    observed.max_health - self.base_stats.max_health,
+                    owned_ap.amplifier,
+                    owned_ap.per_health,
+                    fire,
+                );
+
+                current.ability_power = ability_power * fire;
+                current.max_health = self.base_stats.max_health + bonus_health;
+            }
+            ChampionId::Ryze => {
+                core::hint::cold_path();
+
+                let (ability_power, max_mana) = formulas::undo_arcane_mastery(
+                    observed.ability_power / fire,
+                    observed.max_mana,
+                    owned_ap.amplifier,
+                    owned_ap.per_mana,
+                    fire,
+                );
+
+                current.ability_power = ability_power * fire;
+                current.max_mana = max_mana;
+            }
+            _ => {}
+        }
+
         let mut stats = current.with_purchase_stats(item, consumed, fire, earth, game_map);
+        let added_attack_speed = stats.attack_speed - current.attack_speed;
 
         // Mana items give Sett, whose resource is Grit, no mana for Awe to convert
         if matches!(champion, ChampionId::Sett) {
@@ -1249,9 +1322,7 @@ impl SelfState {
         };
 
         stats.attack_speed = current.attack_speed
-            + champion.stats_on(game_map).attack_speed_ratio
-                * (stats.attack_speed - current.attack_speed)
-                / 100.0
+            + champion.stats_on(game_map).attack_speed_ratio * added_attack_speed / 100.0
                 * total_attack_speed;
 
         let mut already_owned = false;
@@ -1389,7 +1460,7 @@ impl SelfState {
                     core::hint::cold_path();
 
                     added_ap +=
-                        formulas::get_sinister_pact(current.max_health - current.current_health)
+                        formulas::get_sinister_pact(observed.max_health - observed.current_health)
                 }
                 ItemId::ArchangelsStaff => {
                     added_ap +=
@@ -1416,6 +1487,15 @@ impl SelfState {
             }
         }
 
+        // All of his bonus health turns into attack damage
+        if matches!(champion, ChampionId::Pyke) {
+            core::hint::cold_path();
+
+            added_ad += champions::pyke::DROWNED_ONES_BONUS_HEALTH_RATIO * health_delta;
+            stats.max_health = observed.max_health;
+            stats.current_health = observed.current_health;
+        }
+
         stats.ability_power += added_ap * fire;
         stats.attack_damage += added_ad * fire;
 
@@ -1425,8 +1505,8 @@ impl SelfState {
         if owns_bloodmail || matches!(item, ItemId::OverlordsBloodmail) {
             core::hint::cold_path();
 
-            let retribution =
-                1.0 + formulas::get_bloodmail_retribution(current.missing_health_ratio(), game_map);
+            let retribution = 1.0
+                + formulas::get_bloodmail_retribution(observed.missing_health_ratio(), game_map);
 
             stats.attack_damage = match owns_bloodmail {
                 true => {
@@ -1437,43 +1517,56 @@ impl SelfState {
             };
         }
 
-        // The observed AP already includes owned amplifiers; only amplify the delta.
-        const RABADONS_AMPLIFIER: f32 = 1.0 + items::rabadons_deathcap::MAGICAL_OPUS_AP_AMPLIFIER;
-        const WOOGLETS_AMPLIFIER: f32 = 1.0 + items::wooglets_witchcap::MAGICAL_OPUS_AP_AMPLIFIER;
+        if matches!(champion, ChampionId::Jhin) {
+            core::hint::cold_path();
 
-        let ap_delta = stats.ability_power - current.ability_power;
-        let mut ap_multiplier = 1.0;
-
-        i = 0;
-
-        while i < owned.len() {
-            let existing = owned[i];
-
-            match existing {
-                ItemId::RabadonsDeathcap => ap_multiplier *= RABADONS_AMPLIFIER,
-                ItemId::WoogletsWitchcap => {
-                    core::hint::cold_path();
-                    ap_multiplier *= WOOGLETS_AMPLIFIER
-                }
-                _ => {}
-            }
-
-            i += 1;
+            stats.attack_damage *= (fire
+                + formulas::every_moment_matters(
+                    self.level.get(),
+                    stats.crit_chance,
+                    owned_attack_speed + added_attack_speed,
+                ))
+                / fire;
         }
 
-        stats.ability_power = current.ability_power + ap_delta * ap_multiplier;
+        let ap = match already_owned {
+            true => kept_ap,
+            false => kept_ap.with_items(&[item], game_map),
+        };
 
-        if !already_owned {
-            match item {
-                ItemId::RabadonsDeathcap => {
-                    core::hint::cold_path();
-                    stats.ability_power *= RABADONS_AMPLIFIER
-                }
-                ItemId::WoogletsWitchcap => {
-                    core::hint::cold_path();
-                    stats.ability_power *= WOOGLETS_AMPLIFIER
-                }
-                _ => {}
+        match champion {
+            ChampionId::Vladimir => {
+                core::hint::cold_path();
+
+                let (ability_power, bonus_health) = formulas::crimson_pact(
+                    stats.ability_power / fire,
+                    stats.max_health - self.base_stats.max_health,
+                    ap.amplifier,
+                    ap.per_health,
+                    fire,
+                );
+
+                stats.ability_power = ability_power * fire;
+                stats.max_health += bonus_health;
+            }
+            ChampionId::Ryze => {
+                core::hint::cold_path();
+
+                let (ability_power, mana) = formulas::arcane_mastery(
+                    stats.ability_power / fire,
+                    stats.max_mana,
+                    ap.amplifier,
+                    ap.per_mana,
+                    fire,
+                );
+
+                stats.ability_power = ability_power * fire;
+                stats.max_mana += mana;
+            }
+            // The observed ability power is already amplified by the owned items
+            _ => {
+                stats.ability_power = current.ability_power * (ap.amplifier / owned_ap.amplifier)
+                    + (stats.ability_power - current.ability_power) * ap.amplifier
             }
         }
 
@@ -1502,6 +1595,64 @@ impl SelfState {
             infinity_edge: self.infinity_edge || matches!(item, ItemId::InfinityEdge),
             ..*self
         }
+    }
+}
+
+/// What raises the ability power of a build after every item is added
+#[derive(Clone, Copy, Debug)]
+struct ApPassives {
+    /// Percent amplifiers add up
+    amplifier: f32,
+    /// Ability power for each bonus health and bonus mana. The champions that gain those
+    /// stats from ability power repeat it
+    per_health: f32,
+    per_mana: f32,
+}
+
+impl ApPassives {
+    const fn new(champion: ChampionId, stacks: f32) -> Self {
+        use champions::syndra::{TRANSCENDENCE_AP_AMPLIFIER, TRANSCENDENCE_STACKS};
+
+        Self {
+            amplifier: match champion {
+                ChampionId::Syndra if stacks >= TRANSCENDENCE_STACKS => {
+                    1.0 + TRANSCENDENCE_AP_AMPLIFIER
+                }
+                _ => 1.0,
+            },
+            per_health: 0.0,
+            per_mana: 0.0,
+        }
+    }
+
+    const fn with_items(mut self, items: &[ItemId], game_map: GameMap) -> Self {
+        let mode = game_map.mode();
+        let mut i = 0;
+
+        while i < items.len() {
+            match items[i] {
+                ItemId::RabadonsDeathcap => {
+                    self.amplifier += items::rabadons_deathcap::MAGICAL_OPUS_AP_AMPLIFIER
+                }
+                ItemId::WoogletsWitchcap => {
+                    self.amplifier += items::wooglets_witchcap::MAGICAL_OPUS_AP_AMPLIFIER
+                }
+                ItemId::Riftmaker => {
+                    self.per_health += items::riftmaker::VOID_INFUSION_BONUS_HEALTH_RATIO
+                }
+                ItemId::ArchangelsStaff => {
+                    self.per_mana += items::archangels_staff::awe_bonus_mana_ratio(mode)
+                }
+                ItemId::SeraphsEmbrace => {
+                    self.per_mana += items::seraphs_embrace::awe_bonus_mana_ratio(mode)
+                }
+                _ => {}
+            }
+
+            i += 1;
+        }
+
+        self
     }
 }
 

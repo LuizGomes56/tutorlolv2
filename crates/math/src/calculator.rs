@@ -328,13 +328,16 @@ impl InferStats<'_> {
             ChampionId::Ryze => {
                 core::hint::cold_path();
 
-                // Awe turns the mana gained here into ability power, which gives mana
-                // again. This is where that ends
-                let mana = champions::ryze::ARCANE_MASTERY_MANA_RATIO_PER_AP * stats.max_mana;
+                let (ability_power, mana) = formulas::arcane_mastery(
+                    stats.ability_power,
+                    stats.max_mana,
+                    ap_amplifier,
+                    ap_per_mana,
+                    fire,
+                );
 
-                stats.ability_power *=
-                    ap_amplifier / (1.0 - ap_amplifier * fire * ap_per_mana * mana);
-                stats.max_mana += mana * fire * stats.ability_power;
+                stats.ability_power = ability_power;
+                stats.max_mana += mana;
                 stats.current_mana = stats.max_mana;
             }
             _ => stats.ability_power *= ap_amplifier,
@@ -432,12 +435,8 @@ impl InferStats<'_> {
         // Jhin's share of his attack damage adds up with the one of Fire dragons
         let whisper = match champion_id {
             ChampionId::Jhin => {
-                use champions::jhin::*;
                 core::hint::cold_path();
-
-                formulas::by_rank(&EVERY_MOMENT_MATTERS_AD_RATIO, level.get())
-                    + EVERY_MOMENT_MATTERS_CRIT_RATIO * stats.crit_chance
-                    + EVERY_MOMENT_MATTERS_ATTACK_SPEED_RATIO * bonus_attack_speed
+                formulas::every_moment_matters(level.get(), stats.crit_chance, bonus_attack_speed)
             }
             _ => 0.0,
         };

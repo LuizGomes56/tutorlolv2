@@ -215,7 +215,9 @@ fn eval<'a>(
                 champion_stats,
                 full_runes:
                     RiotFullRunes {
-                        ref general_runes, ..
+                        ref general_runes,
+                        ref stat_runes,
+                        ..
                     },
                 level,
                 riot_id,
@@ -370,6 +372,47 @@ fn eval<'a>(
         })
         .collect::<Box<[_]>>();
 
+    // Jhin's own attack speed is fixed, so it doesn't show the one of his runes
+    let rune_attack_speed = match current_player_champion_id {
+        ChampionId::Jhin => {
+            core::hint::cold_path();
+
+            let shards = stat_runes
+                .iter()
+                .flatten()
+                .filter_map(|shard| RuneId::from_riot_id(shard.id));
+
+            let runes = owned_runes
+                .iter()
+                .copied()
+                .chain(shards)
+                .collect::<Box<[_]>>();
+
+            let mut stats = PlayerStats::default();
+
+            stats.get_rune_bonus_stats(
+                &runes,
+                &owned_items,
+                &mut Modifiers::default(),
+                &mut 0.0,
+                level,
+                game_map,
+            );
+
+            // Riot doesn't send their stacks
+            stats.assign_rune_exceptions_on(
+                &rune_exceptions,
+                &mut 0.0,
+                current_player_cache_attack_type,
+                level,
+                game_map,
+            );
+
+            stats.attack_speed
+        }
+        _ => 0.0,
+    };
+
     // Conditions that the user knows are met, on the rows that have their items
     let apply_known = |modifiers: &mut Modifiers, owned: &[ItemId], candidate: Option<ItemId>| {
         let item_exceptions = known
@@ -420,6 +463,7 @@ fn eval<'a>(
                 owned,
                 &consumed,
                 current_player_champion_id,
+                rune_attack_speed,
                 fire,
                 earth,
                 game_map,

@@ -1,6 +1,6 @@
 use {
     crate::{
-        Champion, ChampionId, Closure, EntityId, Item, ItemId, Rune, RuneId, bitset::BitSet,
+        Champion, ChampionId, EntityId, Item, ItemId, Rune, RuneId, bitset::BitSet,
         model::ValueException,
     },
     core::{
@@ -8,8 +8,11 @@ use {
         fmt::{Debug, Display},
         str::FromStr,
     },
-    types::{AttackType, DamageType, EntityKind, Position, TypeMetadata},
+    types::{DamageType, EntityKind, Position, TypeMetadata},
 };
+
+#[cfg(feature = "engine")]
+use {crate::Closure, types::AttackType};
 
 macro_rules! impl_methods {
     ($($stru:ident => $repr:ty),+$(,)*) => {
@@ -147,6 +150,7 @@ pub trait ValueId: CastId {
 
     fn riot_id(&self) -> u32;
     fn metadata(&self) -> TypeMetadata<Self>;
+    #[cfg(feature = "engine")]
     fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2];
     fn pack_exc(&self, v: u32) -> ValueException;
     fn recommendations(champion_id: ChampionId, position: Position) -> &'static [Self];
@@ -207,6 +211,7 @@ impl ValueId for ItemId {
         self.metadata()
     }
 
+    #[cfg(feature = "engine")]
     fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
         self.closures(attack_type)
     }
@@ -251,6 +256,7 @@ impl ValueId for RuneId {
         self.metadata()
     }
 
+    #[cfg(feature = "engine")]
     fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
         self.closures(attack_type)
     }

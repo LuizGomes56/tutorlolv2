@@ -104,6 +104,74 @@ pub const fn crimson_pact(
     (total, CRIMSON_PACT_AP_RATIO * (total * fire - pact))
 }
 
+/// The ability power and bonus health of every other source, from the totals: what
+/// [`crimson_pact`] received
+pub const fn undo_crimson_pact(
+    total: f32,
+    bonus_health: f32,
+    amplifier: f32,
+    ap_per_health: f32,
+    fire: f32,
+) -> (f32, f32) {
+    use champions::vladimir::{CRIMSON_PACT_AP_RATIO, CRIMSON_PACT_BONUS_HEALTH_RATIO};
+
+    let bonus_health = (bonus_health - CRIMSON_PACT_AP_RATIO * total * fire)
+        / (1.0 - CRIMSON_PACT_AP_RATIO * CRIMSON_PACT_BONUS_HEALTH_RATIO);
+
+    let pact = CRIMSON_PACT_BONUS_HEALTH_RATIO * bonus_health;
+    let repeated = CRIMSON_PACT_AP_RATIO * ap_per_health;
+
+    (
+        total * (1.0 - amplifier * fire * repeated) / amplifier - pact * (1.0 - repeated),
+        bonus_health,
+    )
+}
+
+/// Total ability power of [`ChampionId::Ryze`], and the mana it gives him, from the ability
+/// power and maximum mana of every other source. `ap_per_mana` is what Awe gives, which
+/// counts the mana gained here too. See [`crimson_pact`] for `amplifier` and `fire`
+pub const fn arcane_mastery(
+    ability_power: f32,
+    max_mana: f32,
+    amplifier: f32,
+    ap_per_mana: f32,
+    fire: f32,
+) -> (f32, f32) {
+    // Awe turns the mana gained here into ability power, which gives mana again. This is
+    // where that ends
+    let mana = champions::ryze::ARCANE_MASTERY_MANA_RATIO_PER_AP * max_mana;
+    let total = ability_power * (amplifier / (1.0 - amplifier * fire * ap_per_mana * mana));
+
+    (total, mana * fire * total)
+}
+
+/// The ability power and maximum mana of every other source, from the totals: what
+/// [`arcane_mastery`] received
+pub const fn undo_arcane_mastery(
+    total: f32,
+    max_mana: f32,
+    amplifier: f32,
+    ap_per_mana: f32,
+    fire: f32,
+) -> (f32, f32) {
+    const RATIO: f32 = champions::ryze::ARCANE_MASTERY_MANA_RATIO_PER_AP;
+
+    let max_mana = max_mana / (1.0 + RATIO * fire * total);
+    let repeated = amplifier * fire * ap_per_mana * RATIO * max_mana;
+
+    (total * (1.0 - repeated) / amplifier, max_mana)
+}
+
+/// Share of his attack damage that [`ChampionId::Jhin`] gains. `crit_chance` and
+/// `bonus_attack_speed` are percents. It adds up with the one of Fire dragons
+pub const fn every_moment_matters(level: u8, crit_chance: f32, bonus_attack_speed: f32) -> f32 {
+    use champions::jhin::*;
+
+    by_rank(&EVERY_MOMENT_MATTERS_AD_RATIO, level)
+        + EVERY_MOMENT_MATTERS_CRIT_RATIO * crit_chance
+        + EVERY_MOMENT_MATTERS_ATTACK_SPEED_RATIO * bonus_attack_speed
+}
+
 /// Item [`ItemId::Shadowflame`] critical strike damage of magic and true damage
 pub const SHADOWFLAME_BONUS_DAMAGE: f32 = items::shadowflame::CINDERBLOOM_CRIT_DAMAGE;
 
