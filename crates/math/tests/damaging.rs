@@ -1,5 +1,5 @@
-use math::{ItemId, RuneId, libgen::globals::DamageFns};
-use strum::VariantArray;
+use math::{ItemId, RuneId, bitset::BitSet, libgen::globals::DamageFns, model::DamageKind};
+use strum::{EnumCount, VariantArray};
 use types::{AttackType, Ctx};
 
 /// The build script writes `DAMAGING` and `MAX_DAMAGING` as bitset words. Only the
@@ -72,4 +72,14 @@ fn damage_functions_take_one_pointer() {
         size_of::<math::Item>()
     );
     assert!(size_of::<math::Rune>() <= 48, "{}", size_of::<math::Rune>());
+}
+
+/// A bit set doesn't know whose positions it holds
+#[test]
+#[should_panic]
+fn positions_of_no_variant_are_rejected() {
+    let mut bitset = BitSet::EMPTY;
+    bitset.insert_const(RuneId::COUNT as _);
+
+    DamageKind::<RuneId>::kind(&bitset, AttackType::Melee);
 }

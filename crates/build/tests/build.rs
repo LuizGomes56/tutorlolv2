@@ -554,6 +554,22 @@ fn wiki_only_recipes_resolve_display_names_and_add_reverse_links() {
     );
 }
 
+/// The wiki may list an item before Riot's data does
+#[test]
+fn wiki_only_items_resolve_by_their_id() {
+    let (_dir, parser) = recipe_fixture(
+        vec![
+            wiki_item(1, "Component", "Component", &[]),
+            wiki_item(3, "Finished", "Finished", &[]),
+            wiki_item(9999, "Unknown", "Unknown", &[]),
+            wiki_item(999_999, "Unnumbered", "Unnumbered", &[]),
+        ],
+        serde_json::json!({"1": riot_item("Component", &[], &[])}),
+    );
+
+    assert_eq!(parser.riot_ids(), [(1, "Component"), (3, "Finished")]);
+}
+
 #[test]
 fn numeric_recipes_follow_collapsed_mode_ids() {
     let (_dir, parser) = recipe_fixture(

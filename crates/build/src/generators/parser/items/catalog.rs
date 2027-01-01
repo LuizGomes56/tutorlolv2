@@ -22,6 +22,9 @@ const CLASSIC: u32 = 77;
 /// Riot's number of the maps whose mode changes items
 const MODE_MAPS: [(u16, MapMode); 2] = [(12, MapMode::Aram), (30, MapMode::Arena)];
 
+/// What the wiki writes for the items whose id it doesn't know
+const UNKNOWN_IDS: [u32; 2] = [9999, 999_999];
+
 /// Every stat of an item on each mode that changes them
 pub type ModeStats = Vec<(MapMode, Vec<(StatName, u16)>)>;
 
@@ -29,7 +32,7 @@ pub type ModeStats = Vec<(MapMode, Vec<(StatName, u16)>)>;
 /// in the formulas and stats of the item, see `map_damages` and [`Catalog::mode_stats`]
 pub struct Catalog {
     pub items: BTreeMap<String, WikiItem>,
-    /// The item of each id of Riot
+    /// The item of each id of Riot, and of those that only the wiki lists so far
     pub riot_ids: BTreeMap<u32, String>,
     /// Stats of the copies that Riot sells on each mode
     pub mode_stats: BTreeMap<String, ModeStats>,
@@ -93,6 +96,17 @@ impl Catalog {
         }
 
         catalog.add_riot(riot);
+
+        // The wiki may list an item before Riot's data does
+        for (key, item) in &catalog.items {
+            if !UNKNOWN_IDS.contains(&item.id) {
+                catalog
+                    .riot_ids
+                    .entry(item.id)
+                    .or_insert_with(|| key.clone());
+            }
+        }
+
         catalog
     }
 
@@ -145,7 +159,7 @@ impl Catalog {
             }
 
             if let Some(item) = self.items.get_mut(key) {
-                // The wiki writes 9999 or 999999 if it doesn't know the id
+                // See `UNKNOWN_IDS`
                 if !ids.contains(&item.id) {
                     item.id = ids[0];
                 }

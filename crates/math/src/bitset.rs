@@ -66,6 +66,7 @@ macro_rules! bitset {
     ($array:expr => [$ty:ty]) => {
         const {
             const LEN: usize = $array.len();
+
             let mut array = [0 as $ty; LEN];
             let mut i = 0;
 

@@ -791,7 +791,10 @@ impl<T> DamageKind<T> {
 impl<T: ValueId> DamageKind<T> {
     pub fn kind(bitset: &BitSet, attack_type: AttackType) -> Self {
         Self::new(bitset, attack_type, |i, attack_type| {
-            let this = unsafe { T::try_from(i as _).unwrap_unchecked() };
+            let Ok(this) = T::try_from(i as _) else {
+                panic!("the bitset holds a position of no variant")
+            };
+
             (this.metadata(), *this.closures(attack_type))
         })
     }
