@@ -849,16 +849,6 @@ impl ComboSource<'_> {
         (sum, physical)
     }
 
-    /// Closures of an owned item for this champion's attack type
-    fn item_closures(&self, item_id: ItemId) -> &'static [Closure; 2] {
-        let item = item_id.data();
-
-        match self.attack_type {
-            AttackType::Melee => &item.melee,
-            AttackType::Ranged => &item.ranged,
-        }
-    }
-
     /// Damage of `step` alone, whether it deals physical damage, whether it
     /// applies on-hit effects and whether it is a basic attack
     fn step_damage(
@@ -923,25 +913,20 @@ impl ComboSource<'_> {
                 )
             }
             ComboStep::Item(item_id) => {
-                let damage_type = item_id.data().metadata.damage_type;
-                let damage =
-                    Self::entry_damage(ctx, modifiers, damage_type, self.item_closures(item_id));
+                let damage_type = item_id.damage_type();
+                let closures = item_id.closures(self.attack_type);
+                let damage = Self::entry_damage(ctx, modifiers, damage_type, closures);
 
                 (damage, damage_type == DamageType::Physical, false, false)
             }
             ComboStep::Rune(rune_id) => {
-                let rune = rune_id.data();
-                let closures = match self.attack_type {
-                    AttackType::Melee => &rune.melee,
-                    AttackType::Ranged => &rune.ranged,
-                };
-
                 let ctx = match self.data.rune_stacks.get(rune_id) {
                     Some(stacks) => &Ctx { stacks, ..*ctx },
                     None => ctx,
                 };
 
-                let damage_type = rune.metadata.damage_type;
+                let damage_type = rune_id.damage_type();
+                let closures = rune_id.closures(self.attack_type);
                 let damage = Self::entry_damage(ctx, modifiers, damage_type, closures);
 
                 (damage, damage_type == DamageType::Physical, false, false)

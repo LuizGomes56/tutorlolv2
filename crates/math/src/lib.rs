@@ -29,11 +29,11 @@ let _ = |champion: math::Champion| champion.closures;
 ```
 
 ```compile_fail
-let _ = |item: math::Item| item.melee;
+let _ = |item: math::Item| item.damage;
 ```
 
 ```compile_fail
-let _ = |rune: math::Rune| rune.ranged;
+let _ = |rune: math::Rune| rune.damage;
 ```
 "#
 )]

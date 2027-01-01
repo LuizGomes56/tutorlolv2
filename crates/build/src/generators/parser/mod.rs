@@ -263,14 +263,36 @@ where
     }
 
     /// File of the names of each entity in every language the game client uses,
-    /// written by the wiki crate and keyed by [`Parser::language_key`]
+    /// written by the wiki crate and keyed as [`Parser::language_keys`]
     const LANGUAGES: &str;
 
-    /// Key of an entity in [`Parser::LANGUAGES`]: its riot id, since Riot's
-    /// data of each language names items and runes by it
-    fn language_key(key: &str, value: &T) -> String {
-        let _ = key;
-        value.riot_id().to_string()
+    /// Every id of Riot, in order, with the entity it belongs to
+    fn riot_ids(&self) -> Vec<(u32, &str)> {
+        let mut ids = self
+            .map()
+            .iter()
+            .map(|(key, value)| (value.riot_id(), key.as_str()))
+            .collect::<Vec<_>>();
+
+        // Stable, so the first entity of a repeated id keeps it
+        ids.sort_by_key(|(id, _)| *id);
+        ids.dedup_by_key(|(id, _)| *id);
+        ids
+    }
+
+    /// The number of ids that each game mode has, if an entity has one per mode. They
+    /// all are the same modulo it
+    fn riot_id_modes() -> Option<u32> {
+        None
+    }
+
+    /// The entity of each key of [`Parser::LANGUAGES`]: Riot's data of each language
+    /// names items and runes by their ids
+    fn language_keys(&self) -> Vec<(String, &str)> {
+        self.riot_ids()
+            .into_iter()
+            .map(|(id, key)| (id.to_string(), key))
+            .collect()
     }
 
     /// Names of an entity that no language of Riot's data holds
@@ -297,22 +319,24 @@ where
             Err(e) => return Err(format!("Reading languages {path:?}: {e}").into()),
         };
 
-        Ok(Some(
-            self.map()
-                .iter()
-                .map(|(key, value)| {
-                    let aliases = names
-                        .get(&Self::language_key(key, value))
-                        .into_iter()
-                        .flatten()
-                        .map(|name| plain_name(name))
-                        .chain(Self::more_aliases(key).iter().map(|&alias| alias.into()))
-                        .collect();
+        let mut aliases = self
+            .keys()
+            .map(|key| {
+                let more = Self::more_aliases(key);
+                (key.to_owned(), more.iter().map(|&a| a.into()).collect())
+            })
+            .collect::<BTreeMap<_, Vec<_>>>();
 
-                    (key.clone(), aliases)
-                })
-                .collect(),
-        ))
+        for (language_key, key) in self.language_keys() {
+            let names = names.get(&language_key).into_iter().flatten();
+
+            aliases
+                .get_mut(key)
+                .ok_or_else(|| format!("{language_key} belongs to {key}, which isn't listed"))?
+                .extend(names.map(|name| plain_name(name)));
+        }
+
+        Ok(Some(aliases))
     }
 
     fn name_lookup(&self, extras: Option<BTreeMap<String, Vec<String>>>) -> String {
@@ -341,9 +365,8 @@ where
             })
             .collect::<Vec<_>>();
 
-        // Items sharing a display name, like `JungleQuestReward1209`, also share the aliases
-        // derived from it. Each alias goes to the variant with the lowest riot id, which is
-        // the base game item, so `FromStr` resolves the same way on every build.
+        // Two items may have the same name in some language. It goes to the variant with
+        // the lowest riot id, so `FromStr` resolves the same way on every build
         let mut owners = BTreeMap::<&str, (&str, u32)>::new();
 
         for (key, value, aliases) in &aliases_by_key {
@@ -402,23 +425,42 @@ where
 
         let riot_id_conv = if !matches!(Self::TAG, Tag::Champions) {
             // Sorted by riot id so `from_riot_id` is a binary search over a table instead
-            // of a jump table with one arm per variant. A stable sort plus `dedup_by_key`
-            // keeps the first variant for a repeated riot id, as the old `match` did.
-            let mut riot_ids = self
-                .map()
+            // of a jump table with one arm per variant
+            let all = self.riot_ids();
+            let owners = all.iter().copied().collect::<BTreeMap<_, _>>();
+
+            // The copies of a mode are found by their last digits, so only the ones that
+            // belong to another item are listed
+            let riot_ids = all
                 .iter()
-                .map(|(key, value)| (value.riot_id(), key.as_str()))
+                .filter(|(id, key)| {
+                    Self::riot_id_modes()
+                        .is_none_or(|modes| *id < modes || owners.get(&(id % modes)) != Some(key))
+                })
                 .collect::<Vec<_>>();
 
-            riot_ids.sort_by_key(|(riot_id, _)| *riot_id);
-            riot_ids.dedup_by_key(|(riot_id, _)| *riot_id);
+            let (doc, other_modes) = match Self::riot_id_modes() {
+                Some(modes) => (
+                    "The variant of an id of Riot, which has one per game mode",
+                    format!("None if id >= {modes} => Self::find_riot_id(id % {modes}),"),
+                ),
+                None => ("The variant of an id of Riot", String::new()),
+            };
 
             format!(
                 "impl {enum_name} {{
                     const SORTED_RIOT_IDS: [u32; {len}] = [{ids}];
                     const SORTED_RIOT_ID_VARIANTS: [Self; {len}] = [{variants}];
 
+                    /// {doc}
                     pub const fn from_riot_id(id: u32) -> Option<Self> {{
+                        match Self::find_riot_id(id) {{
+                            {other_modes}
+                            found => found,
+                        }}
+                    }}
+
+                    const fn find_riot_id(id: u32) -> Option<Self> {{
                         let (mut lo, mut hi) = (0, Self::SORTED_RIOT_IDS.len());
                         while lo < hi {{
                             let mid = lo + (hi - lo) / 2;

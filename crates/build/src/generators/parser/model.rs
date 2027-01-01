@@ -94,7 +94,17 @@ impl RiotCdnItem {
                 if let Ok(num) = v.parse::<u16>()
                     && !j.is_empty()
                 {
-                    result.insert(j.to_pascal_case(), num);
+                    // These two have a flat stat of the same name
+                    let stat = match j.to_pascal_case() {
+                        stat if matches!(&stat[..], "MoveSpeed" | "MagicPenetration")
+                            && caps[2].contains('%') =>
+                        {
+                            stat + "Percent"
+                        }
+                        stat => stat,
+                    };
+
+                    result.insert(stat, num);
                 }
             }
         }

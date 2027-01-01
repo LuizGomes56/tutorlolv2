@@ -21,7 +21,7 @@ use {
     alloc::boxed::Box,
     core::{num::NonZeroU8, str::FromStr},
     strum::{EnumCount, VariantArray},
-    types::{AdaptiveType, AttackType, GameMap, Position},
+    types::{AdaptiveType, GameMap, Position},
 };
 
 /// Ensure that all champions have at least one position, so the unchecked
@@ -434,13 +434,8 @@ fn eval<'a>(
             let extra_item = if candidate.deals_damage()
                 && !current_player_items.contains_const(candidate as _)
             {
-                let item = candidate.data();
-                let closures = match current_player_cache_attack_type {
-                    AttackType::Melee => &item.melee,
-                    AttackType::Ranged => &item.ranged,
-                };
-
-                Some((item.metadata, closures))
+                let closures = candidate.closures(current_player_cache_attack_type);
+                Some((candidate.metadata(), closures))
             } else {
                 None
             };
@@ -459,8 +454,8 @@ fn eval<'a>(
             metadata: current_player_cache.metadata,
             closures: current_player_cache.closures,
         },
-        items: DamageKind::items(&current_player_items, current_player_cache_attack_type),
-        runes: DamageKind::runes(&current_player_runes, current_player_cache_attack_type),
+        items: DamageKind::kind(&current_player_items, current_player_cache_attack_type),
+        runes: DamageKind::kind(&current_player_runes, current_player_cache_attack_type),
         // Rune stacks are not in the live game data, so they are zero unless known
         rune_stacks: RuneStacks::from_exceptions(&rune_exceptions),
         dragons,

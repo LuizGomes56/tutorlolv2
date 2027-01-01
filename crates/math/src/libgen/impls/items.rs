@@ -1,6 +1,9 @@
 #[cfg(feature = "engine")]
 use {
-    crate::items_code::item_const_eval,
+    crate::{
+        items_code::item_const_eval,
+        libgen::{Closure, DamageFns},
+    },
     types::{AttackType, Ctx},
 };
 
@@ -74,13 +77,20 @@ impl ItemId {
     }
 
     pub const fn deals_damage(&self) -> bool {
-        let [mmin, _, rmin, _] = self.data().deals_damage;
-        mmin || rmin
+        Self::DAMAGING.contains_const(*self as u32)
     }
 
     pub const fn deals_max_damage(&self) -> bool {
-        let [_, mmax, _, rmax] = self.data().deals_damage;
-        mmax || rmax
+        Self::MAX_DAMAGING.contains_const(*self as u32)
+    }
+
+    /// Its minimum and maximum damage
+    #[cfg(feature = "engine")]
+    pub const fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
+        match self.data().damage {
+            Some(damage) => damage.of(attack_type),
+            None => &DamageFns::ZERO,
+        }
     }
 
     pub const fn metadata(&self) -> TypeMetadata<Self> {

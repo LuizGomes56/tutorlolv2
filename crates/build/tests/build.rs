@@ -554,6 +554,22 @@ fn wiki_only_recipes_resolve_display_names_and_add_reverse_links() {
     );
 }
 
+/// The wiki may list an item before Riot's data does
+#[test]
+fn wiki_only_items_resolve_by_their_id() {
+    let (_dir, parser) = recipe_fixture(
+        vec![
+            wiki_item(1, "Component", "Component", &[]),
+            wiki_item(3, "Finished", "Finished", &[]),
+            wiki_item(9999, "Unknown", "Unknown", &[]),
+            wiki_item(999_999, "Unnumbered", "Unnumbered", &[]),
+        ],
+        serde_json::json!({"1": riot_item("Component", &[], &[])}),
+    );
+
+    assert_eq!(parser.riot_ids(), [(1, "Component"), (3, "Finished")]);
+}
+
 #[test]
 fn numeric_recipes_follow_collapsed_mode_ids() {
     let (_dir, parser) = recipe_fixture(
@@ -575,17 +591,157 @@ fn numeric_recipes_follow_collapsed_mode_ids() {
 }
 
 #[test]
-fn numeric_recipes_keep_distinct_duplicate_name_variants() {
+fn riot_items_sharing_a_name_are_one_variant() {
     let (_dir, parser) = recipe_fixture(
         vec![wiki_item(3, "Finished", "Finished", &[])],
         serde_json::json!({
-            "10": riot_item("Token", &[], &["3"]),
-            "20": riot_item("Token", &[], &["3"]),
+            "10": riot_item("Token's Edge", &[], &["3"]),
+            "20": riot_item("The Token's Edge", &[], &["3"]),
             "3": riot_item("Finished", &["20"], &[]),
         }),
     );
-    assert_eq!(parser.run_fn("Finished").unwrap().builds_from, ["Token20"]);
-    assert_eq!(parser.run_fn("Token10").unwrap().builds_into, ["Finished"]);
+    assert_eq!(
+        parser.run_fn("Finished").unwrap().builds_from,
+        ["TokensEdge"]
+    );
+    assert_eq!(
+        parser.run_fn("TokensEdge").unwrap().builds_into,
+        ["Finished"]
+    );
+    assert_eq!(parser.map().len(), 2);
+    assert_eq!(parser.map()["TokensEdge"].id, 10);
+}
+
+/// The wiki has an entry per mode for a few items, and ids of its own for the ones
+/// whose id it doesn't know
+#[test]
+fn wiki_items_of_a_mode_take_the_id_of_riot() {
+    let (_dir, parser) = recipe_fixture(
+        vec![
+            wiki_item(220000, "", "Stat Bonus (Arena)", &[]),
+            wiki_item(220000, "", "Stat Bonus (ARAM: Mayhem)", &[]),
+            wiki_item(9999, "", "Anvil Voucher", &[]),
+        ]
+        .into_iter()
+        .map(|item| wiki::items::item_parser::WikiItem {
+            item_id: item.name.clone(),
+            ..item
+        })
+        .collect(),
+        serde_json::json!({
+            "6032": riot_item("Stat Bonus", &[], &[]),
+            "220000": riot_item("Stat Bonus", &[], &[]),
+            "220008": riot_item("Anvil Voucher", &[], &[]),
+        }),
+    );
+
+    assert_eq!(
+        parser.map().keys().collect::<Vec<_>>(),
+        ["AnvilVoucher", "StatBonus"]
+    );
+    assert_eq!(parser.map()["AnvilVoucher"].id, 220008);
+    assert_eq!(parser.map()["StatBonus"].id, 220000);
+}
+
+/// 22 is the prefix of the copies of Arena. One that is an item of its own has its entry
+/// in the wiki
+#[test]
+fn arena_copies_belong_to_the_item_of_their_last_digits() {
+    let (_dir, parser) = recipe_fixture(
+        vec![
+            wiki_item(6653, "LiandrysTorment", "Liandry's Torment", &[]),
+            wiki_item(223172, "Zephyr", "Zephyr", &[]),
+        ],
+        serde_json::json!({
+            "3172": riot_item("Gunmetal Greaves", &[], &[]),
+            "6653": riot_item("Liandry's Torment", &[], &[]),
+            "223172": riot_item("Zephyr", &[], &[]),
+            "226653": riot_item("Liandry's Anguish", &[], &[]),
+            "773172": riot_item("Classic Boots", &[], &[]),
+        }),
+    );
+
+    assert_eq!(
+        parser.map().keys().collect::<Vec<_>>(),
+        [
+            "ClassicBoots",
+            "GunmetalGreaves",
+            "LiandrysTorment",
+            "Zephyr"
+        ]
+    );
+}
+
+/// An item of Riot sold on `maps`, with the lines of its description
+fn riot_copy(name: &str, maps: &[&str], stats: &[(&str, &str)]) -> serde_json::Value {
+    let stats = stats
+        .iter()
+        .map(|(value, stat)| format!("<attention>{value}</attention> {stat}<br>"))
+        .collect::<String>();
+
+    let mut item = riot_item(name, &[], &[]);
+    item["description"] = format!("<mainText><stats>{stats}</stats></mainText>").into();
+    item["maps"] = maps.iter().map(|&map| (map, true)).collect();
+    item
+}
+
+/// The item keeps the stats of its own id, and the copies tell what each mode changes
+#[test]
+fn copies_give_the_stats_of_the_modes_they_are_sold_on() {
+    use types::{MapMode, StatName};
+
+    let (_dir, parser) = recipe_fixture(
+        vec![],
+        serde_json::json!({
+            "1": riot_copy("Sword", &["11", "12"], &[("40", "Attack Damage"), ("4%", "Move Speed")]),
+            // On no map, as the Arena copies of a few components
+            "120001": riot_copy("Sword", &[], &[("90", "Attack Damage")]),
+            "220001": riot_copy("Sword", &["30"], &[("55", "Attack Damage"), ("45", "Move Speed")]),
+            // Same stats as its own
+            "2": riot_copy("Shield", &["11"], &[("30", "Armor")]),
+            "120002": riot_copy("Shield", &["12"], &[("30", "Armor")]),
+        }),
+    );
+
+    let sword = parser.run_fn("Sword").unwrap();
+
+    assert_eq!(sword.data.id, 1);
+    assert_eq!(
+        sword.mode_stats,
+        [(
+            MapMode::Arena,
+            vec![(StatName::AttackDamage, 55), (StatName::MoveSpeed, 45)]
+        )]
+    );
+    assert_eq!(
+        sword.data.stats,
+        [
+            ((StatName::AttackDamage as u8).to_string(), 40.0),
+            ((StatName::MoveSpeedPercent as u8).to_string(), 4.0),
+        ]
+        .into()
+    );
+    assert!(parser.run_fn("Shield").unwrap().mode_stats.is_empty());
+}
+
+/// 77 is the prefix of the classic mode, which is not supported
+#[test]
+fn classic_copies_do_not_change_an_item() {
+    let mut own = riot_copy("Aegis", &[], &[("30", "Armor")]);
+    own["gold"]["purchasable"] = false.into();
+
+    let (_dir, parser) = recipe_fixture(
+        vec![],
+        serde_json::json!({
+            "3105": own,
+            "773105": riot_copy("Aegis", &["12"], &[("20", "Armor")]),
+        }),
+    );
+
+    let aegis = parser.run_fn("Aegis").unwrap();
+
+    assert_eq!(aegis.data.id, 3105);
+    assert!(aegis.mode_stats.is_empty());
 }
 
 #[test]

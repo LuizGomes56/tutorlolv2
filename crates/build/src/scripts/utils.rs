@@ -114,6 +114,14 @@ pub trait ItemOrRuneExt:
         set.into_iter().collect()
     }
 
+    /// Whether it deals a minimum and a maximum damage, with any attack type
+    fn damaging(&self) -> [bool; 2] {
+        let [melee_min, melee_max] = self[AttackType::Melee].deals_damage();
+        let [ranged_min, ranged_max] = self[AttackType::Ranged].deals_damage();
+
+        [melee_min || ranged_min, melee_max || ranged_max]
+    }
+
     fn deals_damage(&self) -> Vec<bool> {
         [
             self[AttackType::Melee].deals_damage(),
@@ -137,13 +145,19 @@ pub trait ItemOrRuneExt:
     }
 
     fn function_names(&self) -> String {
+        if self.damaging() == [false; 2] {
+            return format!("{ENGINE_CFG} damage: None,");
+        }
+
         let functions = self.functions();
         let melee_fns = functions[0..2].join(",");
         let ranged_fns = functions[2..4].join(",");
 
         format!(
-            "{ENGINE_CFG} melee: [{melee_fns}],
-             {ENGINE_CFG} ranged: [{ranged_fns}],"
+            "{ENGINE_CFG} damage: Some(&crate::libgen::globals::DamageFns {{
+                melee: [{melee_fns}],
+                ranged: [{ranged_fns}],
+            }}),"
         )
     }
 

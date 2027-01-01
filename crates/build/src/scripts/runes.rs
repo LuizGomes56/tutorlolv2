@@ -31,7 +31,6 @@ impl Build for Rune {
                 name: {name:?},
                 metadata: {metadata},
                 {fn_names}
-                deals_damage: {deals_damage:?},
                 riot_id: {riot_id},
                 custom: {custom},
 
@@ -40,7 +39,6 @@ impl Build for Rune {
             }};"#,
             upper_id = rune_id.to_shouty_snake_case(),
             identifiers = self.identifiers().as_slice().bake(),
-            deals_damage = self.deals_damage(),
             fn_names = self.function_names(),
             metadata = self.repr_metadata()
         )?;
@@ -54,7 +52,7 @@ impl Build for Rune {
 
         Ok(BuildOutput {
             reads_stacks: self.identifiers().contains(&CtxVar::Stacks),
-            damaging: self.deals_damage().contains(&true),
+            damaging: self.damaging(),
             eval: self.eval(),
             formulas: if context.docs {
                 self.formula_docs(&plan)

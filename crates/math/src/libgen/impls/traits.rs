@@ -1,6 +1,6 @@
 use {
     crate::{
-        Champion, ChampionId, EntityId, Item, ItemId, Rune, RuneId, bitset::BitSet,
+        Champion, ChampionId, Closure, EntityId, Item, ItemId, Rune, RuneId, bitset::BitSet,
         model::ValueException,
     },
     core::{
@@ -8,7 +8,7 @@ use {
         fmt::{Debug, Display},
         str::FromStr,
     },
-    types::{DamageType, EntityKind, Position, TypeMetadata},
+    types::{AttackType, DamageType, EntityKind, Position, TypeMetadata},
 };
 
 macro_rules! impl_methods {
@@ -102,7 +102,7 @@ trait Sealed {}
 #[allow(private_bounds)]
 pub trait CastId
 where
-    Self: Any + Copy + Debug + Default + Sealed + Sized + 'static,
+    Self: Any + Copy + Debug + Default + Sealed + Sized + TryFrom<u16> + 'static,
 {
     const KIND: EntityKind;
 
@@ -147,6 +147,7 @@ pub trait ValueId: CastId {
 
     fn riot_id(&self) -> u32;
     fn metadata(&self) -> TypeMetadata<Self>;
+    fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2];
     fn pack_exc(&self, v: u32) -> ValueException;
     fn recommendations(champion_id: ChampionId, position: Position) -> &'static [Self];
 
@@ -205,6 +206,10 @@ impl ValueId for ItemId {
     fn metadata(&self) -> TypeMetadata<Self> {
         self.metadata()
     }
+
+    fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
+        self.closures(attack_type)
+    }
 }
 
 impl ValueId for RuneId {
@@ -244,5 +249,9 @@ impl ValueId for RuneId {
 
     fn metadata(&self) -> TypeMetadata<Self> {
         self.metadata()
+    }
+
+    fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
+        self.closures(attack_type)
     }
 }
