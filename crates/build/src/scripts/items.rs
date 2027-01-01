@@ -1,11 +1,14 @@
 use crate::{
     Build, BuildContext, BuildOutput, ENGINE_OR_DOCS_CFG, IDENTIFIERS_CFG, MayFail,
-    generators::parser::{items::Item, map_changes},
+    generators::parser::{
+        items::{Item, ModeStats},
+        map_changes,
+    },
     scripts::utils::{BakeExt, ItemOrRuneExt},
 };
 use heck::ToShoutySnakeCase;
 use std::fmt::Write;
-use types::{GameMap, MapMode, StatName, Tag};
+use types::{GameMap, StatName, Tag};
 use wiki::{
     items::item_parser::WikiItem,
     map_changes::{
@@ -43,6 +46,14 @@ impl Build for Item {
             ..
         } = &self;
 
+        let mut map_stats = map_stats(item_id, &stats)?;
+
+        for (mode, stats) in &self.mode_stats {
+            if map_stats.iter().all(|(known, _)| known != mode) {
+                map_stats.push((*mode, stats.clone()));
+            }
+        }
+
         let mut rust = String::new();
         let plan = self.prepare_formulas();
 
@@ -57,7 +68,6 @@ impl Build for Item {
                 maps: {maps},
                 metadata: {metadata},
                 {fn_names}
-                deals_damage: {deals_damage:?},
                 purchasable: {purchasable},
                 riot_id: {id},
                 custom: {custom},
@@ -72,11 +82,10 @@ impl Build for Item {
             upper_id = item_id.to_shouty_snake_case(),
             identifiers = self.identifiers().as_slice().bake(),
             maps = maps.as_slice().bake(),
-            deals_damage = self.deals_damage(),
             fn_names = self.function_names(),
             metadata = self.repr_metadata(),
             full_stats = stats.as_slice().bake(),
-            map_stats = map_stats(&self.data.item_id, &stats)?
+            map_stats = map_stats
                 .into_iter()
                 .map(|(mode, stats)| {
                     format!("(types::MapMode::{mode:?}, {})", stats.as_slice().bake())
@@ -95,8 +104,7 @@ impl Build for Item {
 
         Ok(BuildOutput {
             reads_stacks: false,
-            // Same test as `ItemId::deals_damage`: melee or ranged minimum damage
-            damaging: matches!(self.deals_damage()[..], [true, _, _, _] | [_, _, true, _]),
+            damaging: self.damaging(),
             eval: self.eval(),
             formulas: if context.docs {
                 self.formula_docs(&plan)
@@ -107,12 +115,9 @@ impl Build for Item {
     }
 }
 
-/// Stats of the item on each mode that changes them, as "Attack damage changed to
-/// 45" in Arena: the stats of `stats`, with the ones it changes replaced
-/// Stats of an item on each mode that changes them
-type MapStats = Vec<(MapMode, Vec<(StatName, u16)>)>;
-
-fn map_stats(item_id: &str, stats: &[(StatName, u16)]) -> MayFail<MapStats> {
+/// Stats of the item on each mode that the wiki says it changes, as "Attack damage changed
+/// to 45" in Arena: the stats of `stats`, with the ones it changes replaced
+fn map_stats(item_id: &str, stats: &[(StatName, u16)]) -> MayFail<ModeStats> {
     let mut result = Vec::new();
 
     for changes in map_changes() {

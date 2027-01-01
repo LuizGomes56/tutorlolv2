@@ -67,8 +67,8 @@ impl Parser<WikiChampion, Champion> for ChampionParser {
     const LANGUAGES: &str = "cache/riot/champion_languages.json";
 
     /// Riot's data of each language names champions by their key
-    fn language_key(key: &str, _: &WikiChampion) -> String {
-        key.into()
+    fn language_keys(&self) -> Vec<(String, &str)> {
+        self.keys().map(|key| (key.into(), key)).collect()
     }
 
     fn more_aliases(key: &str) -> &'static [&'static str] {

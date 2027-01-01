@@ -13,7 +13,7 @@
 
 use {
     crate::{
-        AbilityBatch, ChampionId, ItemId, Monster, RuneId, WikiModifiers,
+        AbilityBatch, ChampionId, ItemId, Monster, RuneId, ValueId, WikiModifiers,
         bitset::BitSet,
         libgen::{Champion, Closure, L_TWRD, Stat, WikiStats, champions, items},
         model::*,
@@ -788,30 +788,11 @@ impl<T> DamageKind<T> {
     }
 }
 
-impl DamageKind<ItemId> {
-    pub fn items(bitset: &BitSet, attack_type: AttackType) -> Self {
+impl<T: ValueId> DamageKind<T> {
+    pub fn kind(bitset: &BitSet, attack_type: AttackType) -> Self {
         Self::new(bitset, attack_type, |i, attack_type| {
-            let item = ItemId::from_repr(i as _).unwrap().data();
-            let slice = match attack_type {
-                AttackType::Ranged => item.ranged,
-                AttackType::Melee => item.melee,
-            };
-
-            (item.metadata, slice)
-        })
-    }
-}
-
-impl DamageKind<RuneId> {
-    pub fn runes(bitset: &BitSet, attack_type: AttackType) -> Self {
-        Self::new(bitset, attack_type, |i, attack_type| {
-            let rune = RuneId::from_repr(i as _).unwrap().data();
-            let slice = match attack_type {
-                AttackType::Ranged => rune.ranged,
-                AttackType::Melee => rune.melee,
-            };
-
-            (rune.metadata, slice)
+            let this = unsafe { T::try_from(i as _).unwrap_unchecked() };
+            (this.metadata(), *this.closures(attack_type))
         })
     }
 }
@@ -829,6 +810,7 @@ pub const fn get_damaging_runes(input: &[RuneId]) -> BitSet {
 
         i += 1;
     }
+
     out
 }
 

@@ -170,6 +170,27 @@ pub struct WikiModifiers {
     pub urf: Modifier,
 }
 
+/// Minimum and maximum damage of an item or a rune, for each attack type
+#[cfg(feature = "engine")]
+#[derive(Clone, Copy, Debug)]
+pub struct DamageFns {
+    pub melee: [Closure; 2],
+    pub ranged: [Closure; 2],
+}
+
+#[cfg(feature = "engine")]
+impl DamageFns {
+    /// Functions of an entity that deals no damage
+    pub const ZERO: [Closure; 2] = [crate::libgen::zero; 2];
+
+    pub const fn of(&self, attack_type: AttackType) -> &[Closure; 2] {
+        match attack_type {
+            AttackType::Melee => &self.melee,
+            AttackType::Ranged => &self.ranged,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Item {
     pub name: &'static str,
@@ -180,16 +201,13 @@ pub struct Item {
     pub map_stats: &'static [(MapMode, &'static [(StatName, u16)])],
     pub maps: &'static [GameMap],
     pub metadata: TypeMetadata<ItemId>,
-    pub deals_damage: [bool; 4],
     pub purchasable: bool,
     pub riot_id: u32,
     pub custom: bool,
 
+    /// None if it deals no damage, as most of them
     #[cfg(feature = "engine")]
-    pub ranged: [Closure; 2],
-
-    #[cfg(feature = "engine")]
-    pub melee: [Closure; 2],
+    pub damage: Option<&'static DamageFns>,
 
     #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],
@@ -204,15 +222,12 @@ pub struct Item {
 pub struct Rune {
     pub name: &'static str,
     pub metadata: TypeMetadata<RuneId>,
-    pub deals_damage: [bool; 4],
     pub riot_id: u32,
     pub custom: bool,
 
+    /// None if it deals no damage, as most of them
     #[cfg(feature = "engine")]
-    pub ranged: [Closure; 2],
-
-    #[cfg(feature = "engine")]
-    pub melee: [Closure; 2],
+    pub damage: Option<&'static DamageFns>,
 
     #[cfg(feature = "identifiers")]
     pub identifiers: &'static [CtxVar],

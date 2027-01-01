@@ -7,13 +7,12 @@ use {
             parser::{
                 DamageRange, GeneratorFnSig, Parser, WithMapChanges, infer_damage_type,
                 likely_damages,
-                model::{RiotCdn, RiotCdnItem, RiotCdnItemGold},
+                model::{RiotCdn, RiotCdnItem},
                 monster_caps::{CapPart, MonsterCap},
             },
             utils::RegExtractor,
         },
     },
-    heck::ToPascalCase,
     lazy_regex::regex,
     serde::{Deserialize, Serialize},
     std::{
@@ -33,13 +32,19 @@ use {
     },
 };
 
-pub use recipes::ItemRecipe;
+pub use {catalog::ModeStats, recipes::ItemRecipe};
 
+use catalog::{Catalog, MODE_IDS};
+
+mod catalog;
 mod recipes;
 
 pub struct ItemParser {
     pub data: BTreeMap<String, WikiItem>,
     pub recipes: BTreeMap<String, ItemRecipe>,
+    /// The item of each id of Riot, which has one per game mode for many
+    pub riot_ids: BTreeMap<u32, String>,
+    pub mode_stats: BTreeMap<String, ModeStats>,
 }
 
 impl Parser<WikiItem, Item> for ItemParser {
@@ -56,6 +61,21 @@ impl Parser<WikiItem, Item> for ItemParser {
             item.builds_from.clone_from(&recipe.builds_from);
             item.builds_into.clone_from(&recipe.builds_into);
         }
+
+        if let Some(stats) = self.mode_stats.get(id) {
+            item.mode_stats.clone_from(stats);
+        }
+    }
+
+    fn riot_ids(&self) -> Vec<(u32, &str)> {
+        self.riot_ids
+            .iter()
+            .map(|(&id, key)| (id, key.as_str()))
+            .collect()
+    }
+
+    fn riot_id_modes() -> Option<u32> {
+        Some(MODE_IDS)
     }
 
     fn create_methods(&self, result: &mut String, id: &str) -> MayFail<bool> {
@@ -92,151 +112,44 @@ impl Parser<WikiItem, Item> for ItemParser {
     fn from_root(root: &std::path::Path) -> MayFail<Self> {
         super::load_map_changes(root)?;
 
-        let raw = wiki::items::parse_module(&std::fs::read_to_string(
+        let wiki = wiki::items::parse_module(&std::fs::read_to_string(
             root.join("cache/wiki/items/data.lua"),
         )?)?;
 
-        let mut data = raw
-            .into_values()
-            .map(|raw| {
-                let item = raw.into_native();
-
-                (item.item_id.clone(), item)
-            })
-            .collect::<BTreeMap<_, _>>();
-
-        let riot_items =
-            RiotCdn::<u32, RiotCdnItem>::from_file(root.join("cache/riot/items.json"))?;
-
-        let riot_recipes_by_id: BTreeMap<_, _> = riot_items
+        let riot = RiotCdn::<u32, RiotCdnItem>::from_file(root.join("cache/riot/items.json"))?
             .data
-            .iter()
-            .map(|(&id, item)| {
-                (
-                    id,
-                    recipes::RiotRecipe {
-                        from: item.from.clone(),
-                        into: item.into.clone(),
-                    },
-                )
-            })
-            .collect();
-
-        let mut redirects = BTreeMap::new();
-        let mut selected_riot_ids = BTreeMap::new();
-
-        // `RiotCdn::data` is a `HashMap`, so entries are grouped by name in riot id order
-        // to keep the generated code identical between builds.
-        let mut riot_items = riot_items.data.into_iter().collect::<Vec<_>>();
-
-        riot_items.sort_by_key(|(id, _)| *id);
-
-        let mut groups = BTreeMap::<String, Vec<(u32, RiotCdnItem)>>::new();
-
-        for (id, cdn_item) in riot_items {
-            let key = cdn_item.name.to_pascal_case().to_lowercase();
-            groups.entry(key).or_default().push((id, cdn_item));
-        }
-
-        let wiki_keys = data
-            .keys()
-            .map(|key| (key.to_lowercase(), key.clone()))
+            .into_iter()
             .collect::<BTreeMap<_, _>>();
 
-        for (lowercase_key, entries) in groups {
-            if let Some(key) = wiki_keys.get(&lowercase_key) {
-                let item = data.get_mut(key).unwrap();
+        let Catalog {
+            items: data,
+            riot_ids,
+            mode_stats,
+        } = Catalog::new(wiki.into_values(), &riot);
 
-                // The wiki already has this item. Prefer the riot entry with the same id
-                // over Arena or other mode-specific copies that share its name.
-                let (riot_id, cdn_item) = entries
-                    .iter()
-                    .find(|(id, _)| *id == item.id)
-                    .unwrap_or(&entries[0]);
-
-                item.purchasable = cdn_item.gold.purchasable;
-                selected_riot_ids.insert(key.clone(), *riot_id);
-
-                for (id, _) in &entries {
-                    redirects.insert(*id, key.clone());
-                }
-
-                continue;
-            }
-
-            let suffix_id = entries.len() > 1;
-
-            for (id, cdn_item) in entries {
-                let stats = cdn_item.pretiffy_stats().unwrap_or_default();
-
-                let RiotCdnItem {
-                    name,
-                    gold:
-                        RiotCdnItemGold {
-                            total, purchasable, ..
-                        },
-                    maps,
-                    from: recipe,
-                    ..
-                } = cdn_item;
-
-                if name.is_empty() || name.starts_with("<") {
-                    continue;
-                }
-
-                // Different items sharing a name keep one variant each, such as
-                // `JungleQuestReward1209`, instead of collapsing into one of them.
-                let key = match suffix_id {
-                    true => format!("{}{id}", name.to_pascal_case()),
-                    false => name.to_pascal_case(),
-                };
-
-                let value = WikiItem {
-                    id,
-                    name,
-                    item_id: key.clone(),
-                    tier: Some(match total {
-                        0..750 => 1,
-                        750..2000 => 2,
-                        _ => 3,
-                    }),
-                    modes: maps.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
-                    stats: stats
-                        .into_iter()
-                        .map(|(k, v)| ((k as u8).to_string(), v as _))
-                        .collect(),
-                    effects: Default::default(),
-                    recipe,
-                    buy: Some(total as _),
-                    purchasable,
-                    custom: true,
-                };
-
-                if data.insert(key.clone(), value).is_some() {
-                    return Err(format!("[ItemParser::new] Duplicated item key {key}").into());
-                }
-
-                redirects.insert(id, key);
-            }
-        }
-
-        // Use the exact numeric match first, then the same-name Riot record
-        // selected above. Wiki fallback applies only when neither is available.
         let riot_recipes = data
             .iter()
             .filter_map(|(key, item)| {
-                let recipe = riot_recipes_by_id.get(&item.id).or_else(|| {
-                    selected_riot_ids
-                        .get(key)
-                        .and_then(|id| riot_recipes_by_id.get(id))
-                })?;
-                Some((key.clone(), recipe.clone()))
+                let RiotCdnItem { from, into, .. } = riot.get(&item.id)?;
+
+                Some((
+                    key.clone(),
+                    recipes::RiotRecipe {
+                        from: from.clone(),
+                        into: into.clone(),
+                    },
+                ))
             })
             .collect();
 
-        let recipes = recipes::resolve(&data, &riot_recipes, &redirects);
+        let recipes = recipes::resolve(&data, &riot_recipes, &riot_ids);
 
-        Ok(Self { data, recipes })
+        Ok(Self {
+            data,
+            recipes,
+            riot_ids,
+            mode_stats,
+        })
     }
 }
 
@@ -247,6 +160,9 @@ pub struct Item {
     pub builds_from: Vec<String>,
     #[serde(default)]
     pub builds_into: Vec<String>,
+    /// Stats of the copies that Riot sells on each mode. The changes of the wiki come first
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mode_stats: ModeStats,
     pub damage_type: DamageType,
     pub ranged: DamageRange,
     pub melee: DamageRange,
@@ -336,6 +252,7 @@ impl TryFrom<WikiItem> for Item {
     fn try_from(data: WikiItem) -> Result<Self, Self::Error> {
         Ok(Self {
             builds_from: Vec::new(),
+            mode_stats: Vec::new(),
             builds_into: Vec::new(),
             damage_type: Default::default(),
             ranged: Default::default(),

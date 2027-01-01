@@ -41,9 +41,9 @@ pub struct BuildOutput {
     /// The formulas read `ctx.stacks` as the entity's own stacks. Only runes set
     /// it, and they are listed in `RuneId::STACKED_IDS`
     pub reads_stacks: bool,
-    /// Listed in the enum's `DAMAGING` bitset, which the engine reads to skip entities
-    /// that deal no damage
-    pub damaging: bool,
+    /// Whether it is in the enum's `DAMAGING` and `MAX_DAMAGING` bitsets, which the
+    /// engine reads to skip entities that deal no damage
+    pub damaging: [bool; 2],
 }
 
 pub trait Build {
@@ -95,7 +95,7 @@ impl BuildContext {
         let mut docs = Vec::new();
         let mut exports = BTreeMap::new();
         let mut stacked = Vec::new();
-        let mut damaging = vec![0u64; bitset_words];
+        let mut damaging = [vec![0u64; bitset_words], vec![0u64; bitset_words]];
 
         for (index, (id, (output, export))) in keys.iter().zip(builds).enumerate() {
             eval.push_str(&output.eval);
@@ -104,8 +104,8 @@ impl BuildContext {
                 stacked.push(format!("Self::{id}"));
             }
 
-            if output.damaging {
-                damaging[index / 64] |= 1 << (index % 64);
+            for (words, deals_damage) in damaging.iter_mut().zip(output.damaging) {
+                words[index / 64] |= u64::from(deals_damage) << (index % 64);
             }
 
             if self.docs {
@@ -133,20 +133,27 @@ impl BuildContext {
             )?;
         }
 
+        let [min, max] = damaging.map(|words| {
+            words
+                .iter()
+                .map(|word| format!("{word:#x}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        });
+
         let damaging = format!(
             "impl {enum_name} {{
                 /// Entities that deal damage, indexed by variant. Written by the build
                 /// script: deriving it in a `const` scans every entity's data, which
                 /// rust-analyzer's const evaluator takes seconds to do
                 pub const DAMAGING: crate::bitset::BitSet =
-                    crate::bitset::BitSet::from_inner_const([{words}]);
+                    crate::bitset::BitSet::from_inner_const([{min}]);
+
+                /// The ones of [`Self::DAMAGING`] that have a maximum damage as well
+                pub const MAX_DAMAGING: crate::bitset::BitSet =
+                    crate::bitset::BitSet::from_inner_const([{max}]);
             }}",
             enum_name = tag.enum_name(),
-            words = damaging
-                .iter()
-                .map(|word| format!("{word:#x}"))
-                .collect::<Vec<_>>()
-                .join(", "),
         );
 
         let consts = match tag {

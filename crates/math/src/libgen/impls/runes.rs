@@ -1,6 +1,9 @@
 #[cfg(feature = "engine")]
 use {
-    crate::runes_code::rune_const_eval,
+    crate::{
+        libgen::{Closure, DamageFns},
+        runes_code::rune_const_eval,
+    },
     types::{AttackType, Ctx},
 };
 
@@ -36,6 +39,15 @@ impl RuneId {
         self.data().riot_id
     }
 
+    /// Its minimum and maximum damage
+    #[cfg(feature = "engine")]
+    pub const fn closures(&self, attack_type: AttackType) -> &'static [Closure; 2] {
+        match self.data().damage {
+            Some(damage) => damage.of(attack_type),
+            None => &DamageFns::ZERO,
+        }
+    }
+
     pub const fn metadata(&self) -> TypeMetadata<Self> {
         self.data().metadata
     }
@@ -50,13 +62,11 @@ impl RuneId {
     }
 
     pub const fn deals_damage(&self) -> bool {
-        let [mmin, _, rmin, _] = self.data().deals_damage;
-        mmin || rmin
+        Self::DAMAGING.contains_const(*self as u32)
     }
 
     pub const fn deals_max_damage(&self) -> bool {
-        let [_, mmax, _, rmax] = self.data().deals_damage;
-        mmax || rmax
+        Self::MAX_DAMAGING.contains_const(*self as u32)
     }
 
     /// Runes of the current player that need stacks, or a condition to be met, see
